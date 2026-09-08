@@ -13,6 +13,10 @@ return [
     '500.title' => 'Serverfehler',
     '500.subtitle' => 'Es ist leider ein Serverfehler aufgetreten.',
 
+    '503.title' => 'Wartungsarbeiten',
+    '503.subtitle' => 'StuFiS wird gerade aktualisiert und ist deshalb für kurze Zeit nicht erreichbar. Nach dem Update kannst du StuFiS wie gewohnt nutzen.',
+    '503.retry' => 'Diese Seite lädt sich automatisch neu, sobald StuFiS wieder verfügbar ist.',
+
     'back-link' => 'Zurück',
     'logout' => 'Abmelden',
     'doc-link.title' => 'Dokumentation',

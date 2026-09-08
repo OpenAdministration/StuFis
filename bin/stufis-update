@@ -6,9 +6,12 @@ set -e
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/stufis-common"
 
-# puts StuFis in Maintenance Mode
+# Puts StuFis in maintenance mode. --render bakes the errors/503 view into the down
+# file *now*, while the app can still boot, so visitors keep getting the proper
+# maintenance page while vendor/, the database and the caches are being replaced.
+# --refresh makes their browser retry on its own once we are back up.
 step "Enabling maintenance mode"
-php artisan down --with-secret
+php artisan down --with-secret --render=errors::503 --retry=600 --refresh=15
 
 step "Clearing compiled caches"
 php artisan clear-compiled
