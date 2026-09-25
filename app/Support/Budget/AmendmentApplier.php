@@ -43,7 +43,7 @@ class AmendmentApplier
 
             $conflicts = [];
             foreach ($changes as $change) {
-                $this->verifyForApply($change, $conflicts);
+                $this->verifyForApply($change, $parent, $conflicts);
             }
             if ($conflicts !== []) {
                 throw AmendmentConflictException::withConflicts($conflicts);
@@ -91,7 +91,7 @@ class AmendmentApplier
     /**
      * @param  list<array{budget_item_id: int, field: string|null, message: string}>  $conflicts
      */
-    private function verifyForApply(BudgetItemChange $change, array &$conflicts): void
+    private function verifyForApply(BudgetItemChange $change, BudgetPlan $parent, array &$conflicts): void
     {
         $item = BudgetItem::find($change->budget_item_id);
 
@@ -121,7 +121,19 @@ class AmendmentApplier
         if ($change->action === BudgetItemChangeAction::Delete && ($item !== null && $item->hasBookings())) {
             $conflicts[] = $this->conflict($item->id, null, __('budget-plan.amendment.conflict.now-booked', ['item' => $item->short_name ?? $item->id]));
         }
-        // add: nothing to verify — the item already belongs to the amendment, re-homing can't conflict
+
+        // parallel amendments may each draft the same new Titelnummer — the first
+        // one applied claims it, every later one must fail here.
+        if ($change->action === BudgetItemChangeAction::Add && $item !== null && filled($item->short_name)) {
+            $taken = BudgetItem::query()
+                ->where('budget_plan_id', $parent->id)
+                ->where('short_name', $item->short_name)
+                ->whereKeyNot($item->id)
+                ->exists();
+            if ($taken) {
+                $conflicts[] = $this->conflict($item->id, 'short_name', __('budget-plan.amendment.conflict.short-name-taken', ['item' => $item->short_name]));
+            }
+        }
     }
 
     /**
