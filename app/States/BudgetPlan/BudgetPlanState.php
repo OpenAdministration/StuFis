@@ -4,6 +4,7 @@ namespace App\States\BudgetPlan;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
+use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\User;
 use App\Rules\BudgetPlanItemRule;
 use App\States\BudgetPlan\Transitions\ApplyAmendmentTransition;
@@ -158,22 +159,35 @@ abstract class BudgetPlanState extends State implements Wireable
      * while `modify`/`delete` rows keep pointing at the live base-plan row rather than a copy, so
      * a plain budget_plan_id IN (...) query already reflects every item exactly once. Walking
      * itemChanges() on top of this would double-count a modify/delete row's already-included base
-     * item as a spurious duplicate of itself — so this deliberately doesn't.
+     * item as a spurious duplicate of itself — so this deliberately doesn't add rows from it.
+     *
+     * An amendment's modify rows do however carry drafted name/value edits of base items that
+     * only reach the live row on apply, so those are overlaid onto the matching row — the rules
+     * then check the plan as it will look once applied (short_name is immutable for base items
+     * and never recorded, see AmendmentApplier).
      */
     protected function itemsForValidation(): array
     {
         $plan = $this->getModel();
         $planIds = array_filter([$plan->id, $plan->parent_plan_id]);
 
+        $draftedEdits = $plan->isAmendment()
+            ? $plan->itemChanges()->where('action', BudgetItemChangeAction::Modify)->get()->keyBy('budget_item_id')
+            : collect();
+
         return BudgetItem::query()
             ->whereIn('budget_plan_id', $planIds)
             ->get(['id', 'short_name', 'name', 'value'])
-            ->map(static fn (BudgetItem $item): array => [
-                'id' => $item->id,
-                'short_name' => $item->short_name,
-                'name' => $item->name,
-                'value' => $item->value->getAmount(),
-            ])
+            ->map(static function (BudgetItem $item) use ($draftedEdits): array {
+                $edit = $draftedEdits->get($item->id);
+
+                return [
+                    'id' => $item->id,
+                    'short_name' => $item->short_name,
+                    'name' => $edit?->fieldChange('name') !== null ? $edit->fieldChange('name')['to'] : $item->name,
+                    'value' => $edit?->fieldChange('value') !== null ? (int) $edit->fieldChange('value')['to'] : $item->value->getAmount(),
+                ];
+            })
             ->all();
     }
 

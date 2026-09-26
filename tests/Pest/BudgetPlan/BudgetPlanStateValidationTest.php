@@ -212,3 +212,35 @@ it('lets a Completed plan be reactivated (Completed -> Active) even though it cu
 
     expect($plan->fresh()->state)->toBeInstanceOf(Active::class);
 });
+
+it('catches an amendment changing an existing title to a negative value or an empty name', function (string $field, mixed $to): void {
+    $this->actingAs(budgetManager());
+    $parent = BudgetPlan::factory()->create(['state' => Active::class]);
+    $leaf = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A1.1', 'name' => 'Material', 'value' => Money::EUR(100, true),
+    ]);
+    $amendment = BudgetPlan::create([
+        'state' => Draft::class, 'organization' => $parent->organization,
+        'fiscal_year_id' => $parent->fiscal_year_id, 'parent_plan_id' => $parent->id,
+    ]);
+
+    // the drafted value only lives in the change row's diff — the live $leaf row is untouched
+    // until apply, so validating the stored rows alone would let this through
+    $from = $field === 'value' ? (int) $leaf->value->getAmount() : $leaf->name;
+    BudgetItemChange::create([
+        'budget_plan_id' => $amendment->id, 'budget_item_id' => $leaf->id,
+        'action' => BudgetItemChangeAction::Modify,
+        'diff' => [$field => ['from' => $from, 'to' => $to]],
+    ]);
+
+    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+        ->set('newState', 'resolved')
+        ->call('changeState')
+        ->assertHasErrors('newState');
+
+    expect($amendment->fresh()->state)->toBeInstanceOf(Draft::class);
+})->with([
+    'negative value' => ['value', -5000],
+    'empty name' => ['name', ''],
+]);
