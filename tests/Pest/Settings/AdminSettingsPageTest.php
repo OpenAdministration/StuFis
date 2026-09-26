@@ -17,6 +17,10 @@ const SETTINGS_KEYS = [
     'user.committees.data',
     'tax.active',
     'datev',
+    'budget.utilization.warning_percent',
+    'budget.utilization.critical_percent',
+    'budget.utilization.expense',
+    'budget.utilization.income',
 ];
 
 beforeEach(function (): void {
@@ -107,4 +111,42 @@ it('rejects an empty mail domain', function (): void {
         ->set('mailDomain', '')
         ->call('save')
         ->assertHasErrors('mailDomain');
+});
+
+it('persists the budget utilization thresholds', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSet('utilizationWarning', (int) Setting::get('budget.utilization.warning_percent'))
+        ->set('utilizationWarning', 110)
+        ->set('utilizationCritical', 120)
+        ->set('utilizationExpense', false)
+        ->set('utilizationIncome', true)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Setting::get('budget.utilization.warning_percent'))->toBe(110)
+        ->and(Setting::get('budget.utilization.critical_percent'))->toBe(120)
+        ->and(Setting::get('budget.utilization.expense'))->toBeFalse()
+        ->and(Setting::get('budget.utilization.income'))->toBeTrue();
+});
+
+it('rejects a critical threshold that does not lie above the warning threshold', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 150)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationCritical' => 'gt']);
+});
+
+it('rejects a warning threshold below 100 %', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 90)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationWarning' => 'min']);
 });

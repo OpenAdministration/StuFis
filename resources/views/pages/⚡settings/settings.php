@@ -29,6 +29,18 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
 
     public bool $taxActive = false;
 
+    /** Percent of Plan past which a title's Gebucht/Beschlossen is flagged yellow (budget.utilization.*). */
+    public int $utilizationWarning = 100;
+
+    /** Percent of Plan past which the flag turns red; must lie above the warning threshold. */
+    public int $utilizationCritical = 150;
+
+    /** Whether Ausgaben titles are graded against the thresholds (budget.utilization.expense). */
+    public bool $utilizationExpense = true;
+
+    /** Whether Einnahmen titles are graded against the thresholds (budget.utilization.income). */
+    public bool $utilizationIncome = false;
+
     public bool $datev = false;
 
     /**
@@ -53,6 +65,10 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->committeeMode = (string) Setting::get('user.committees.mode', 'filter');
         $this->committeesData = implode("\n", Setting::get('user.committees.data', []) ?? []);
         $this->taxActive = (bool) Setting::get('tax.active');
+        $this->utilizationWarning = (int) Setting::get('budget.utilization.warning_percent');
+        $this->utilizationCritical = (int) Setting::get('budget.utilization.critical_percent');
+        $this->utilizationExpense = (bool) Setting::get('budget.utilization.expense');
+        $this->utilizationIncome = (bool) Setting::get('budget.utilization.income');
         $this->datev = (bool) Setting::get('datev');
 
         $this->legalBases = LegalBasis::ordered()->get()
@@ -139,6 +155,11 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             'committeeMode' => ['required', Rule::in(['filter', 'all', 'raw'])],
             'committeesData' => ['nullable', 'string'],
             'taxActive' => ['boolean'],
+            // 100 <= warning < critical: a warning below the plan would flag titles still within it
+            'utilizationWarning' => ['required', 'integer', 'min:100'],
+            'utilizationCritical' => ['required', 'integer', 'gt:utilizationWarning'],
+            'utilizationExpense' => ['boolean'],
+            'utilizationIncome' => ['boolean'],
             'datev' => ['boolean'],
             'legalBases' => ['array'],
             'legalBases.*.slug' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/', 'distinct:ignore_case'],
@@ -147,6 +168,14 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             'legalBases.*.hint_text' => ['nullable', 'string', 'max:1000'],
             'legalBases.*.placeholder' => ['nullable', 'string', 'max:255'],
             'legalBases.*.is_active' => ['boolean'],
+        ];
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'utilizationWarning.min' => __('settings.utilization-warning.invalid'),
+            'utilizationCritical.gt' => __('settings.utilization-critical.invalid'),
         ];
     }
 
@@ -164,6 +193,10 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         Setting::set('user.committees.mode', $this->committeeMode);
         Setting::set('user.committees.data', $this->committeeList());
         Setting::set('tax.active', $this->taxActive);
+        Setting::set('budget.utilization.warning_percent', $this->utilizationWarning);
+        Setting::set('budget.utilization.critical_percent', $this->utilizationCritical);
+        Setting::set('budget.utilization.expense', $this->utilizationExpense);
+        Setting::set('budget.utilization.income', $this->utilizationIncome);
         Setting::set('datev', $this->datev);
 
         $this->syncLegalBases();

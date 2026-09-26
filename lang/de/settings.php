@@ -9,6 +9,7 @@ return [
     'groups' => [
         'general' => 'Allgemein',
         'project' => 'Projekte',
+        'budget' => 'Haushaltsplan',
         'committees' => 'Organisationen',
         'features' => 'Funktionen',
     ],
@@ -32,6 +33,24 @@ return [
     ],
     'protocol-label' => [
         'label' => 'Beschriftung des Ergänzenden-Links',
+    ],
+    'utilization-warning' => [
+        'label' => 'Warnschwelle (%)',
+        'description' => 'Liegt Gebucht bzw. Beschlossen eines Titels über diesem Anteil vom Plan, wird der Wert gelb markiert. Mindestens 100.',
+        'invalid' => 'Die Warnschwelle muss mindestens 100 % betragen.',
+    ],
+    'utilization-critical' => [
+        'label' => 'Kritische Schwelle (%)',
+        'description' => 'Über diesem Anteil vom Plan wird die Markierung rot. Muss über der Warnschwelle liegen.',
+        'invalid' => 'Die kritische Schwelle muss über der Warnschwelle liegen.',
+    ],
+    'utilization-expense' => [
+        'label' => 'Überschreitungen bei Ausgaben markieren',
+        'description' => 'Markiert Ausgabetitel, deren Gebucht bzw. Beschlossen über den Schwellen liegt.',
+    ],
+    'utilization-income' => [
+        'label' => 'Überschreitungen bei Einnahmen markieren',
+        'description' => 'Markiert auch Einnahmetitel, deren Gebucht bzw. Beschlossen über den Schwellen liegt, etwa um Abweichungen vom Plan sichtbar zu machen.',
     ],
     'committee-mode' => [
         'label' => 'Organisations-Modus',

@@ -41,6 +41,14 @@ class Setting extends Model
                     'max_size_mb' => 5,
                 ],
             ],
+            'budget' => [
+                'utilization' => [
+                    'warning_percent' => 100,
+                    'critical_percent' => 150,
+                    'expense' => true,
+                    'income' => false,
+                ],
+            ],
             'tax.active' => false,
             'tax.rates' => [7, 19],
             'datev' => false,
