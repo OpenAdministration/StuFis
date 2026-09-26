@@ -55,14 +55,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $plan = $this->plan();
         $item = $this->item();
         $measures = new BudgetPlanMeasures($plan, $item->budget_type);
-        $measure = $measures->forItem($item);
+        // sets $item->planned / ->booked / ->committed, which the consumption meter reads
+        $measures->forItem($item);
 
         return [
             'plan' => $plan,
             'item' => $item,
-            'planned' => $measure['planned'],
-            'booked' => $measure['booked'],
-            'committed' => $measure['committed'],
             // parallel amendments are allowed (OP#581), so this can hold more than one row —
             // ordered by id so the list renders in a stable, creation order
             'amendment_changes' => $item->amendmentChanges()->with('amendmentPlan')->orderBy('id')->get(),

@@ -172,6 +172,8 @@ return [
     'item.meter.heading' => 'Auslastung',
     'item.meter.soll' => '100 % (Plan)',
     'item.meter.of-soll' => 'vom Plan',
+    'item.meter.critical' => ':percent % (kritisch)',
+    'item.meter.zero' => '0 %',
     'item.meter.available' => 'Verfügbar',
     'item.meter.overspent' => 'Überzogen',
     'utilization.normal' => 'Im Rahmen',

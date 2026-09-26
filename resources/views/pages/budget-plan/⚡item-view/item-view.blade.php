@@ -50,7 +50,7 @@
     {{-- meter, dropped well below the page header --}}
     <div class="mt-10">
         {{-- how the Plan budget is consumed (Gebucht ⊆ Beschlossen ⊆ Plan) --}}
-        <x-budgetplan.consumption-meter :planned="$planned" :booked="$booked" :committed="$committed"/>
+        <x-budgetplan.consumption-meter :item="$item"/>
     </div>
 
     {{-- Detail tables in tabs so a long booking/project list doesn't crowd the other. Wrapped in a

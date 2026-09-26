@@ -4,6 +4,9 @@ use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\Enums\UtilizationLevel;
+use App\Models\Legacy\BankAccount;
+use App\Models\Legacy\BankTransaction;
+use App\Models\Legacy\Booking;
 use App\Models\Legacy\Project;
 use App\Models\Setting;
 use App\States\BudgetPlan\Draft;
@@ -40,6 +43,21 @@ function commitToLeaf(BudgetItem $leaf, int $euros): void
         'bemerkung' => '',
     ]);
 }
+
+/** Book $euros straight onto the leaf, with no project behind it (counts as Gebucht only). */
+function bookOntoLeaf(BudgetItem $leaf, string $euros): void
+{
+    // the konto PK isn't auto-increment, so the id is set explicitly (see BudgetPlanItemViewTest)
+    $account = BankAccount::factory()->create();
+    BankTransaction::factory()->create(['konto_id' => $account->id, 'id' => 1]);
+
+    Booking::create([
+        'titel_id' => $leaf->id, 'user_id' => user()->id, 'kostenstelle' => 0,
+        'zahlung_id' => 1, 'zahlung_type' => $account->id, 'beleg_id' => 0, 'beleg_type' => '',
+        'comment' => 'Buchung', 'value' => $euros, 'canceled' => 0,
+    ]);
+}
+
 it('grades an expense figure against the default 100 % / 150 % thresholds', function (int $euros, UtilizationLevel $expected): void {
     expect(UtilizationLevel::of(Money::EUR($euros, true), Money::EUR(100, true)))->toBe($expected);
 })->with([
@@ -130,4 +148,90 @@ it('does not mark an income title that exceeds its plan', function (): void {
     $this->get(route('budget-plan.view', $plan->id))
         ->assertOk()
         ->assertDontSee('data-utilization=', false);
+});
+
+it('grades the item-view meter with the configured thresholds instead of a hard 100 %', function (): void {
+    $this->actingAs(user());
+    Setting::set('budget.utilization.warning_percent', 120);
+    [$plan, $leaf] = utilizationLeaf();
+    commitToLeaf($leaf, 110); // over plan, but below the raised warning threshold
+
+    $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
+        ->assertOk()
+        ->assertSee('110 %')
+        ->assertSee(__('budget-plan.item.meter.overspent')) // the factual overrun figure still shows
+        ->assertDontSee('data-utilization=', false);
+});
+
+it('marks the item-view meter once the warning threshold is passed', function (): void {
+    $this->actingAs(user());
+    [$plan, $leaf] = utilizationLeaf();
+    commitToLeaf($leaf, 120);
+
+    $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
+        ->assertOk()
+        ->assertSee('data-utilization="warning"', false)
+        ->assertSee(__('budget-plan.utilization.warning'));
+});
+
+it('measures the meter against Gebucht when it exceeds Beschlossen', function (): void {
+    $this->actingAs(user());
+    [$plan, $leaf] = utilizationLeaf();
+    bookOntoLeaf($leaf, '120'); // booked without a project: Beschlossen stays 0 €
+
+    $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
+        ->assertOk()
+        ->assertSee('120 % '.__('budget-plan.item.meter.of-soll'))
+        ->assertSee(__('budget-plan.item.meter.overspent'))
+        ->assertDontSee(__('budget-plan.item.meter.available'));
+});
+
+it('draws the critical-threshold marker only once the meter runs past it', function (int $euros, bool $expectMarker): void {
+    $this->actingAs(user());
+    [$plan, $leaf] = utilizationLeaf();
+    commitToLeaf($leaf, $euros);
+
+    $response = $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))->assertOk();
+
+    $expectMarker
+        ? $response->assertSee('data-marker="critical"', false)->assertSee(__('budget-plan.item.meter.critical', ['percent' => 150]))
+        : $response->assertDontSee('data-marker="critical"', false);
+})->with([
+    'over plan, below critical' => [140, false],
+    'past critical' => [160, true],
+]);
+
+it('refuses to render the meter for a titel that was not run through BudgetPlanMeasures', function (): void {
+    [, $leaf] = utilizationLeaf();
+
+    expect(fn () => $this->blade('<x-budgetplan.consumption-meter :item="$item"/>', ['item' => $leaf]))
+        ->toThrow(Exception::class, 'without its figures');
+});
+
+it('extends the meter left of a 0 marker when refunds make Gebucht negative', function (): void {
+    $this->actingAs(user());
+    [$plan, $leaf] = utilizationLeaf();
+    commitToLeaf($leaf, 50);
+    bookOntoLeaf($leaf, '-25'); // refunds outweigh the bookings
+
+    $html = $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
+        ->assertOk()
+        ->assertSee('data-marker="zero"', false)
+        ->content();
+
+    // track −25 € … 100 €: the refund covers 20 %, the committed 50 € the next 40 %, and the
+    // 0 line sits at 20 % — nothing overflows the bar
+    expect($html)->toContain('width: 20%')
+        ->toContain('width: 40%')
+        ->toContain('left: 20%');
+});
+
+it('draws no 0 marker while Gebucht is not negative', function (): void {
+    $this->actingAs(user());
+    [$plan, $leaf] = utilizationLeaf();
+    commitToLeaf($leaf, 50);
+
+    $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
+        ->assertOk()
+        ->assertDontSee('data-marker="zero"', false);
 });
