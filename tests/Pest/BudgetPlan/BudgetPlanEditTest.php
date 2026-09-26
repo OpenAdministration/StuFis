@@ -6,6 +6,7 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\States\BudgetPlan\Draft;
+use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
@@ -63,4 +64,46 @@ it('renders and can add groups and items, save metadata, and prevent deleting no
         ->call('deleteItem')
         ->assertHasNoErrors();
     expect(BudgetItem::find($incomeRoot->id))->toBeNull();
+});
+
+it('refuses a Titelnummer already used in the same plan (OP#584)', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = createEmptyPlan();
+    foreach (['A1', 'A2'] as $position => $shortName) {
+        $plan->budgetItems()->create([
+            'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => $position,
+            'short_name' => $shortName, 'name' => 'Titel '.$shortName, 'value' => Money::EUR(0),
+        ]);
+    }
+    $second = $plan->budgetItems()->where('short_name', 'A2')->first();
+
+    $lw = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->set("items.{$second->id}.short_name", 'A1')
+        ->assertHasErrors("items.{$second->id}.short_name");
+    expect($second->fresh()->short_name)->toBe('A2');
+
+    $lw->set("items.{$second->id}.short_name", 'A3')
+        ->assertHasNoErrors();
+
+    expect($second->fresh()->short_name)->toBe('A3');
+});
+
+it('does not count a Titelnummer used in another plan as taken', function (): void {
+    $this->actingAs(budgetManager());
+    $other = createEmptyPlan();
+    $other->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A1', 'name' => 'Anderer Plan', 'value' => Money::EUR(0),
+    ]);
+    $plan = createEmptyPlan();
+    $item = $plan->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A2', 'name' => 'Titel', 'value' => Money::EUR(0),
+    ]);
+
+    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->set("items.{$item->id}.short_name", 'A1')
+        ->assertHasNoErrors();
+
+    expect($item->fresh()->short_name)->toBe('A1');
 });

@@ -54,6 +54,7 @@
         <div class="col-span-1 my-2">
             @if($isAdded)
                 <flux:input wire:model.live.blur="items.{{$item->id}}.short_name" :disabled="$isDeleted"/>
+                <flux:error name="items.{{$item->id}}.short_name"/>
             @else
                 {{-- F2 (OP#581): the Titelnummer of a base (parent-plan) item is immutable in an
                      amendment — the numbering scheme belongs to the parent plan. --}}

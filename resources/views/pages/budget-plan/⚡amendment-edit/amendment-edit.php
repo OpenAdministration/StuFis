@@ -6,11 +6,14 @@ use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
+use App\Rules\UniqueTitleNumberRule;
 use App\Support\Budget\TitleNumberer;
 use App\Support\Money\DefaultMoneyFormater;
 use Cknow\Money\Money;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -283,6 +286,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         [$itemId, $prop] = explode('.', $property, 2);
         if (! in_array($prop, ['short_name', 'name', 'value'], true)) {
             return;
+        }
+
+        if ($prop === 'short_name') {
+            $this->resetErrorBag("items.{$property}");
+            // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
+            Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueTitleNumberRule($this->amendment(), (int) $itemId)]])->validate();
         }
 
         $this->setField((int) $itemId, $prop, $value);

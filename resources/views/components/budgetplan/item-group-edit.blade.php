@@ -31,6 +31,7 @@
         </div>
         <div class="col-span-1 my-2">
             <flux:input wire:model.live.blur="items.{{$item->id}}.short_name"/>
+            <flux:error name="items.{{$item->id}}.short_name"/>
         </div>
         <div class="col-span-3 my-2">
             @if($item->isMount())

@@ -7,12 +7,15 @@ use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\Models\Setting;
 use App\Models\TaxBudget;
+use App\Rules\UniqueTitleNumberRule;
 use App\Support\Budget\TitleNumberer;
 use Cknow\Money\Money;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -213,6 +216,11 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         [$item_id, $item_prop] = explode('.', $property, 2);
         if (in_array($item_prop, ['short_name', 'name', 'value'])) {
             $item = BudgetItem::findOrFail($item_id);
+            if ($item_prop === 'short_name') {
+                $this->resetErrorBag("items.{$property}");
+                // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
+                Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueTitleNumberRule($item->budgetPlan, $item->id)]])->validate();
+            }
             $item->update([$item_prop => $value]);
             if ($item_prop === 'value') {
                 $this->reSumItemValues($item);

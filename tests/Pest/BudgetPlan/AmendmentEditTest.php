@@ -456,3 +456,25 @@ it('shows "Nachtrag erstellen" enabled on an Active plan and disabled otherwise,
     expect($html)->toContain(__('budget-plan.amendment.create'))
         ->and($html)->toContain('disabled');
 });
+
+it('refuses giving an addition a Titelnummer already used in the base plan or by another addition (OP#584)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $additions = collect(['A1.8', 'A1.9'])->map(fn (string $shortName, int $position) => BudgetItem::create([
+        'budget_plan_id' => $amendment->id, 'parent_id' => $group->id, 'is_group' => false,
+        'budget_type' => BudgetType::EXPENSE, 'position' => 8 + $position, 'short_name' => $shortName,
+        'name' => 'Neu', 'value' => Money::EUR(0),
+    ]));
+    $addition = $additions->last();
+
+    nhhpEditComponent($parent, $amendment)
+        ->set("items.{$addition->id}.short_name", 'A1.1') // the base plan's leaf
+        ->assertHasErrors("items.{$addition->id}.short_name")
+        ->set("items.{$addition->id}.short_name", 'A1.8') // the amendment's other addition
+        ->assertHasErrors("items.{$addition->id}.short_name")
+        ->set("items.{$addition->id}.short_name", 'A1.2')
+        ->assertHasNoErrors();
+
+    expect($addition->fresh()->short_name)->toBe('A1.2');
+});

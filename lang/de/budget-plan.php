@@ -49,6 +49,7 @@ return [
     'edit.table.headline.value-hint' => 'Der Wert eines Haushaltstitels sollte angemessen festgelegt werden. Beachte, ob du dich im "Einnahmen"- oder "Ausgaben"-Tab befindest. In der Regel sollen die Werte nach den Landeshaushaltsordnungen auf volle 10 EUR gerundet sein. Titelgruppen summieren sich immer automatisch aus den darunterliegenden Titeln und Titelgruppen. In Titelgruppen kann nicht direkt gebucht werden.',
     'edit.save' => 'Zur Ansicht',
     'edit.saved' => 'Gespeichert.',
+    'edit.short-name-taken' => 'Die Titelnummer „:titel“ ist in diesem Haushaltsplan bereits vergeben.',
     'edit.no-fiscal-year' => 'Kein Haushaltsjahr',
     'edit.new-group' => 'Gruppe in oberster Ebene',
     'edit.new-budget' => 'Titel in oberster Ebene',
