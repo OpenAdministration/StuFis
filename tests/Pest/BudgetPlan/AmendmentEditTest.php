@@ -356,6 +356,47 @@ it('deletes an amendment-added item outright (item + change row), no delete-row 
         ->and(BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $newItem->id)->exists())->toBeFalse();
 });
 
+it('drafts a base branch deletion as one delete change row per item and drops own additions below it (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $sibling = $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2', 'name' => 'Sonstiges', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $amendment)->call('addBudget', $group->id);
+    $ownItem = BudgetItem::where('budget_plan_id', $amendment->id)->where('parent_id', $group->id)->sole();
+
+    nhhpDeleteSubtree($parent, $amendment, $group)
+        ->assertHasNoErrors()
+        ->assertDispatched('budget-subtree-deleted');
+
+    // one row per base item, not a single collective change
+    $changes = BudgetItemChange::where('budget_plan_id', $amendment->id)->get();
+    expect($changes->pluck('budget_item_id')->sort()->values()->all())
+        ->toBe(collect([$group->id, $leaf->id, $sibling->id])->sort()->values()->all())
+        ->and($changes->every(fn (BudgetItemChange $change): bool => $change->action === BudgetItemChangeAction::Delete))->toBeTrue();
+
+    // the base rows are untouched until the amendment is applied; the own addition never reached the plan
+    expect($group->fresh())->not->toBeNull()
+        ->and($leaf->fresh())->not->toBeNull()
+        ->and($sibling->fresh())->not->toBeNull()
+        ->and(BudgetItem::find($ownItem->id))->toBeNull();
+});
+
+it('refuses a base branch deletion when a leaf below the group is booked (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditBookLeaf($leaf);
+
+    nhhpDeleteSubtree($parent, $amendment, $group)
+        ->assertSee('Material')
+        ->assertNotDispatched('budget-subtree-deleted');
+
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse();
+});
+
 it('records reordering of a base item as a position change without touching the live row', function (): void {
     $this->actingAs(budgetManager());
     [$parent, $group, $leaf] = nhhpParentWithLeaf();

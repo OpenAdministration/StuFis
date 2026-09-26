@@ -4,10 +4,14 @@ use App\Livewire\BudgetPlan\DeleteSubtreeModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
+use App\Models\Legacy\BankAccount;
+use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
+use App\Models\Legacy\Project;
 use App\Models\Setting;
 use App\Models\TaxBudget;
 use App\States\BudgetPlan\Draft;
+use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
@@ -33,6 +37,60 @@ function deleteSubtree(BudgetPlan $plan, BudgetItem $item): void
         ->call('deleteItem')
         ->assertHasNoErrors()
         ->assertDispatched('budget-subtree-deleted');
+}
+
+/**
+ * A three-level expense branch next to a second root, for the subtree-deletion cases (OP#638):
+ *
+ *   A1   Veranstaltungen (group, 180 €)
+ *     A1.1   Material   100 €
+ *     A1.2   Technik    (group, 50 €)
+ *       A1.2.1 Beamer    50 €
+ *     A1.3   Catering    30 €
+ *   A2   Sonstiges (group, 0 €)
+ *
+ * @return array{BudgetPlan, array<string, BudgetItem>}
+ */
+function draftPlanWithBranch(): array
+{
+    $plan = draftPlan();
+    $root = fn (string $short, string $name, int $position, int $cents): BudgetItem => $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => $position,
+        'short_name' => $short, 'name' => $name, 'value' => Money::EUR($cents),
+    ]);
+    $child = fn (BudgetItem $parent, bool $isGroup, string $short, string $name, int $position, int $cents): BudgetItem => $parent->children()->create([
+        'budget_plan_id' => $plan->id, 'is_group' => $isGroup, 'budget_type' => BudgetType::EXPENSE,
+        'position' => $position, 'short_name' => $short, 'name' => $name, 'value' => Money::EUR($cents),
+    ]);
+
+    $a1 = $root('A1', 'Veranstaltungen', 0, 18000);
+    $a11 = $child($a1, false, 'A1.1', 'Material', 0, 10000);
+    $a12 = $child($a1, true, 'A1.2', 'Technik', 1, 5000);
+    $a121 = $child($a12, false, 'A1.2.1', 'Beamer', 0, 5000);
+    $a13 = $child($a1, false, 'A1.3', 'Catering', 2, 3000);
+    $a2 = $root('A2', 'Sonstiges', 1, 0);
+
+    return [$plan, ['A1' => $a1, 'A1.1' => $a11, 'A1.2' => $a12, 'A1.2.1' => $a121, 'A1.3' => $a13, 'A2' => $a2]];
+}
+
+/** Books against a leaf, wiring the (zahlung_id, zahlung_type) FK via a throwaway konto transaction. */
+function editActionsBookLeaf(BudgetItem $leaf): Booking
+{
+    $account = BankAccount::factory()->create();
+    BankTransaction::factory()->create(['konto_id' => $account->id, 'id' => 1]);
+
+    return Booking::create([
+        'titel_id' => $leaf->id,
+        'user_id' => user()->id,
+        'kostenstelle' => 0,
+        'zahlung_id' => 1,
+        'zahlung_type' => $account->id,
+        'beleg_id' => 0,
+        'beleg_type' => '',
+        'comment' => 'Buchung',
+        'value' => '10',
+        'canceled' => 0,
+    ]);
 }
 
 it('only lets budget officers open the edit page', function (): void {
@@ -132,6 +190,75 @@ it('deletes a group together with its whole subtree (OP#638)', function (): void
 
     expect(BudgetItem::find($root->id))->toBeNull()
         ->and(BudgetItem::find($leaf->id))->toBeNull();
+});
+
+it('previews every title of the branch with count and summed plan value before deleting (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan] = draftPlanWithBranch();
+    $a1 = BudgetItem::where('budget_plan_id', $plan->id)->where('short_name', 'A1')->sole();
+
+    Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $a1->id)
+        ->assertSee(trans_choice('budget-plan.edit.delete-modal.intro', 5, ['count' => 5]))
+        // named and in tree order (pre-order, a parent before its children)
+        ->assertSeeInOrder(['A1', 'Veranstaltungen', 'A1.1', 'Material', 'A1.2', 'Technik', 'A1.2.1', 'Beamer', 'A1.3', 'Catering'])
+        // the leaves only: the groups' own values must not be counted on top
+        ->assertSee(Money::EUR(18000)->format())
+        ->assertDontSee('Sonstiges');
+
+    // looking is not deleting
+    expect(BudgetItem::where('budget_plan_id', $plan->id)->count())->toBe(6);
+});
+
+it('refuses to delete a branch holding a booking or a project post deep down, and names those titles (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    editActionsBookLeaf($items['A1.2.1']);
+    Project::factory()->create()->posts()->create([
+        'titel_id' => $items['A1.3']->id,
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(0),
+        'name' => 'Posten',
+        'bemerkung' => '',
+    ]);
+
+    Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $items['A1']->id)
+        ->assertSee(__('budget-plan.edit.delete-modal.blocked-intro'))
+        ->assertSee('Beamer')
+        ->assertSee(trans_choice('budget-plan.edit.delete-modal.blocked-bookings', 1))
+        ->assertSee('Catering')
+        ->assertSee(trans_choice('budget-plan.edit.delete-modal.blocked-posts', 1))
+        // only the blockers are listed, not the whole branch
+        ->assertDontSee('Material')
+        // and the server refuses even if the disabled button is bypassed
+        ->call('deleteItem')
+        ->assertNotDispatched('budget-subtree-deleted');
+
+    expect(BudgetItem::where('budget_plan_id', $plan->id)->count())->toBe(6);
+});
+
+it('re-sums the parent chain and closes the position gap after deleting a sub-branch (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    deleteSubtree($plan, $items['A1.2']);
+
+    expect(BudgetItem::find($items['A1.2']->id))->toBeNull()
+        ->and(BudgetItem::find($items['A1.2.1']->id))->toBeNull()
+        ->and($items['A1']->fresh()->value->getAmount())->toBe('13000')
+        ->and($items['A1.1']->fresh()->position)->toBe(0)
+        ->and($items['A1.3']->fresh()->position)->toBe(1);
+});
+
+it('closes the root position gap after deleting a whole root branch (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    deleteSubtree($plan, $items['A1']);
+
+    expect(BudgetItem::where('budget_plan_id', $plan->id)->pluck('id')->all())->toBe([$items['A2']->id])
+        ->and($items['A2']->fresh()->position)->toBe(0);
 });
 
 it('enforces the max nesting depth server-side (add sub-group and convert-to-group)', function (): void {

@@ -98,9 +98,12 @@ class DeleteSubtreeModal extends Component
      * same statement instead of an EXISTS per row.
      *
      * The ordering is redone in PHP on purpose: `position_path` is positions joined with '.', so
-     * ordering by it in SQL is a string sort that puts position 10 between 1 and 2. Comparing the
-     * segments as an int array fixes that and still yields pre-order, because PHP orders a shorter
-     * array before a longer one that starts with it — i.e. a parent before its children.
+     * ordering by it in SQL is a string sort that puts position 10 between 1 and 2. Zero-padding
+     * every segment to a fixed width and string-sorting the result fixes that and still yields
+     * pre-order, because a path sorts before any longer path it prefixes — a parent before its
+     * children. Sorting the segments as int arrays does NOT work: PHP compares arrays by element
+     * count first, which orders the rows by depth (A1.3 before A1.2.1) instead of as a tree.
+     * SORT_STRING matters too, since SORT_REGULAR would read a padded root path as a number.
      *
      * @return Collection<int, BudgetItem>|null
      */
@@ -114,7 +117,10 @@ class DeleteSubtreeModal extends Component
         $rows = BudgetItem::treeOf(static fn (Builder $query) => $query->where('id', $itemId))
             ->withCount(['bookings', 'projectPosts'])
             ->get()
-            ->sortBy(fn (BudgetItem $row): array => array_map(intval(...), explode('.', (string) $row->position_path)))
+            ->sortBy(fn (BudgetItem $row): string => implode('.', array_map(
+                static fn (string $segment): string => str_pad($segment, 10, '0', STR_PAD_LEFT),
+                explode('.', (string) $row->position_path),
+            )), SORT_STRING)
             ->values();
 
         // the item was deleted meanwhile (a second tab, a stale dialog)
