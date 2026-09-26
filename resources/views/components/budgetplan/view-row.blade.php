@@ -87,11 +87,16 @@
 
     {{-- planned / booked / committed: identical layout across row kinds, so shared (mount emphasises its total).
          Booked and committed are graded against the plan separately — Gebucht is the status quo,
-         Beschlossen the projection — but only on bookable titles: groups and mounts aren't flagged. --}}
+         Beschlossen the projection — on titles and on groups (their summed figures against their
+         summed plan); mounts aren't flagged. --}}
     @if($item->is_group)
         <th @class(["text-right px-3 sm:pl-3", "py-4"])>{{ $item->planned->format() }}</th>
-        <th @class(["text-right px-3 sm:pl-3", "py-4"])>{{ $item->booked->format() }}</th>
-        <th @class(["text-right px-3 sm:pl-3 sm:pr-6", "py-4"])>{{ $item->committed->format() }}</th>
+        <th @class(["text-right px-3 sm:pl-3", "py-4"])>
+            <x-budgetplan.utilization-figure :amount="$item->booked" :planned="$item->planned" :type="$item->budget_type"/>
+        </th>
+        <th @class(["text-right px-3 sm:pl-3 sm:pr-6", "py-4"])>
+            <x-budgetplan.utilization-figure :amount="$item->committed" :planned="$item->planned" :type="$item->budget_type"/>
+        </th>
     @elseif($item->isBookable())
         <td @class(["text-right px-3 sm:pl-3"])>{{ $item->planned->format() }}</td>
         <td @class(["text-right px-3 sm:pl-3"])>

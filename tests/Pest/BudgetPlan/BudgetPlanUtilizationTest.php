@@ -119,6 +119,29 @@ it('marks an overspent committed figure in the plan tree with icon and screen-re
         ->assertSee(__('budget-plan.utilization.of-plan', ['percent' => 160]));
 });
 
+it('grades a group by its summed figures against its summed plan', function (int $overEuros, int $expectedMarks): void {
+    $this->actingAs(user());
+    $plan = BudgetPlan::create(['state' => Draft::class]);
+    $group = $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A1', 'name' => 'Gruppe', 'value' => Money::EUR(200, true),
+    ]);
+    [$over, $under] = collect(['A1.1', 'A1.2'])->map(fn (string $number, int $i) => $group->children()->create([
+        'budget_plan_id' => $plan->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => $i, 'short_name' => $number, 'name' => 'Titel', 'value' => Money::EUR(100, true),
+    ]))->all();
+    commitToLeaf($over, $overEuros);
+    commitToLeaf($under, 20);
+
+    $html = $this->get(route('budget-plan.view', $plan->id))->assertOk()->content();
+
+    // the overspent titel is always marked; the group only once its own sum passes its plan
+    expect(substr_count((string) $html, 'data-utilization='))->toBe($expectedMarks);
+})->with([
+    'group within plan despite an overspent titel' => [160, 1], // 180 of 200 €
+    'group over plan itself' => [220, 2],                        // 240 of 200 €
+]);
+
 it('leaves titles within plan unmarked in the plan tree', function (): void {
     $this->actingAs(user());
     [$plan, $leaf] = utilizationLeaf();
