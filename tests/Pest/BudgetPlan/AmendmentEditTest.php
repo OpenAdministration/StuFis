@@ -384,6 +384,17 @@ it('drafts a base branch deletion as one delete change row per item and drops ow
         ->and(BudgetItem::find($ownItem->id))->toBeNull();
 });
 
+it('refuses to draft the deletion of an item from a plan the amendment does not overlay (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    [, $foreignGroup] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpDeleteSubtree($parent, $amendment, $foreignGroup)->assertNotFound();
+
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse();
+});
+
 it('refuses a base branch deletion when a leaf below the group is booked (OP#638)', function (): void {
     $this->actingAs(budgetManager());
     [$parent, $group, $leaf] = nhhpParentWithLeaf();

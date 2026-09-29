@@ -10,9 +10,11 @@ use App\Models\Legacy\Booking;
 use App\Models\Legacy\Project;
 use App\Models\Setting;
 use App\Models\TaxBudget;
+use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
 uses(DatabaseTransactions::class);
 
@@ -210,6 +212,47 @@ it('keys every rendered row so morphdom drops a deleted branch instead of leavin
     foreach (['A1', 'A1.1', 'A1.2', 'A1.2.1', 'A1.3'] as $short) {
         expect($html)->not->toContain('wire:key="budget-item-'.$items[$short]->id.'"');
     }
+});
+
+it('refuses to arm or delete an item that does not live on the edited plan (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan] = draftPlanWithBranch();
+    [, $foreignItems] = draftPlanWithBranch();
+
+    Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $foreignItems['A1']->id)
+        ->assertNotFound();
+
+    expect(BudgetItem::find($foreignItems['A1']->id))->not->toBeNull();
+});
+
+it('refuses the delete dialog to a non-officer and on a plan that is no longer editable (OP#638)', function (): void {
+    [$plan, $items] = draftPlanWithBranch();
+
+    $this->actingAs(user());
+    Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $items['A1']->id)
+        ->assertForbidden();
+
+    $this->actingAs(budgetManager());
+    $modal = Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $items['A1']->id);
+
+    // the plan moved on while the dialog was open — the write re-checks
+    $plan->update(['state' => Approved::class]);
+    $modal->call('deleteItem')->assertForbidden();
+
+    expect(BudgetItem::find($items['A1']->id))->not->toBeNull();
+});
+
+it('does not let the client retarget the dialog at another plan or item (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    $modal = Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id]);
+
+    expect(fn () => $modal->set('itemId', $items['A1']->id))->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => $modal->set('planId', $plan->id + 1))->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
 it('previews every title of the branch with count and summed plan value before deleting (OP#638)', function (): void {

@@ -4,6 +4,7 @@ namespace App\Livewire\BudgetPlan;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetItemChange;
+use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\TaxBudget;
 use Cknow\Money\Money;
@@ -11,6 +12,7 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -39,12 +41,15 @@ use Livewire\Component;
 class DeleteSubtreeModal extends Component
 {
     /** The plan being edited. */
+    #[Locked]
     public int $planId;
 
     /** The amendment being drafted, when this sits in ⚡amendment-edit; null in the plan editor. */
+    #[Locked]
     public ?int $amendmentId = null;
 
     /** The item whose deletion is being confirmed, or null while the dialog is disarmed. */
+    #[Locked]
     public ?int $itemId = null;
 
     /**
@@ -57,6 +62,7 @@ class DeleteSubtreeModal extends Component
     #[On('confirm-delete-item')]
     public function confirmDelete(int $itemId): void
     {
+        $this->authorizeItem($itemId);
         $this->itemId = $itemId;
 
         Flux::modal('delete-item-modal')->show();
@@ -176,6 +182,11 @@ class DeleteSubtreeModal extends Component
      */
     public function deleteItem(): void
     {
+        if ($this->itemId !== null) {
+            // again at write time: the plan may have left its editable state since the dialog opened
+            $this->authorizeItem($this->itemId);
+        }
+
         $subtree = $this->subtree();
         if (! $subtree instanceof Collection) {
             $this->itemId = null;
@@ -203,6 +214,23 @@ class DeleteSubtreeModal extends Component
 
         // the editor owns the tree and the ItemForm array bound to it, so it has to reload
         $this->dispatch('budget-subtree-deleted');
+    }
+
+    /**
+     * The item id arrives from the browser, so it has to be pinned to the plan this dialog edits:
+     * the user must be allowed to update that plan, it must still be editable, and the item must
+     * live on it — in the amendment editor on the base plan or on the amendment itself. Without
+     * this, any open editor could delete a branch of any plan by dispatching another id.
+     */
+    private function authorizeItem(int $itemId): void
+    {
+        $editedPlan = BudgetPlan::findOrFail($this->amendmentId ?? $this->planId);
+        $this->authorize('update', $editedPlan);
+        abort_unless($editedPlan->isEditable(), 403);
+        abort_if($this->amendmentId !== null && $editedPlan->parent_plan_id !== $this->planId, 404);
+
+        $planIds = array_filter([$this->planId, $this->amendmentId]);
+        abort_unless(BudgetItem::whereKey($itemId)->whereIn('budget_plan_id', $planIds)->exists(), 404);
     }
 
     /**
