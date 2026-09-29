@@ -192,6 +192,26 @@ it('deletes a group together with its whole subtree (OP#638)', function (): void
         ->and(BudgetItem::find($leaf->id))->toBeNull();
 });
 
+it('keys every rendered row so morphdom drops a deleted branch instead of leaving blank rows (OP#638)', function (): void {
+    // a caller's :wire:key on the anonymous row component was silently dropped, so rows rendered
+    // unkeyed and the editor's re-render after a subtree delete could leave the branch's rows behind
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $lw = editComponent($plan);
+
+    foreach ($items as $item) {
+        expect($lw->html())->toContain('wire:key="budget-item-'.$item->id.'"');
+    }
+
+    deleteSubtree($plan, $items['A1']);
+    $html = $lw->call('subtreeDeleted')->html();
+
+    expect($html)->toContain('wire:key="budget-item-'.$items['A2']->id.'"');
+    foreach (['A1', 'A1.1', 'A1.2', 'A1.2.1', 'A1.3'] as $short) {
+        expect($html)->not->toContain('wire:key="budget-item-'.$items[$short]->id.'"');
+    }
+});
+
 it('previews every title of the branch with count and summed plan value before deleting (OP#638)', function (): void {
     $this->actingAs(budgetManager());
     [$plan] = draftPlanWithBranch();

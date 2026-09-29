@@ -8,9 +8,12 @@
     'lastItem' => [],
 ])
 
+{{-- wire:key sits on the root itself: an anonymous component drops a caller's :wire:key, because
+     $attributes is never echoed. Without it morphdom patches rows by position and can leave a
+     deleted branch's rows behind (OP#638), the same defect a15ef253 fixed in the Nachtrag editor. --}}
 <div @class([
         "col-span-8 grid grid-cols-subgrid",
-    ]) wire:sort:item="{{ $item->id }}">
+    ]) wire:sort:item="{{ $item->id }}" wire:key="budget-item-{{ $item->id }}">
     <div @class(["col-span-8 grid grid-cols-subgrid",
             //"py-2" => $item->is_group,
             //"rounded" => $item->is_group,
@@ -162,7 +165,6 @@
                 <x-budgetplan.item-group-edit
                     :item="$child"
                     :values="$values"
-                    :wire:key="$child->id"
                     :level="$level +1"
                     :last-item="[...$lastItem, $loop->last]"
                 />
