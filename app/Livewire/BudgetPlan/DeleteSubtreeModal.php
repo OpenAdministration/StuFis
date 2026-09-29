@@ -245,16 +245,17 @@ class DeleteSubtreeModal extends Component
         $item = $subtree->firstOrFail();
         $ids = $subtree->pluck('id')->all();
 
-        DB::transaction(static function () use ($subtree, $ids): void {
+        DB::transaction(static function () use ($subtree, $ids, $item): void {
             TaxBudget::whereIn('budget_id', $ids)->delete();
             BudgetItemChange::whereIn('budget_item_id', $ids)->delete();
             $subtree->sortByDesc('depth')->each(static fn (BudgetItem $row) => $row->delete());
-        });
 
-        // both read the parent chain off the in-memory model, which outlives the deleted row —
-        // and therefore have to happen here, in the same request as the delete
-        $item->normalizeSiblingPositions();
-        $item->reSumAncestorValues();
+            // both read the parent chain off the in-memory model, which outlives the deleted row —
+            // and therefore have to happen here, in the same request as the delete. Inside the
+            // transaction, so a failure cannot leave stale sums or a position gap behind.
+            $item->normalizeSiblingPositions();
+            $item->reSumAncestorValues();
+        });
     }
 
     /**
@@ -278,7 +279,7 @@ class DeleteSubtreeModal extends Component
         $isOwnAddition = fn (BudgetItem $row): bool => $row->budget_plan_id === $this->amendmentId;
         [$ownAdditions, $baseItems] = $subtree->partition($isOwnAddition);
 
-        DB::transaction(function () use ($ownAdditions, $baseItems): void {
+        DB::transaction(function () use ($ownAdditions, $baseItems, $item, $isOwnAddition): void {
             foreach ($baseItems as $baseItem) {
                 BudgetItemChange::updateOrCreate(
                     ['budget_plan_id' => $this->amendmentId, 'budget_item_id' => $baseItem->id],
@@ -292,10 +293,10 @@ class DeleteSubtreeModal extends Component
                 BudgetItemChange::whereIn('budget_item_id', $ownIds)->delete();
                 $ownAdditions->sortByDesc('depth')->each(static fn (BudgetItem $row) => $row->delete());
             }
-        });
 
-        if ($isOwnAddition($item)) {
-            $item->normalizeSiblingPositions([$this->planId, $this->amendmentId]);
-        }
+            if ($isOwnAddition($item)) {
+                $item->normalizeSiblingPositions([$this->planId, $this->amendmentId]);
+            }
+        });
     }
 }

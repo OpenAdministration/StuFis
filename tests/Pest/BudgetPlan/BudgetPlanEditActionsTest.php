@@ -314,6 +314,20 @@ it('re-sums the parent chain and closes the position gap after deleting a sub-br
         ->and($items['A1.3']->fresh()->position)->toBe(1);
 });
 
+it('rolls the branch deletion back when re-summing the ancestors fails (OP#638)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $modal = Livewire::test(DeleteSubtreeModal::class, ['planId' => $plan->id])
+        ->call('confirmDelete', $items['A1.2']->id);
+
+    // the first write after the deletes is the position re-pack / ancestor re-sum
+    BudgetItem::saving(static fn () => throw new RuntimeException('re-sum failed'));
+
+    expect(fn () => $modal->call('deleteItem'))->toThrow(RuntimeException::class, 're-sum failed')
+        ->and(BudgetItem::find($items['A1.2']->id))->not->toBeNull()
+        ->and(BudgetItem::find($items['A1.2.1']->id))->not->toBeNull();
+});
+
 it('closes the root position gap after deleting a whole root branch (OP#638)', function (): void {
     $this->actingAs(budgetManager());
     [$plan, $items] = draftPlanWithBranch();
