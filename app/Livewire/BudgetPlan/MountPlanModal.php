@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Livewire\BudgetPlan;
+
+use App\Models\BudgetItem;
+use App\Models\BudgetPlan;
+use Flux\Flux;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
+use Livewire\Component;
+
+/**
+ * The "Plan einbinden …" picker of the plan editor: turns a childless item into a mount of another
+ * plan's income or expense side.
+ *
+ * A component of its own for the same reason as MoveItemModal (OP#637): as an action on
+ * ⚡plan-edit, opening the picker and every pick in it re-rendered the whole editor tree behind it.
+ * Here the row menu arms it with a browser event and the pick is bound deferred, so the editor
+ * renders exactly once — after an actual mount, when it is told to reload.
+ */
+class MountPlanModal extends Component
+{
+    /** The plan being edited. */
+    #[Locked]
+    public int $planId;
+
+    /** The item being turned into a mount, or null while the picker is disarmed. */
+    #[Locked]
+    public ?int $itemId = null;
+
+    /** The picked plan to reference. */
+    public ?int $referencedPlanId = null;
+
+    /**
+     * Armed by the row menu's browser event. The modal itself is opened client-side by the same
+     * event (see the blade), so it appears instantly with the skeleton the disarmed state renders.
+     */
+    #[On('mount-plan')]
+    public function arm(int $itemId): void
+    {
+        $this->authorizeItem($itemId);
+        $this->itemId = $itemId;
+        $this->referencedPlanId = null;
+    }
+
+    /** Wired to the modal's close event, so Abbrechen/Escape/backdrop disarm the server too. */
+    public function disarm(): void
+    {
+        $this->itemId = null;
+        $this->referencedPlanId = null;
+    }
+
+    public function render()
+    {
+        return view('livewire.budget-plan.mount-plan-modal', [
+            // null renders the skeleton while disarmed
+            'candidates' => $this->itemId !== null ? $this->candidates() : null,
+        ]);
+    }
+
+    public function convertToMount(): void
+    {
+        if ($this->itemId === null) {
+            return;
+        }
+        // again at write time: the plan may have left its editable state since the picker opened
+        $this->authorizeItem($this->itemId);
+        $item = BudgetItem::findOrFail($this->itemId);
+
+        // a mount has no children of its own; otherwise it can sit anywhere in the tree
+        if ($item->children()->count() > 0) {
+            return;
+        }
+        if ($item->hasBookings()) {
+            Flux::toast(__('budget-plan.edit.has-bookings'), variant: 'danger');
+
+            return;
+        }
+
+        $referenced = BudgetPlan::find($this->referencedPlanId);
+        if ($referenced === null || $referenced->reachesPlan($this->planId)) {
+            Flux::toast(__('budget-plan.edit.mount-cycle'), variant: 'danger');
+
+            return;
+        }
+
+        $item->update(['referenced_plan_id' => $referenced->id, 'is_group' => false]);
+
+        $this->disarm();
+        Flux::modal('mount-plan')->close();
+        Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
+
+        // the editor owns the tree, so it has to reload to show the mount and its rolled-up total
+        $this->dispatch('budget-item-mounted');
+    }
+
+    /**
+     * Other plans in the SAME fiscal year (null matches null) that wouldn't create a reference
+     * cycle. Amendments are not mountable — they are drafts that overlay another plan, never a
+     * stable target to mount.
+     *
+     * @return list<array{id:int, label:string}>
+     */
+    private function candidates(): array
+    {
+        $fiscalYearId = BudgetPlan::findOrFail($this->planId)->fiscal_year_id;
+
+        return BudgetPlan::original()
+            ->where('id', '!=', $this->planId)
+            ->when(
+                $fiscalYearId === null,
+                fn ($query) => $query->whereNull('fiscal_year_id'),
+                fn ($query) => $query->where('fiscal_year_id', $fiscalYearId),
+            )
+            ->get()
+            ->reject(fn (BudgetPlan $candidate): bool => $candidate->reachesPlan($this->planId))
+            ->map(fn (BudgetPlan $candidate): array => ['id' => $candidate->id, 'label' => $candidate->label()])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The item id arrives from the browser, so it is pinned to the plan this picker edits: the user
+     * must be allowed to update that plan, it must still be editable, and the item must live on it.
+     */
+    private function authorizeItem(int $itemId): void
+    {
+        $plan = BudgetPlan::findOrFail($this->planId);
+        $this->authorize('update', $plan);
+        abort_unless($plan->isEditable(), 403);
+        abort_unless(BudgetItem::whereKey($itemId)->where('budget_plan_id', $this->planId)->exists(), 404);
+    }
+}

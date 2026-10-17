@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\MountPlanModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\FiscalYear;
@@ -74,12 +75,13 @@ it('does not offer amendments as mount targets', function (): void {
     $parent = originalPlan(['fiscal_year_id' => $mountable->fiscal_year_id, 'state' => Draft::class]);
     draftAmendmentOf($parent); // an amendment sharing the same fiscal year as $mountable
 
-    $lw = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id]);
-    // trigger the mount picker query directly against a childless item so it doesn't early-return
+    // arm the mount picker against a childless item of the parent's own editor
     $item = BudgetItem::factory()->create(['budget_plan_id' => $parent->id, 'is_group' => false]);
-    $lw->call('openMountPicker', $item->id);
+    $candidates = Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $item->id)
+        ->viewData('candidates');
 
-    $candidateIds = collect($lw->get('mount_candidates'))->pluck('id')->all();
+    $candidateIds = collect($candidates)->pluck('id')->all();
     expect($candidateIds)->toContain($mountable->id)
         ->and($candidateIds)->not->toContain($parent->id);
     // no amendment id leaked in either, since amendments never carry their own fiscal_year_id row here

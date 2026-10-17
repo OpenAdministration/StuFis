@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\BudgetPlan\DeleteSubtreeModal;
+use App\Livewire\BudgetPlan\MoveItemModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
@@ -541,4 +542,264 @@ it('moves by the rendered order when sibling positions are duplicated (OP#644)',
 
     expect([$items['A1.3']->fresh()->position, $items['A1.1']->fresh()->position, $items['A1.2']->fresh()->position])
         ->toBe([0, 1, 2]);
+});
+
+/** Drive a move the way the UI does: the row menu dispatches move-item at the picker component (OP#637). */
+function moveItem(BudgetPlan $plan, BudgetItem $item, BudgetItem|string $target)
+{
+    return Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->dispatch('move-item', itemId: $item->id)
+        ->set('target', $target instanceof BudgetItem ? (string) $target->id : $target)
+        ->call('moveItem');
+}
+
+it('moves a title under another group, re-packing both sibling lists and re-summing both chains (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    moveItem($plan, $items['A1.1'], $items['A2'])
+        ->assertHasNoErrors()
+        ->assertDispatched('budget-item-moved')
+        ->assertSet('itemId', null);
+
+    $moved = $items['A1.1']->fresh();
+    expect($moved->parent_id)->toBe($items['A2']->id)
+        ->and($moved->position)->toBe(0)
+        ->and($moved->short_name)->toBe('A1.1')
+        ->and($items['A1.2']->fresh()->position)->toBe(0)
+        ->and($items['A1.3']->fresh()->position)->toBe(1)
+        ->and($items['A1']->fresh()->value)->toEqual(Money::EUR(8000))
+        ->and($items['A2']->fresh()->value)->toEqual(Money::EUR(10000));
+});
+
+it('moves a group with its subtree to the top level, appended after the roots of its side (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    moveItem($plan, $items['A1.2'], 'root')->assertHasNoErrors();
+
+    $moved = $items['A1.2']->fresh();
+    expect($moved->parent_id)->toBeNull()
+        ->and($moved->position)->toBe(2)
+        ->and($items['A1.2.1']->fresh()->parent_id)->toBe($moved->id)
+        ->and($items['A1.3']->fresh()->position)->toBe(1)
+        ->and($items['A1']->fresh()->value)->toEqual(Money::EUR(13000));
+});
+
+it('moves a group deeper into a sibling group and keeps the shared ancestor sum right (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    moveItem($plan, $items['A1.3'], $items['A1.2'])->assertHasNoErrors();
+
+    expect($items['A1.3']->fresh()->parent_id)->toBe($items['A1.2']->id)
+        ->and($items['A1.3']->fresh()->position)->toBe(1)
+        ->and($items['A1.2']->fresh()->value)->toEqual(Money::EUR(8000))
+        ->and($items['A1']->fresh()->value)->toEqual(Money::EUR(18000));
+});
+
+it('refuses invalid move targets server-side and leaves the tree untouched (OP#637)', function (string $short, string $target, string $message): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $items['E1'] = $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::INCOME, 'position' => 0,
+        'short_name' => 'E1', 'name' => 'Einnahmen', 'value' => Money::EUR(0),
+    ]);
+    $before = collect($items)->map(fn (BudgetItem $item): array => [$item->fresh()->parent_id, $item->fresh()->position])->all();
+
+    moveItem($plan, $items[$short], $target === 'root' ? 'root' : $items[$target])
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['slots']['text'] === __($message))
+        ->assertNotDispatched('budget-item-moved');
+
+    expect(collect($items)->map(fn (BudgetItem $item): array => [$item->fresh()->parent_id, $item->fresh()->position])->all())
+        ->toBe($before);
+})->with([
+    'into a plain title' => ['A1.3', 'A1.1', 'budget-plan.edit.move-not-a-group'],
+    'into itself' => ['A1', 'A1', 'budget-plan.edit.move-into-own-subtree'],
+    'into its own subtree' => ['A1', 'A1.2', 'budget-plan.edit.move-into-own-subtree'],
+    'across to the income side' => ['A2', 'E1', 'budget-plan.edit.move-other-side'],
+    'to where it already is' => ['A1.1', 'A1', 'budget-plan.edit.move-unchanged'],
+    'a root to the top level' => ['A2', 'root', 'budget-plan.edit.move-unchanged'],
+]);
+
+it('refuses a move that would push the subtree past the max nesting depth (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    // A1 › A1.2 › A1.2.2 (group at depth 2, the deepest a group may sit)
+    $deep = $items['A1.2']->children()->create([
+        'budget_plan_id' => $plan->id, 'is_group' => true, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2.2', 'name' => 'Tief', 'value' => Money::EUR(0),
+    ]);
+
+    // A2 is a group, so it needs a level for its own children: at depth 3 that would be a fourth
+    moveItem($plan, $items['A2'], $deep)
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => $params['slots']['text'] === __('budget-plan.edit.move-max-depth'))
+        ->assertNotDispatched('budget-item-moved');
+    expect($items['A2']->fresh()->parent_id)->toBeNull();
+
+    // a plain title fits at depth 3
+    moveItem($plan, $items['A1.1'], $deep)->assertHasNoErrors();
+    expect($items['A1.1']->fresh()->parent_id)->toBe($deep->id);
+});
+
+it('moves a mount like any other title, keeping its reference (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $mount = $items['A1']->children()->create([
+        'budget_plan_id' => $plan->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 3, 'short_name' => 'A1.4', 'referenced_plan_id' => draftPlan()->id,
+    ]);
+
+    moveItem($plan, $mount, $items['A2'])->assertHasNoErrors()->assertDispatched('budget-item-moved');
+
+    expect($mount->fresh()->parent_id)->toBe($items['A2']->id)
+        ->and($mount->fresh()->isMount())->toBeTrue();
+});
+
+it('re-checks at write time that the plan is still editable (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $picker = Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->dispatch('move-item', itemId: $items['A1.1']->id)
+        ->set('target', (string) $items['A2']->id);
+
+    $plan->update(['state' => Approved::class]);
+
+    $picker->call('moveItem')->assertForbidden();
+    expect($items['A1.1']->fresh()->parent_id)->toBe($items['A1']->id);
+});
+
+it('offers the top level and the fitting groups of the item\'s side in tree order (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::INCOME, 'position' => 0,
+        'short_name' => 'E1', 'name' => 'Einnahmen', 'value' => Money::EUR(0),
+    ]);
+
+    $candidates = Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->dispatch('move-item', itemId: $items['A1.1']->id)
+        ->viewData('candidates');
+    expect($candidates)->toBe([
+        ['id' => 'root', 'label' => __('budget-plan.edit.move-to-root'), 'depth' => 0, 'disabled' => false],
+        ['id' => $items['A1']->id, 'label' => 'A1 Veranstaltungen', 'depth' => 0, 'disabled' => true],
+        ['id' => $items['A1.2']->id, 'label' => 'A1.2 Technik', 'depth' => 1, 'disabled' => false],
+        ['id' => $items['A2']->id, 'label' => 'A2 Sonstiges', 'depth' => 0, 'disabled' => false],
+    ]);
+
+    // a group leaves out its own subtree, and the top level when it already is a root
+    $candidates = Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->dispatch('move-item', itemId: $items['A1']->id)
+        ->viewData('candidates');
+    expect(array_column($candidates, 'id'))->toBe([$items['A2']->id]);
+});
+
+it('groups the row menu into Umwandeln, Verschieben, Kopieren and Löschen (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    editComponent($plan)
+        ->assertSeeInOrder([
+            __('budget-plan.edit.transform'),
+            __('budget-plan.edit.move'),
+            __('budget-plan.edit.move-up'),
+            __('budget-plan.edit.move-down'),
+            __('budget-plan.edit.move-to'),
+            __('budget-plan.edit.copy'),
+            __('budget-plan.edit.duplicate'),
+            __('budget-plan.edit.copy-inverse'),
+            __('budget-plan.edit.delete'),
+        ])
+        ->assertSeeHtml("\$dispatch('move-item', { itemId: {$items['A1.1']->id} })");
+});
+
+it('refuses to arm the move picker for an item of another plan, a non-officer or a plan no longer editable (OP#637)', function (): void {
+    [$plan, $items] = draftPlanWithBranch();
+    [, $otherItems] = draftPlanWithBranch();
+    $picker = fn () => Livewire::test(MoveItemModal::class, ['planId' => $plan->id]);
+
+    $this->actingAs(budgetManager());
+    $picker()->dispatch('move-item', itemId: $otherItems['A1.1']->id)->assertNotFound();
+
+    $this->actingAs(user());
+    $picker()->dispatch('move-item', itemId: $items['A1.1']->id)->assertForbidden();
+
+    $this->actingAs(budgetManager());
+    $plan->update(['state' => Approved::class]);
+    $picker()->dispatch('move-item', itemId: $items['A1.1']->id)->assertForbidden();
+});
+
+it('renders the skeleton until armed and does not let the client retarget the item (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->assertViewHas('candidates', null)
+        ->dispatch('move-item', itemId: $items['A1.1']->id)
+        ->assertViewHas('candidates', fn (array $candidates): bool => $candidates !== [])
+        ->call('disarm')
+        ->assertViewHas('candidates', null);
+
+    expect(fn () => Livewire::test(MoveItemModal::class, ['planId' => $plan->id])->set('itemId', $items['A1.1']->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('reloads the editor tree when the picker reports a move (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $editor = editComponent($plan);
+
+    moveItem($plan, $items['A1.1'], $items['A2'])->assertDispatched('budget-item-moved');
+
+    expect($editor->dispatch('budget-item-moved')->get('items')[$items['A2']->id]->value)->toEqual(Money::EUR(10000));
+});
+
+it('disables the groups too deep for the subtree in the picker (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    // A1 › A1.2 › A1.2.2 (group at depth 2, the deepest a group may sit)
+    $deep = $items['A1.2']->children()->create([
+        'budget_plan_id' => $plan->id, 'is_group' => true, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2.2', 'name' => 'Tief', 'value' => Money::EUR(0),
+    ]);
+    $disabledFor = fn (BudgetItem $item): array => collect(Livewire::test(MoveItemModal::class, ['planId' => $plan->id])
+        ->dispatch('move-item', itemId: $item->id)
+        ->viewData('candidates'))->pluck('disabled', 'id')->all();
+
+    // A2 is a group and needs a level for its children, which A1.2.2 has no room for
+    expect($disabledFor($items['A2'])[$deep->id])->toBeTrue()
+        ->and($disabledFor($items['A2'])[$items['A1.2']->id])->toBeFalse()
+        // a plain title fits below it
+        ->and($disabledFor($items['A1.3'])[$deep->id])->toBeFalse();
+});
+
+it('re-sums a group that the move left empty to zero (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    moveItem($plan, $items['A1.2.1'], $items['A2'])->assertHasNoErrors();
+
+    expect($items['A1.2']->fresh()->value)->toEqual(Money::EUR(0))
+        ->and($items['A1']->fresh()->value)->toEqual(Money::EUR(13000))
+        ->and($items['A2']->fresh()->value)->toEqual(Money::EUR(5000));
+});
+
+it('moves an income title to the top level, numbered among the income roots only (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    $income = fn (array $attributes): BudgetItem => $plan->budgetItems()->create([
+        'budget_type' => BudgetType::INCOME, 'is_group' => false, 'name' => 'Einnahmen', 'value' => Money::EUR(0), ...$attributes,
+    ]);
+    $e1 = $income(['is_group' => true, 'position' => 0, 'short_name' => 'E1', 'value' => Money::EUR(4000)]);
+    $e2 = $income(['is_group' => true, 'position' => 1, 'short_name' => 'E2']);
+    $e11 = $income(['parent_id' => $e1->id, 'position' => 0, 'short_name' => 'E1.1', 'value' => Money::EUR(4000)]);
+
+    moveItem($plan, $e11, 'root')->assertHasNoErrors();
+
+    expect($e11->fresh()->parent_id)->toBeNull()
+        ->and($e11->fresh()->position)->toBe(2)
+        ->and([$e1->fresh()->position, $e2->fresh()->position])->toBe([0, 1])
+        ->and([$items['A1']->fresh()->position, $items['A2']->fresh()->position])->toBe([0, 1])
+        ->and($e1->fresh()->value)->toEqual(Money::EUR(0));
 });

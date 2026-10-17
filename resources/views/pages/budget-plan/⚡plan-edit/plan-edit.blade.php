@@ -100,36 +100,9 @@
          not re-render the editor behind it — the row menus arm it by dispatching an event. --}}
     <livewire:budget-plan.delete-subtree-modal :plan-id="$plan_id"/>
 
-    {{-- mount picker: turn the chosen item into a reference to another plan's in/out --}}
-    <flux:modal name="mount-plan" class="md:w-96">
-        {{-- entangle so the select + confirm button react client-side (instant), no round-trip --}}
-        <div class="space-y-4">
-            <flux:heading size="lg">{{ __('budget-plan.edit.mount-heading') }}</flux:heading>
-            <flux:text>{{ __('budget-plan.edit.mount-sub') }}</flux:text>
+    {{-- OP#637: re-parent an item with its subtree; armed by the row menus with move-item --}}
+    <livewire:budget-plan.move-item-modal :plan-id="$plan_id"/>
 
-            {{-- skeleton while the cycle-filtered candidate list loads --}}
-            <div wire:loading.flex wire:target="openMountPicker" class="flex-col gap-3">
-                <div class="h-10 w-full animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-700"></div>
-                <div class="h-9 w-28 self-end animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-700"></div>
-            </div>
-
-            <div wire:loading.remove wire:target="openMountPicker" class="space-y-4">
-                <flux:select wire:model.live="mount_plan_id" :placeholder="__('budget-plan.edit.mount-pick')">
-                        <flux:select.option value="null">{{ __('None') }}</flux:select.option>
-                    @foreach($mount_candidates as $candidate)
-                        <flux:select.option wire:key="mount-cand-{{ $candidate['id'] }}" value="{{ $candidate['id'] }}">{{ $candidate['label'] }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <div class="flex justify-end gap-2">
-                    <flux:modal.close>
-                        <flux:button variant="ghost">{{ __('budget-plan.fiscal-year.cancel') }}</flux:button>
-                    </flux:modal.close>
-                    <flux:button wire:click="convertToMount" variant="primary" :disabled="! $mount_plan_id">
-                        {{ __('budget-plan.edit.mount-confirm') }}
-                    </flux:button>
-                </div>
-            </div>
-        </div>
-    </flux:modal>
+    {{-- turn an item into a reference to another plan's in/out; armed with mount-plan --}}
+    <livewire:budget-plan.mount-plan-modal :plan-id="$plan_id"/>
 </div>

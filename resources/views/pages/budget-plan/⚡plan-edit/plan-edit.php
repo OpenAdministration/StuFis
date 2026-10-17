@@ -32,14 +32,6 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public $refresh = false;
 
-    /** Mount picker state: the item being transformed into a mount, and the plan it references. */
-    public $mount_item_id = null;
-
-    public $mount_plan_id = null;
-
-    /** @var list<array{id:int, label:string}> candidate plans, loaded only when the picker opens */
-    public $mount_candidates = [];
-
     /**
      * @var array an array which holds Livewire ItemForm objects.
      *            $items[]
@@ -456,64 +448,6 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
     }
 
-    /** Open the picker to turn a childless item into a mount of another plan. */
-    public function openMountPicker(int $item_id): void
-    {
-        $this->mount_item_id = $item_id;
-        $this->mount_plan_id = null;
-
-        $fiscalYearId = $this->fiscal_year_id ?: null;
-
-        // candidates: other plans in the SAME fiscal year (null matches null) that wouldn't
-        // create a reference cycle. Amendments are not mountable — they are drafts that overlay
-        // another plan, never a stable target to mount. Computed here (only on open) rather than
-        // in with(), which runs on every edit-page render.
-        $this->mount_candidates = BudgetPlan::original()
-            ->where('id', '!=', $this->plan_id)
-            ->when(
-                $fiscalYearId === null,
-                fn ($query) => $query->whereNull('fiscal_year_id'),
-                fn ($query) => $query->where('fiscal_year_id', $fiscalYearId),
-            )
-            ->get()
-            ->reject(fn (BudgetPlan $candidate): bool => $candidate->reachesPlan((int) $this->plan_id))
-            ->map(fn (BudgetPlan $candidate): array => ['id' => $candidate->id, 'label' => $candidate->label()])
-            ->values()
-            ->all();
-
-        Flux::modal('mount-plan')->show();
-    }
-
-    public function convertToMount(): void
-    {
-        $item = BudgetItem::findOrFail($this->mount_item_id);
-
-        // a mount has no children of its own; otherwise it can sit anywhere in the tree
-        if ($item->children()->count() > 0) {
-            return;
-        }
-        if ($item->hasBookings()) {
-            Flux::toast(__('budget-plan.edit.has-bookings'), variant: 'danger');
-
-            return;
-        }
-
-        $referenced = BudgetPlan::find($this->mount_plan_id);
-        if ($referenced === null || $referenced->reachesPlan((int) $this->plan_id)) {
-            Flux::toast(__('budget-plan.edit.mount-cycle'), variant: 'danger');
-
-            return;
-        }
-
-        $item->update(['referenced_plan_id' => $referenced->id, 'is_group' => false]);
-
-        $this->mount_item_id = null;
-        $this->mount_plan_id = null;
-        Flux::modal('mount-plan')->close();
-        Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
-        $this->refresh();
-    }
-
     public function copyItem(int $item_id): void
     {
         $item = BudgetItem::findOrFail($item_id);
@@ -578,6 +512,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     #[On('budget-subtree-deleted')]
     public function subtreeDeleted(): void
+    {
+        $this->loadItems();
+        $this->refresh();
+    }
+
+    /**
+     * Same for the move and mount pickers (App\Livewire\BudgetPlan\MoveItemModal, OP#637, and
+     * MountPlanModal): a moved subtree re-summed both chains, a mount brings a new rolled-up total.
+     */
+    #[On('budget-item-moved')]
+    #[On('budget-item-mounted')]
+    public function reloadAfterPicker(): void
     {
         $this->loadItems();
         $this->refresh();

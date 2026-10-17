@@ -700,3 +700,19 @@ it('refuses giving an addition a Titelnummer already used in the base plan or by
 
     expect($addition->fresh()->short_name)->toBe('A1.2');
 });
+
+it('shows Verschieben nach and the copy actions disabled in the amendment editor (OP#637)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)
+        ->assertSeeInOrder([
+            __('budget-plan.edit.move-to'),
+            __('budget-plan.edit.duplicate'),
+            __('budget-plan.edit.copy-inverse'),
+        ])
+        ->assertDontSeeHtml("\$dispatch('move-item'")
+        ->assertDontSeeHtml('copyItem(')
+        ->assertDontSeeHtml('copyInverse(');
+});

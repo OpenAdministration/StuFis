@@ -128,8 +128,29 @@
                                 </div>
                             </flux:tooltip>
                         </flux:menu.submenu>
+                        <flux:menu.submenu :heading="__('budget-plan.edit.move')" icon="arrows-up-down">
+                            <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
+                            <flux:menu.separator/>
+                            {{-- OP#637: re-parenting in an amendment awaits a decision on whether it may restructure an agreed plan --}}
+                            <flux:tooltip :content="__('budget-plan.amendment.not-changeable-in-amendment')">
+                                <div>
+                                    <flux:menu.item disabled icon="arrow-turn-down-right">{{ __('budget-plan.edit.move-to') }}</flux:menu.item>
+                                </div>
+                            </flux:tooltip>
+                        </flux:menu.submenu>
+                        <flux:menu.submenu :heading="__('budget-plan.edit.copy')" icon="clipboard">
+                            <flux:tooltip :content="__('budget-plan.amendment.not-changeable-in-amendment')">
+                                <div>
+                                    <flux:menu.item disabled>{{ __('budget-plan.edit.duplicate') }}</flux:menu.item>
+                                </div>
+                            </flux:tooltip>
+                            <flux:tooltip :content="__('budget-plan.amendment.not-changeable-in-amendment')">
+                                <div>
+                                    <flux:menu.item disabled>{{ __('budget-plan.edit.copy-inverse') }}</flux:menu.item>
+                                </div>
+                            </flux:tooltip>
+                        </flux:menu.submenu>
                         <flux:menu.separator/>
-                        <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
                         {{-- OP#638: neither a group with children nor a booked title is disabled here any
                              more — the modal lists the whole subtree and refuses, naming the titles that hold
                              a booking or a project post. The bookings of a group sit on its leaves, so this

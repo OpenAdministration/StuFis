@@ -115,19 +115,25 @@
                             {{-- disabled past the max nesting depth: a group here would push its child too deep --}}
                             <flux:menu.item wire:click="convertToGroup({{$item->id}})"
                                             :disabled="$level >= \App\Models\BudgetItem::MAX_DEPTH">{{ __('budget-plan.edit.to-group') }}</flux:menu.item>
-                            {{-- open the modal instantly (client-side) so the skeleton shows while candidates load --}}
-                            <flux:menu.item x-on:click="$dispatch('modal-show', { name: 'mount-plan' })"
-                                            wire:click="openMountPicker({{$item->id}})">{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
+                            {{-- arms App\Livewire\BudgetPlan\MountPlanModal --}}
+                            <flux:menu.item x-on:click="$dispatch('mount-plan', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
                         @endif
                     </flux:menu.submenu>
+                    <flux:menu.submenu :heading="__('budget-plan.edit.move')" icon="arrows-up-down">
+                        <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
+                        <flux:menu.separator/>
+                        {{-- OP#637: dragging stays within one level; re-parenting goes through
+                             App\Livewire\BudgetPlan\MoveItemModal --}}
+                        <flux:menu.item icon="arrow-turn-down-right"
+                                        x-on:click="$dispatch('move-item', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.move-to') }}</flux:menu.item>
+                    </flux:menu.submenu>
+                    <flux:menu.submenu :heading="__('budget-plan.edit.copy')" icon="clipboard">
+                        <flux:menu.item wire:click="copyItem({{ $item->id }})">{{ __('budget-plan.edit.duplicate') }}</flux:menu.item>
+                        <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)">
+                            {{ __('budget-plan.edit.copy-inverse') }}
+                        </flux:menu.item>
+                    </flux:menu.submenu>
                     <flux:menu.separator/>
-                    <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
-                    <flux:menu.item wire:click="copyItem({{ $item->id }})"
-                                    icon="clipboard">{{ __('budget-plan.edit.copy') }}</flux:menu.item>
-                    <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)"
-                                    icon="clipboard">
-                        {{ __('budget-plan.edit.copy-inverse') }}
-                    </flux:menu.item>
                     {{-- OP#638: neither a group with children nor a booked title is disabled here any
                          more — the modal lists the whole subtree and refuses, naming the titles that hold
                          a booking or a project post. The bookings of a group sit on its leaves, so this

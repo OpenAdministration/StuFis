@@ -241,6 +241,20 @@ class BudgetItem extends Model
     }
 
     /**
+     * How many levels this item's subtree occupies below the depth it sits at: 0 for a leaf, and
+     * one more for a group, whose children need room of their own — even an empty group, so the
+     * group invariant of MAX_DEPTH holds. The subtree fits at depth $d iff $d + this <= MAX_DEPTH.
+     *
+     * @param  \Illuminate\Support\Collection<int, self>|null  $subtree  descendantsAndSelf() already in hand, to save the query
+     */
+    public function nestingLevelsNeeded(?\Illuminate\Support\Collection $subtree = null): int
+    {
+        return (int) ($subtree ?? $this->descendantsAndSelf()->get())
+            ->map(fn (self $item): int => $item->{$item->getDepthName()} + ($item->is_group ? 1 : 0))
+            ->max();
+    }
+
+    /**
      * Ids of this item's ancestor groups (root → parent), read off the adjacency-list `path`.
      * Only groups can have children, so every ancestor id is a group id — exactly the set of
      * groups whose collapse should hide this row in the plan view. Requires the model to come
@@ -384,6 +398,16 @@ class BudgetItem extends Model
         }
 
         return $touched;
+    }
+
+    /**
+     * Re-sum this group and then its ancestors — for a group that lost a child it no longer has
+     * in memory, e.g. the former parent of a moved item.
+     */
+    public function reSumValueAndAncestors(): void
+    {
+        $this->update(['value' => Money::EUR($this->children()->sum('value'), true)]);
+        $this->reSumAncestorValues();
     }
 
     /**
