@@ -38,7 +38,7 @@ class BudgetItemCollection extends Collection
 
         array_splice($siblings, $index, 0, array_splice($siblings, $current, 1));
 
-        return (new static($siblings))->each(function (BudgetItem $sibling, int $i) use ($positions): void {
+        return new static($siblings)->each(function (BudgetItem $sibling, int $i) use ($positions): void {
             $sibling->position = $positions[$i];
         });
     }
