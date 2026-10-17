@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\ChangeStateModal;
 use App\Models\BudgetPlan;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
@@ -41,7 +42,7 @@ it('offers resolution_date, and only resolution_date, when the target state is R
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Draft::class]);
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->html();
 
@@ -54,7 +55,7 @@ it('offers approval_date, but not activation_date, when the target is Approved f
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Resolved::class]);
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'approved')
         ->html();
 
@@ -68,7 +69,7 @@ it('offers both approval_date and activation_date, but not resolution_date, when
     $parent = stateChangeDatesParent();
     $amendment = stateChangeDatesAmendment($parent, Resolved::class);
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->html();
 
@@ -82,7 +83,7 @@ it('offers activation_date when the target is Active for an amendment with none 
     $parent = stateChangeDatesParent();
     $amendment = stateChangeDatesAmendment($parent, Approved::class);
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->html();
 
@@ -95,7 +96,7 @@ it('does not offer activation_date for Active once the amendment already has one
     $amendment = stateChangeDatesAmendment($parent, Approved::class);
     $amendment->forceFill(['activation_date' => now()])->save();
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->html();
 
@@ -106,7 +107,7 @@ it('never offers activation_date for an ordinary (non-amendment) plan, even movi
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Approved::class]);
 
-    $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    $html = Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'active')
         ->html();
 
@@ -119,7 +120,7 @@ it('persists a supplied resolution_date together with the transition into Resolv
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Draft::class]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->set('resolution_date', '2026-03-15')
         ->call('changeState')
@@ -135,7 +136,7 @@ it('persists both approval_date and activation_date together with an amendment r
     $parent = stateChangeDatesParent();
     $amendment = stateChangeDatesAmendment($parent, Resolved::class);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->set('approval_date', '2026-04-01')
         ->set('activation_date', '2026-05-01')
@@ -152,7 +153,7 @@ it('lets the transition succeed with the date field left blank', function (): vo
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Draft::class]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -166,7 +167,7 @@ it('shows no date fields, and requires nothing, for a backward transition', func
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Approved::class]);
 
-    $lw = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    $lw = Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved');
 
     expect($lw->html())->not->toContain('wire:model="resolution_date"')
@@ -203,7 +204,7 @@ it('still prefills activation_date from approval_date when an amendment reaches 
     $parent = stateChangeDatesParent();
     $amendment = stateChangeDatesAmendment($parent, Resolved::class);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->set('approval_date', '2026-04-01')
         // activation_date deliberately left blank
@@ -219,7 +220,7 @@ it('still lets stufis:apply-due-amendments activate an amendment whose activatio
     $parent = stateChangeDatesParent();
     $amendment = stateChangeDatesAmendment($parent, Resolved::class);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->set('activation_date', now()->subDay()->toDateString())
         ->call('changeState')

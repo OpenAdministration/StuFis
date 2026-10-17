@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\ChangeStateModal;
 use App\Models\BudgetPlan;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
@@ -84,7 +85,7 @@ it('forbids walking an amendment Active -> Completed individually — only via t
     $parent = BudgetPlan::factory()->create(['state' => Active::class]);
     $amendment = nhhpActiveAmendment($parent);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'completed')
         ->call('changeState')
         ->assertForbidden();
@@ -98,7 +99,7 @@ it('forbids walking a Completed amendment back to Active individually', function
     $amendment = nhhpActiveAmendment($parent);
     $parent->state->transitionTo(Completed::class); // cascades the amendment to Completed
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertForbidden();
@@ -118,7 +119,7 @@ it('still allows an amendment\'s individual Approved -> Active move (apply) thro
     $amendment->state->transitionTo(Resolved::class);
     $amendment->state->transitionTo(Approved::class);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -131,7 +132,7 @@ it('still allows an amendment\'s individual Active -> Approved move (revert) thr
     $parent = BudgetPlan::factory()->create(['state' => Active::class]);
     $amendment = nhhpActiveAmendment($parent);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->call('changeState')
         ->assertHasNoErrors();

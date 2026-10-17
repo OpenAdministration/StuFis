@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\ChangeStateModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
@@ -17,7 +18,7 @@ use Livewire\Livewire;
 /**
  * OP#584: business-rule validation of a plan's budget items before it may advance along its
  * workflow — short_name (Titelnummer) unique within scope, name non-empty, value non-negative.
- * Enforced only at the Livewire layer (⚡plan-view::changeState()), and only on a FORWARD step
+ * Enforced only at the Livewire layer (ChangeStateModal::changeState()), and only on a FORWARD step
  * (BudgetPlanState::isAdvancement(), keyed off the canonical order() Draft < Resolved < Approved <
  * Active < Completed): a backward step only ever demotes data away from "official" and must never
  * be gated by a pre-existing violation it cannot fix — reverting an applied amendment, or
@@ -60,7 +61,7 @@ it('blocks the transition out of Draft when two items share a Titelnummer', func
         ['short_name' => 'A1', 'name' => 'Fahrtkosten', 'value' => Money::EUR(50, true)],
     );
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasErrors('newState');
@@ -74,7 +75,7 @@ it('blocks the transition out of Draft when an item has an empty name', function
         ['short_name' => 'A1', 'name' => '', 'value' => Money::EUR(100, true)],
     );
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasErrors('newState');
@@ -88,7 +89,7 @@ it('blocks the transition out of Draft when an item has a negative value', funct
         ['short_name' => 'A1', 'name' => 'Material', 'value' => Money::EUR(-100, true)],
     );
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasErrors('newState');
@@ -104,7 +105,7 @@ it('lets a clean plan advance all the way from Draft to Active', function (): vo
     );
 
     foreach (['resolved', 'approved', 'active'] as $newState) {
-        Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+        Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
             ->set('newState', $newState)
             ->call('changeState')
             ->assertHasNoErrors();
@@ -134,7 +135,7 @@ it('catches an amendment introducing a Titelnummer that already exists on its ba
         'action' => BudgetItemChangeAction::Add,
     ]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertHasErrors('newState');
@@ -160,7 +161,7 @@ it('does not flag an amendment\'s own modify row — which points at the live ba
         'diff' => ['value' => ['from' => (int) $leaf->value->getAmount(), 'to' => 20000]],
     ]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -189,7 +190,7 @@ it('lets an applied amendment be reverted (Active -> Approved) even though its b
     $amendment->state->transitionTo(Approved::class);
     $amendment->state->transitionTo(Active::class); // applies cleanly: no item changes drafted
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'approved')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -205,7 +206,7 @@ it('lets a Completed plan be reactivated (Completed -> Active) even though it cu
         'short_name' => null, 'name' => '', 'value' => Money::EUR(-50, true),
     ]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -234,7 +235,7 @@ it('catches an amendment changing an existing title to a negative value or an em
         'diff' => [$field => ['from' => $from, 'to' => $to]],
     ]);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $amendment->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasErrors('newState');

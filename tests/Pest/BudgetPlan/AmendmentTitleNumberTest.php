@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\ChangeStateModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
@@ -81,7 +82,7 @@ function titleNumberModify(BudgetPlan $amendment, BudgetItem $item, int $toCents
 function titleNumberAdvance(BudgetPlan $plan, string ...$states): void
 {
     foreach ($states as $state) {
-        Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+        Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
             ->set('newState', $state)
             ->call('changeState')
             ->assertHasNoErrors();
@@ -102,7 +103,7 @@ it('lets parallel amendments draft the same new Titelnummer, applies the first a
 
     titleNumberAdvance($first, 'active');
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $second->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $second->id])
         ->set('newState', 'active')
         ->call('changeState')
         ->assertHasErrors('newState');
@@ -171,7 +172,7 @@ it('keeps an amendment drafted after another was applied from re-adding that one
     titleNumberAdd($second, $group, 'A1.2');
 
     // blocked at the very first forward step already
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $second->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $second->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasErrors('newState');

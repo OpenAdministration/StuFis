@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\ChangeStateModal;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
@@ -138,7 +139,7 @@ it('lets a budget officer advance the plan state along an allowed transition', f
     $this->actingAs(budgetManager()); // budget-officer
     $plan = planWithItems(); // starts as draft
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertHasNoErrors();
@@ -150,7 +151,7 @@ it('forbids a non-officer from changing the state', function (): void {
     $this->actingAs(user()); // not a budget officer
     $plan = planWithItems();
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'resolved')
         ->call('changeState')
         ->assertForbidden();
@@ -162,7 +163,7 @@ it('forbids an illegal transition (draft straight to completed)', function (): v
     $this->actingAs(budgetManager());
     $plan = planWithItems(); // draft
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
         ->set('newState', 'completed')
         ->call('changeState')
         ->assertForbidden();
@@ -238,3 +239,21 @@ it('still allows ⚡plan-edit access while Draft or Resolved', function (string 
     Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
         ->assertOk();
 })->with([Draft::class, Resolved::class]);
+
+it('hosts the state-change dialog as its own component and re-renders with the new state once it reports a change', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = planWithItems(); // draft
+
+    $page = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
+        ->assertSeeLivewire(ChangeStateModal::class)
+        ->assertViewHas('plan', fn (BudgetPlan $shown): bool => $shown->state instanceof Draft);
+
+    Livewire::test(ChangeStateModal::class, ['planId' => $plan->id])
+        ->set('newState', 'resolved')
+        ->call('changeState')
+        ->assertHasNoErrors()
+        ->assertDispatched('budget-plan-state-changed');
+
+    $page->dispatch('budget-plan-state-changed')
+        ->assertViewHas('plan', fn (BudgetPlan $shown): bool => $shown->state instanceof Resolved);
+});
