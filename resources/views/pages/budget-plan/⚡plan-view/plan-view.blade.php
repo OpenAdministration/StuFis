@@ -368,30 +368,15 @@
             </div>
         @endif
     @else
-    @php
-        $income = $plan->incomeTotal();
-        $expense = $plan->expenseTotal();
-        $balance = $income->subtract($expense);
-    @endphp
-    <div class="max-w-(--breakpoint-lg)">
-        <dl class="mt-5 grid grid-cols-1 divide-gray-200 overflow-hidden rounded-lg bg-white shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-base font-normal text-gray-900">{{ __('budget-plan.view.summary.income') }}</dt>
-                <dd class="mt-1 text-2xl font-semibold text-indigo-600">{{ $income->format() }}</dd>
-            </div>
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-base font-normal text-gray-900">{{ __('budget-plan.view.summary.expense') }}</dt>
-                <dd class="mt-1 text-2xl font-semibold text-indigo-600">{{ $expense->format() }}</dd>
-            </div>
-            <div class="px-4 py-5 sm:p-6">
-                <dt class="text-base font-normal text-gray-900">{{ __('budget-plan.view.summary.balance') }}</dt>
-                <dd @class([
-                    'mt-1 text-2xl font-semibold',
-                    'text-red-600' => $balance->isNegative(),
-                    'text-green-600' => ! $balance->isNegative(),
-                ])>{{ $balance->format() }}</dd>
-            </div>
-        </dl>
+    {{-- OP#640: Plan / Gebucht / Beschlossen for each side and their Saldo, from the same
+         BudgetPlanMeasures as the tree's columns --}}
+    <div class="mt-5 grid max-w-7xl grid-cols-1 gap-5 md:grid-cols-3">
+        <x-budgetplan.side-summary :heading="__('budget-plan.view.summary.income')"
+                                   :totals="$plan_totals[BudgetType::INCOME->slug()]" :type="BudgetType::INCOME"/>
+        <x-budgetplan.side-summary :heading="__('budget-plan.view.summary.expense')"
+                                   :totals="$plan_totals[BudgetType::EXPENSE->slug()]" :type="BudgetType::EXPENSE"/>
+        <x-budgetplan.balance-summary :income="$plan_totals[BudgetType::INCOME->slug()]"
+                                      :expense="$plan_totals[BudgetType::EXPENSE->slug()]"/>
     </div>
 
     {{-- Budgetplan table --}}

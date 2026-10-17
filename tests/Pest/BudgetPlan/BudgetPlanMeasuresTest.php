@@ -180,13 +180,16 @@ it('renders the booked and committed columns with real amounts', function (): vo
     bookLeaf($leaf, '25');
     commitOpen($leaf, 30);
 
-    $this->get(route('budget-plan.view', $plan->id))
+    $html = $this->get(route('budget-plan.view', $plan->id))
         ->assertOk()
         ->assertSee(__('budget-plan.view.col.booked'))
         ->assertSee(__('budget-plan.view.col.committed'))
-        ->assertDontSee('Verfügbar') // the old "available" header is gone
         ->assertSee('25,00')
-        ->assertSee('30,00');
+        ->assertSee('30,00')
+        ->content();
+
+    // the old "available" tree header is gone; the one left is the summary card's row (OP#640)
+    expect(substr_count((string) $html, 'Verfügbar'))->toBe(1);
 });
 
 it('breaks the committed figure down per project and reconciles with the total', function (): void {

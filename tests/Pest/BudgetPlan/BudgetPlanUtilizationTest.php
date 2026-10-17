@@ -135,11 +135,12 @@ it('grades a group by its summed figures against its summed plan', function (int
 
     $html = $this->get(route('budget-plan.view', $plan->id))->assertOk()->content();
 
-    // the overspent titel is always marked; the group only once its own sum passes its plan
+    // the overspent titel is always marked; the group only once its own sum passes its plan —
+    // and with it the expense card of the plan summary, whose total is that same group (OP#640)
     expect(substr_count((string) $html, 'data-utilization='))->toBe($expectedMarks);
 })->with([
     'group within plan despite an overspent titel' => [160, 1], // 180 of 200 €
-    'group over plan itself' => [220, 2],                        // 240 of 200 €
+    'group over plan itself' => [220, 3],                        // 240 of 200 €: titel, group, summary
 ]);
 
 it('leaves titles within plan unmarked in the plan tree', function (): void {
