@@ -85,6 +85,27 @@ it('defaults to the diff and only shows the full tree once toggled', function ()
         ->and($full)->toContain('150,00');
 });
 
+it('explains every before/after column of the full tree with an info hint', function (): void {
+    $this->actingAs(user());
+    [$parent, , $leaf] = nhhpFullParent();
+    $amendment = nhhpFullAmendment($parent);
+
+    BudgetItemChange::create([
+        'budget_plan_id' => $amendment->id, 'budget_item_id' => $leaf->id,
+        'action' => BudgetItemChangeAction::Modify,
+        'diff' => ['value' => ['from' => 10000, 'to' => 15000]],
+    ]);
+
+    $full = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])
+        ->set('amendmentView', 'full')
+        ->html();
+
+    foreach (['before', 'after', 'delta', 'total'] as $column) {
+        expect($full)->toContain(e(__("budget-plan.amendment.col.$column")))
+            ->and($full)->toContain(e(__("budget-plan.amendment.col.$column-hint")));
+    }
+});
+
 it('renders a renamed item under its new name, with the previous one alongside', function (): void {
     $this->actingAs(user());
     [$parent, , $leaf] = nhhpFullParent();

@@ -250,13 +250,37 @@
                                                             {{-- kind icon column --}}
                                                         </th>
                                                         <th scope="col" class="px-3 py-3.5 text-right">
-                                                            {{ __('budget-plan.amendment.col.before') }}
+                                                            <span class="inline-flex items-center justify-end gap-1">
+                                                                {{ __('budget-plan.amendment.col.before') }}
+                                                                <flux:tooltip toggleable>
+                                                                    <flux:button icon="information-circle" size="xs" variant="subtle"/>
+                                                                    <flux:tooltip.content class="max-w-[20rem] space-y-2 text-center">
+                                                                        {{ __('budget-plan.amendment.col.before-hint') }}
+                                                                    </flux:tooltip.content>
+                                                                </flux:tooltip>
+                                                            </span>
                                                         </th>
                                                         <th scope="col" class="px-3 py-3.5 text-right">
-                                                            {{ __('budget-plan.amendment.col.after') }}
+                                                            <span class="inline-flex items-center justify-end gap-1">
+                                                                {{ __('budget-plan.amendment.col.after') }}
+                                                                <flux:tooltip toggleable>
+                                                                    <flux:button icon="information-circle" size="xs" variant="subtle"/>
+                                                                    <flux:tooltip.content class="max-w-[20rem] space-y-2 text-center">
+                                                                        {{ __('budget-plan.amendment.col.after-hint') }}
+                                                                    </flux:tooltip.content>
+                                                                </flux:tooltip>
+                                                            </span>
                                                         </th>
                                                         <th scope="col" class="px-3 py-3.5 text-right sm:pr-6">
-                                                            {{ __('budget-plan.amendment.col.delta') }}
+                                                            <span class="inline-flex items-center justify-end gap-1">
+                                                                {{ __('budget-plan.amendment.col.delta') }}
+                                                                <flux:tooltip toggleable>
+                                                                    <flux:button icon="information-circle" size="xs" variant="subtle"/>
+                                                                    <flux:tooltip.content class="max-w-[20rem] space-y-2 text-center">
+                                                                        {{ __('budget-plan.amendment.col.delta-hint') }}
+                                                                    </flux:tooltip.content>
+                                                                </flux:tooltip>
+                                                            </span>
                                                         </th>
                                                     </tr>
                                                     </thead>
@@ -283,7 +307,15 @@
                                                         <tfoot class="bg-gray-50 text-sm font-semibold text-gray-900">
                                                         <tr>
                                                             <th scope="row" colspan="3" class="px-3 py-3.5 pl-4 text-left sm:pl-6">
-                                                                {{ __('budget-plan.amendment.col.total') }}
+                                                                <span class="inline-flex items-center gap-1">
+                                                                    {{ __('budget-plan.amendment.col.total') }}
+                                                                    <flux:tooltip toggleable>
+                                                                        <flux:button icon="information-circle" size="xs" variant="subtle"/>
+                                                                        <flux:tooltip.content class="max-w-[20rem] space-y-2 text-center">
+                                                                            {{ __('budget-plan.amendment.col.total-hint') }}
+                                                                        </flux:tooltip.content>
+                                                                    </flux:tooltip>
+                                                                </span>
                                                             </th>
                                                             <td class="px-3 py-3.5 text-right">{{ $totals['before']->format() }}</td>
                                                             <td class="px-3 py-3.5 text-right">{{ $totals['after']->format() }}</td>
