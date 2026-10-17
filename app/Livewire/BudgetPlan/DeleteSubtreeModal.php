@@ -268,18 +268,17 @@ class DeleteSubtreeModal extends Component
      * Restricting the purge to them stays FK-safe because they are always the LOWER end of the
      * subtree: a base item can never hang below an item the base plan does not have yet.
      *
-     * No ancestor re-sum here: base rows are untouched by design (that is the overlay), and the
-     * amendment editor sums a group's children live rather than reading the stored value.
+     * No ancestor re-sum and no sibling re-pack here: base rows are untouched by design (that is
+     * the overlay), and the amendment editor sums a group's children live rather than reading the
+     * stored value. A dropped own addition leaves a position gap, which sorting by index ignores.
      *
      * @param  Collection<int, BudgetItem>  $subtree
      */
     private function draftDeletions(Collection $subtree): void
     {
-        $item = $subtree->firstOrFail();
-        $isOwnAddition = fn (BudgetItem $row): bool => $row->budget_plan_id === $this->amendmentId;
-        [$ownAdditions, $baseItems] = $subtree->partition($isOwnAddition);
+        [$ownAdditions, $baseItems] = $subtree->partition(fn (BudgetItem $row): bool => $row->budget_plan_id === $this->amendmentId);
 
-        DB::transaction(function () use ($ownAdditions, $baseItems, $item, $isOwnAddition): void {
+        DB::transaction(function () use ($ownAdditions, $baseItems): void {
             foreach ($baseItems as $baseItem) {
                 BudgetItemChange::updateOrCreate(
                     ['budget_plan_id' => $this->amendmentId, 'budget_item_id' => $baseItem->id],
@@ -292,10 +291,6 @@ class DeleteSubtreeModal extends Component
                 TaxBudget::whereIn('budget_id', $ownIds)->delete();
                 BudgetItemChange::whereIn('budget_item_id', $ownIds)->delete();
                 $ownAdditions->sortByDesc('depth')->each(static fn (BudgetItem $row) => $row->delete());
-            }
-
-            if ($isOwnAddition($item)) {
-                $item->normalizeSiblingPositions([$this->planId, $this->amendmentId]);
             }
         });
     }

@@ -13,6 +13,7 @@ use Cknow\Money\Money;
 use Flux\Flux;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -88,6 +89,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         return BudgetItem::whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])
             ->orderBy('position')
+            ->orderBy('id')
             ->get();
     }
 
@@ -128,15 +130,16 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         $byParent = $all->groupBy('parent_id');
         foreach ($all as $item) {
-            $item->setRelation('orderedChildren', $byParent->get($item->id, collect())->sortBy('position')->values());
+            $item->setRelation('orderedChildren', $this->sortByEffectivePosition($byParent->get($item->id, collect()), $changes));
         }
 
         $values = $this->computeValues($all, $changes);
 
         $roots = $all->whereNull('parent_id');
-        $rootsFor = fn (BudgetType $type) => $roots
-            ->filter(fn (BudgetItem $i): bool => $i->budget_type === $type)
-            ->sortBy('position')->values();
+        $rootsFor = fn (BudgetType $type) => $this->sortByEffectivePosition(
+            $roots->filter(fn (BudgetItem $i): bool => $i->budget_type === $type),
+            $changes,
+        );
 
         return [
             'parentPlan' => BudgetPlan::findOrFail($this->plan_id),
@@ -187,10 +190,14 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         return $map;
     }
 
-    /** The value BudgetItem::$field currently effectively holds, considering this amendment's overlay. */
-    private function effectiveField(BudgetItem $item, string $field): mixed
+    /**
+     * The value BudgetItem::$field currently effectively holds, considering this amendment's overlay.
+     *
+     * @param  Collection<int, BudgetItemChange>  $changes  keyed by budget_item_id, see changesByItem()
+     */
+    private function effectiveField(BudgetItem $item, string $field, Collection $changes): mixed
     {
-        $change = $this->changesByItem()->get($item->id);
+        $change = $changes->get($item->id);
         if ($change !== null && $change->action === BudgetItemChangeAction::Modify && ($pair = $change->fieldChange($field)) !== null) {
             return $pair['to'];
         }
@@ -324,41 +331,48 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     }
 
     /**
-     * Reorder $item_id to $new_position among its siblings (same parent_id, spans base AND this
-     * amendment's own additions). Mirrors ⚡plan-edit's shift-block algorithm, but every touched
-     * base item's position is recorded as a modify change instead of written live.
+     * Move $item_id to index $new_position among its siblings (base items AND this amendment's own
+     * additions), ordered by their effective positions. Mirrors ⚡plan-edit's sort() — an index
+     * outside the sibling list is refused (OP#644) — but every moved base item's position is
+     * recorded as a modify change instead of written live.
      */
     public function sort($item_id, $new_position): void
     {
-        $item_id = (int) $item_id;
-        $new_position = (int) $new_position;
-        $item = BudgetItem::findOrFail($item_id);
-        $current = (int) $this->effectiveField($item, 'position');
-        if ($current === $new_position) {
+        $item = BudgetItem::whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->findOrFail((int) $item_id);
+
+        // start from the effective positions as the "unchanged" state, so isDirty() below means
+        // "moved by this sort" rather than "differs from the base plan"
+        $changes = $this->changesByItem();
+        $siblings = $this->sortByEffectivePosition($item->siblingSequence([$this->plan_id, $this->amendment_id])->get(), $changes)
+            ->each(function (BudgetItem $sibling) use ($changes): void {
+                $sibling->position = (int) $this->effectiveField($sibling, 'position', $changes);
+                $sibling->syncOriginalAttribute('position');
+            })
+            ->moveToIndex($item, (int) $new_position);
+        if ($siblings === null) {
             return;
         }
 
-        $siblings = $item->parent_id !== null
-            ? BudgetItem::where('parent_id', $item->parent_id)->get()
-            : BudgetItem::whereNull('parent_id')
-                ->where('budget_type', $item->budget_type)
-                ->whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])
-                ->get();
-
-        foreach ($siblings as $sibling) {
-            if ($sibling->id === $item_id) {
-                continue;
+        DB::transaction(function () use ($siblings): void {
+            foreach ($siblings->filter->isDirty('position') as $sibling) {
+                $this->setField($sibling->id, 'position', $sibling->position);
             }
-            $pos = (int) $this->effectiveField($sibling, 'position');
-            if ($current < $new_position && $pos > $current && $pos <= $new_position) {
-                $this->setField($sibling->id, 'position', $pos - 1);
-            } elseif ($current > $new_position && $pos >= $new_position && $pos < $current) {
-                $this->setField($sibling->id, 'position', $pos + 1);
-            }
-        }
-        $this->setField($item_id, 'position', $new_position);
+        });
 
         $this->loadItems();
+    }
+
+    /**
+     * Order $items by their effective position — a drafted reorder lives only in the overlay, so
+     * sorting by the stored column would show the base plan's order instead.
+     *
+     * @param  Collection<int, BudgetItem>  $items
+     * @param  Collection<int, BudgetItemChange>  $changes  keyed by budget_item_id
+     * @return Collection<int, BudgetItem>
+     */
+    private function sortByEffectivePosition(Collection $items, Collection $changes): Collection
+    {
+        return $items->sortBy(fn (BudgetItem $item): int => (int) $this->effectiveField($item, 'position', $changes))->values();
     }
 
     public function addGroup(BudgetType $budget_type): void
@@ -396,7 +410,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         $budget_type ??= $parent?->budget_type;
         $pos = $parent !== null
-            ? (int) (BudgetItem::where('parent_id', $parent_id)->max('position') ?? -1)
+            ? (int) (BudgetItem::where('parent_id', $parent_id)
+                ->whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->max('position') ?? -1)
             : (int) (BudgetItem::whereNull('parent_id')->where('budget_type', $budget_type)
                 ->whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->max('position') ?? -1);
 

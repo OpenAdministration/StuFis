@@ -9,6 +9,9 @@
     'changes',
     /** @var bool[] */
     'lastItem' => [],
+    /** position in the sibling list, for the move actions */
+    'siblingIndex' => 0,
+    'siblingCount' => 1,
 ])
 
 @php
@@ -126,10 +129,7 @@
                             </flux:tooltip>
                         </flux:menu.submenu>
                         <flux:menu.separator/>
-                        <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position - 1 }})"
-                                        icon="arrow-up">{{ __('budget-plan.edit.move-up') }}</flux:menu.item>
-                        <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position + 1 }})"
-                                        icon="arrow-down">{{ __('budget-plan.edit.move-down') }}</flux:menu.item>
+                        <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
                         {{-- OP#638: neither a group with children nor a booked title is disabled here any
                              more — the modal lists the whole subtree and refuses, naming the titles that hold
                              a booking or a project post. The bookings of a group sit on its leaves, so this
@@ -164,6 +164,8 @@
                     :amendment-id="$amendmentId"
                     :level="$level + 1"
                     :last-item="[...$lastItem, $loop->last]"
+                    :sibling-index="$loop->index"
+                    :sibling-count="$loop->count"
                 />
             @endforeach
         </div>

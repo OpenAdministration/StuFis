@@ -6,6 +6,9 @@
     'values' => [],
     /* @var bool array of booleans, one for each level, indicating if the item is the last one on that level  */
     'lastItem' => [],
+    /* @var int position in the sibling list, for the move actions */
+    'siblingIndex' => 0,
+    'siblingCount' => 1,
 ])
 
 {{-- wire:key sits on the root itself: an anonymous component drops a caller's :wire:key, because
@@ -118,10 +121,7 @@
                         @endif
                     </flux:menu.submenu>
                     <flux:menu.separator/>
-                    <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position - 1 }})"
-                                    icon="arrow-up">{{ __('budget-plan.edit.move-up') }}</flux:menu.item>
-                    <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position + 1 }})"
-                                    icon="arrow-down">{{ __('budget-plan.edit.move-down') }}</flux:menu.item>
+                    <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
                     <flux:menu.item wire:click="copyItem({{ $item->id }})"
                                     icon="clipboard">{{ __('budget-plan.edit.copy') }}</flux:menu.item>
                     <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)"
@@ -167,6 +167,8 @@
                     :values="$values"
                     :level="$level +1"
                     :last-item="[...$lastItem, $loop->last]"
+                    :sibling-index="$loop->index"
+                    :sibling-count="$loop->count"
                 />
             @endforeach
         </div>

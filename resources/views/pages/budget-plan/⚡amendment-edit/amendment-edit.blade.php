@@ -43,6 +43,8 @@
                                             :values="$values"
                                             :changes="$changes"
                                             :amendment-id="$amendment->id"
+                                            :sibling-index="$loop->index"
+                                            :sibling-count="$loop->count"
                                         />
                                     @endforeach
                                 </div>

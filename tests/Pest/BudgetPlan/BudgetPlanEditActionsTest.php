@@ -13,6 +13,7 @@ use App\Models\TaxBudget;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
@@ -437,4 +438,107 @@ it('the tax action is a no-op when the tax feature is inactive', function (): vo
     editComponent($plan)->call('addTaxTitles')->assertHasNoErrors();
 
     expect(TaxBudget::where('plan_id', $plan->id)->count())->toBe(0);
+});
+
+it('moves an item one position by sibling index and rewrites only the rows that moved (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    editComponent($plan)->call('sort', $items['A1.1']->id, 1)->assertHasNoErrors();
+
+    expect($items['A1.2']->fresh()->position)->toBe(0)
+        ->and($items['A1.1']->fresh()->position)->toBe(1)
+        ->and($items['A1.3']->fresh()->position)->toBe(2);
+});
+
+it('refuses a sort target outside the sibling list instead of writing it (OP#644)', function (string $short, int $index): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    editComponent($plan)->call('sort', $items[$short]->id, $index)->assertHasNoErrors();
+
+    expect(collect($items)->map(fn (BudgetItem $item): int => $item->fresh()->position)->all())
+        ->toBe(['A1' => 0, 'A1.1' => 0, 'A1.2' => 1, 'A1.2.1' => 0, 'A1.3' => 2, 'A2' => 1]);
+})->with([
+    'above the first title' => ['A1.1', -1],
+    'below the last title' => ['A1.3', 3],
+    'below the last root' => ['A2', 2],
+]);
+
+it('keeps the order when positions do not start at 0, so the first item can move down (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    // the editor's own addItem() numbers a new group's children from 1
+    foreach (['A1.1' => 1, 'A1.2' => 2, 'A1.3' => 3] as $short => $position) {
+        $items[$short]->update(['position' => $position]);
+    }
+
+    editComponent($plan)->call('sort', $items['A1.1']->id, 1)->assertHasNoErrors();
+
+    expect($items['A1.2']->fresh()->position)->toBe(1)
+        ->and($items['A1.1']->fresh()->position)->toBe(2)
+        ->and($items['A1.3']->fresh()->position)->toBe(3);
+});
+
+it('reorders roots within their own plan and budget side only (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    [, $otherItems] = draftPlanWithBranch();
+    $income = $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::INCOME, 'position' => 0,
+        'short_name' => 'E1', 'name' => 'Einnahmen', 'value' => Money::EUR(0),
+    ]);
+
+    editComponent($plan)->call('sort', $items['A2']->id, 0)->assertHasNoErrors();
+
+    expect($items['A2']->fresh()->position)->toBe(0)
+        ->and($items['A1']->fresh()->position)->toBe(1)
+        ->and($income->fresh()->position)->toBe(0)
+        ->and($otherItems['A1']->fresh()->position)->toBe(0)
+        ->and($otherItems['A2']->fresh()->position)->toBe(1);
+});
+
+it('refuses to sort an item of another plan (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan] = draftPlanWithBranch();
+    [, $otherItems] = draftPlanWithBranch();
+
+    expect(fn () => editComponent($plan)->call('sort', $otherItems['A2']->id, 0))
+        ->toThrow(ModelNotFoundException::class);
+    expect($otherItems['A2']->fresh()->position)->toBe(1);
+});
+
+it('disables the up/down menu entries at the ends of a sibling list, with a tooltip (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    editComponent($plan)
+        ->assertSee(__('budget-plan.edit.move-up-not-possible_tooltip'))
+        ->assertSee(__('budget-plan.edit.move-down-not-possible_tooltip'))
+        ->assertDontSeeHtml("sort({$items['A1.1']->id}, -1)")
+        ->assertSeeHtml("sort({$items['A1.1']->id}, 1)")
+        ->assertSeeHtml("sort({$items['A1.2']->id}, 0)")
+        ->assertSeeHtml("sort({$items['A1.2']->id}, 2)")
+        ->assertSeeHtml("sort({$items['A1.3']->id}, 1)")
+        ->assertDontSeeHtml("sort({$items['A1.3']->id}, 3)")
+        ->assertDontSeeHtml("sort({$items['A1.2.1']->id}, ")
+        ->assertSeeHtml("sort({$items['A1']->id}, 1)")
+        ->assertDontSeeHtml("sort({$items['A2']->id}, 2)");
+});
+
+it('moves by the rendered order when sibling positions are duplicated (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+    foreach (['A1.1', 'A1.2', 'A1.3'] as $short) {
+        $items[$short]->update(['position' => 0]);
+    }
+
+    // ties render by id, so the list reads A1.1, A1.2, A1.3 and index 2 is A1.3
+    editComponent($plan)
+        ->assertSeeHtml("sort({$items['A1.3']->id}, 1)")
+        ->call('sort', $items['A1.3']->id, 0)
+        ->assertHasNoErrors();
+
+    expect([$items['A1.3']->fresh()->position, $items['A1.1']->fresh()->position, $items['A1.2']->fresh()->position])
+        ->toBe([0, 1, 2]);
 });

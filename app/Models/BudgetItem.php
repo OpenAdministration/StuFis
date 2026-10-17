@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Collections\BudgetItemCollection;
 use App\Models\Enums\BudgetItemKind;
 use App\Models\Enums\BudgetType;
 use App\Models\Legacy\Booking;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\HasRecursiveRelationships;
+use Staudenmeir\LaravelAdjacencyList\Eloquent\Relations\Siblings;
 
 /**
  * App\Models\BudgetItem
@@ -287,7 +289,7 @@ class BudgetItem extends Model
 
     public function orderedChildren(): HasMany
     {
-        return $this->hasMany(self::class, 'parent_id')->orderBy('position', 'asc');
+        return $this->hasMany(self::class, 'parent_id')->orderBy('position', 'asc')->orderBy('id');
     }
 
     #[\Override]
@@ -315,6 +317,35 @@ class BudgetItem extends Model
                 'separator' => '.',
             ],
         ];
+    }
+
+    /**
+     * The ordered list this item is sorted within, itself included. Builds on the adjacency
+     * list's siblingsAndSelf(), which matches on `parent_id` alone — for a root that is the roots of
+     * every plan, and below a base item it includes the titles every parallel draft amendment
+     * added there. So the sequence is always limited to $planIds, and a root's additionally to its
+     * budget type (income and expense roots are numbered independently, see the plan editor's
+     * addGroup()). Ties on `position` fall back to `id`, the same order the editors render.
+     *
+     * @param  list<int>|null  $planIds  plans whose items share the sequence (defaults to this
+     *                                   item's) — the amendment editor's own items share the base plan's
+     * @return Siblings<self, self>
+     */
+    public function siblingSequence(?array $planIds = null): Siblings
+    {
+        return $this->siblingsAndSelf()
+            ->whereIn('budget_plan_id', $planIds ?? [$this->budget_plan_id])
+            ->when($this->parent_id === null, fn (Builder $query) => $query
+                ->where('budget_type', $this->budget_type))
+            ->orderBy('position')
+            ->orderBy('id');
+    }
+
+    /** @param  array<int, self>  $models */
+    #[\Override]
+    public function newCollection(array $models = []): BudgetItemCollection
+    {
+        return new BudgetItemCollection($models);
     }
 
     public function normalizeChildPositionValues(): void
@@ -356,29 +387,18 @@ class BudgetItem extends Model
     }
 
     /**
-     * Re-pack this item's siblings to positions 0..n-1, so a deleted item leaves no gap behind —
-     * a gap makes the editor's "one position up/down" action skip a row. Call it after the delete:
-     * the parent_id and budget_type the sequence is keyed by still live on the in-memory model.
+     * Re-pack this item's siblings to positions 0..n-1, so a deleted item leaves no gap behind.
+     * Call it after the delete: the parent_id and budget_type the sequence is keyed by still live
+     * on the in-memory model.
      *
-     * Root items are one sequence per plan AND budget type (income and expense roots are numbered
-     * independently, see the plan editor's addGroup()). $planIds widens that scope for the
-     * amendment editor, where a root the amendment added shares the base plan's sequence.
-     *
-     * @param  list<int>|null  $planIds  plans whose roots share the sequence (defaults to this item's)
+     * Plan editor only — it writes every sibling live. In an amendment the siblings include base
+     * items, whose positions may only change through the overlay; a gap there is harmless, since
+     * sorting goes by sibling index (OP#644).
      */
-    public function normalizeSiblingPositions(?array $planIds = null): void
+    public function normalizeSiblingPositions(): void
     {
-        if ($this->parent_id !== null) {
-            $this->parent?->normalizeChildPositionValues();
-
-            return;
-        }
-
         $position = 0;
-        self::whereIn('budget_plan_id', $planIds ?? [$this->budget_plan_id])
-            ->whereNull('parent_id')
-            ->where('budget_type', $this->budget_type)
-            ->orderBy('position')
+        $this->siblingSequence()
             ->each(function (self $sibling) use (&$position): void {
                 $sibling->update(['position' => $position++]);
             });

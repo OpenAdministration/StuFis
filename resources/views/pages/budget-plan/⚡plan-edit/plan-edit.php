@@ -112,6 +112,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // blade walks pre-loaded relations instead of lazy-loading `orderedChildren` per node.
         $all = BudgetItem::where('budget_plan_id', $this->plan_id)
             ->orderBy('position')
+            ->orderBy('id')
             ->get();
 
         // attach each item's children as the `orderedChildren` relation the view recurses on
@@ -268,33 +269,21 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
     }
 
+    /**
+     * Move $item_id to index $new_position among its siblings — the index wire:sort reports, and
+     * the one the "one position up/down" menu entries send. An index outside the sibling list is
+     * refused (OP#644); only the rows that actually moved are written.
+     */
     public function sort($item_id, $new_position): void
     {
-        $item = BudgetItem::findOrFail($item_id);
+        $item = BudgetItem::where('budget_plan_id', $this->plan_id)->findOrFail((int) $item_id);
 
-        $current_position = $item->position;
-
-        if ($current_position === $new_position) {
+        $siblings = $item->siblingSequence()->get()->moveToIndex($item, (int) $new_position);
+        if ($siblings === null) {
             return;
         }
 
-        // pickup all items between old and new position
-        $block = $item->siblings()->whereBetween('position', [
-            min($current_position, $new_position),
-            max($current_position, $new_position),
-        ]);
-
-        DB::transaction(static function () use ($block, $item, $current_position, $new_position): void {
-            if ($current_position < $new_position) {
-                // if item is shifted down then shift everything up
-                $block->decrement('position');
-            } else {
-                $block->increment('position');
-            }
-
-            $item->update(['position' => $new_position]);
-
-        });
+        DB::transaction(static fn () => $siblings->filter->isDirty('position')->each->save());
 
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
     }

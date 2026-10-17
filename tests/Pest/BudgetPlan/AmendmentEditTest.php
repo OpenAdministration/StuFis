@@ -12,6 +12,7 @@ use App\Models\Legacy\Booking;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Draft;
 use App\States\BudgetPlan\Resolved;
+use App\Support\Budget\AmendmentApplier;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
@@ -356,6 +357,50 @@ it('deletes an amendment-added item outright (item + change row), no delete-row 
         ->and(BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $newItem->id)->exists())->toBeFalse();
 });
 
+it('leaves the base titles\' live positions alone when an own addition under them is deleted', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    // the plan editor numbers a new group's children from 1, so a base group often reads 1..n
+    $leaf->update(['position' => 1]);
+    $second = $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 2, 'short_name' => 'A1.2', 'name' => 'Sonstiges', 'value' => Money::EUR(0),
+    ]);
+    $third = $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 3, 'short_name' => 'A1.3', 'name' => 'Reisen', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $amendment)->call('sort', $second->id, 0)->call('addBudget', $group->id);
+    $typo = BudgetItem::where('budget_plan_id', $amendment->id)->sole();
+
+    nhhpDeleteSubtree($parent, $amendment, $typo)->assertHasNoErrors();
+
+    expect([$leaf->fresh()->position, $second->fresh()->position, $third->fresh()->position])->toBe([1, 2, 3]);
+
+    // the drafted reorder still applies — its `from` values match the untouched live rows
+    resolve(AmendmentApplier::class)->apply($amendment);
+
+    expect($group->orderedChildren()->pluck('id')->all())->toBe([$second->id, $leaf->id, $third->id]);
+});
+
+it('leaves the base plan\'s live root positions alone when an own root addition is deleted', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group] = nhhpParentWithLeaf();
+    $group->update(['position' => 1]);
+    $secondRoot = $parent->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 2,
+        'short_name' => 'A2', 'name' => 'Verwaltung', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $amendment)->call('addGroup', BudgetType::EXPENSE);
+    $ownRoot = BudgetItem::where('budget_plan_id', $amendment->id)->whereNull('parent_id')->sole();
+
+    nhhpDeleteSubtree($parent, $amendment, $ownRoot)->assertHasNoErrors();
+
+    expect([$group->fresh()->position, $secondRoot->fresh()->position])->toBe([1, 2]);
+});
+
 it('drafts a base branch deletion as one delete change row per item and drops own additions below it (OP#638)', function (): void {
     $this->actingAs(budgetManager());
     [$parent, $group, $leaf] = nhhpParentWithLeaf();
@@ -430,6 +475,131 @@ it('records reordering of a base item as a position change without touching the 
     // live rows never moved
     expect($leaf->fresh()->position)->toBe(0)
         ->and($sibling->fresh()->position)->toBe(1);
+});
+
+it('shows a drafted reorder in the editor and disables the moves at the list ends (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $sibling = $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2', 'name' => 'Sonstiges', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)
+        ->assertSeeInOrder(['Material', 'Sonstiges'])
+        ->assertDontSeeHtml("sort({$leaf->id}, -1)")
+        ->call('sort', $leaf->id, 1)
+        ->assertSeeInOrder(['Sonstiges', 'Material'])
+        ->assertSeeHtml("sort({$sibling->id}, 1)")
+        ->assertDontSeeHtml("sort({$leaf->id}, 2)")
+        ->assertSeeHtml("sort({$leaf->id}, 0)");
+});
+
+it('refuses a sort target outside the sibling list without drafting a change (OP#644)', function (int $index): void {
+    $this->actingAs(budgetManager());
+    [$parent, , $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)
+        ->call('sort', $leaf->id, $index)
+        ->assertHasNoErrors();
+
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse();
+})->with([-1, 1]);
+
+it('sorts among its own siblings only, ignoring a parallel draft\'s additions to the same group (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $sibling = $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2', 'name' => 'Sonstiges', 'value' => Money::EUR(0),
+    ]);
+    // a parallel draft adds a title under the same base group first ...
+    $parallel = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $parallel)->call('addBudget', $group->id);
+    $foreign = BudgetItem::where('budget_plan_id', $parallel->id)->sole();
+    $foreign->update(['name' => 'Fremd']);
+    // ... then this draft adds its own, so the group reads Material, Sonstiges, Neu here
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $amendment)->call('addBudget', $group->id);
+    $own = BudgetItem::where('budget_plan_id', $amendment->id)->sole();
+    $own->update(['name' => 'Neu']);
+    $foreignPosition = $foreign->position;
+
+    nhhpEditComponent($parent, $amendment)
+        ->assertSeeInOrder(['Material', 'Sonstiges', 'Neu'])
+        ->assertDontSee('Fremd')
+        ->assertSeeHtml("sort({$sibling->id}, 2)")
+        ->call('sort', $sibling->id, 2)
+        ->assertHasNoErrors()
+        // now Material, Neu, Sonstiges: "Neu" can move up to 0, "Sonstiges" is last and can't move down
+        ->assertSeeHtml("sort({$own->id}, 0)")
+        ->assertDontSeeHtml("sort({$sibling->id}, 2)");
+
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $foreign->id)->exists())->toBeFalse()
+        ->and($foreign->fresh()->position)->toBe($foreignPosition);
+});
+
+it('drops the drafted reorder again when an item is moved back (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $group->children()->create([
+        'budget_plan_id' => $parent->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 1, 'short_name' => 'A1.2', 'name' => 'Sonstiges', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+
+    $component = nhhpEditComponent($parent, $amendment)->call('sort', $leaf->id, 1);
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->count())->toBe(2);
+
+    $component->call('sort', $leaf->id, 0);
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse();
+});
+
+it('writes an own addition\'s position live and a base title\'s into the overlay when reordering (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $amendment)->call('addBudget', $group->id);
+    $own = BudgetItem::where('budget_plan_id', $amendment->id)->sole();
+
+    nhhpEditComponent($parent, $amendment)->call('sort', $own->id, 0);
+
+    expect($own->fresh()->position)->toBe(0)
+        ->and($leaf->fresh()->position)->toBe(0)
+        ->and(BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $leaf->id)->sole()->fieldChange('position'))
+        ->toBe(['from' => 0, 'to' => 1]);
+});
+
+it('reorders root groups through the overlay (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group] = nhhpParentWithLeaf();
+    $secondRoot = $parent->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 1,
+        'short_name' => 'A2', 'name' => 'Verwaltung', 'value' => Money::EUR(0),
+    ]);
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)
+        ->call('sort', $secondRoot->id, 0)
+        ->assertSeeInOrder(['Verwaltung', 'Ausgaben']);
+
+    expect([$group->fresh()->position, $secondRoot->fresh()->position])->toBe([0, 1])
+        ->and(BudgetItemChange::where('budget_plan_id', $amendment->id)->pluck('budget_item_id')->sort()->values()->all())
+        ->toBe(collect([$group->id, $secondRoot->id])->sort()->values()->all());
+});
+
+it('numbers a new title after its own plan\'s siblings, ignoring a parallel draft\'s additions (OP#644)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group] = nhhpParentWithLeaf();
+    $parallel = nhhpDraftAmendment($parent);
+    nhhpEditComponent($parent, $parallel)->call('addBudget', $group->id)->call('addBudget', $group->id);
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)->call('addBudget', $group->id);
+
+    expect(BudgetItem::where('budget_plan_id', $amendment->id)->sole()->position)->toBe(1);
 });
 
 it('persists per-change reasons and the plan justification', function (): void {
