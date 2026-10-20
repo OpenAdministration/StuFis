@@ -55,21 +55,21 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             ? new AmendmentTree($plan)
             : null;
 
-        $incomeMeasures = new BudgetPlanMeasures($plan, BudgetType::INCOME);
-        $expenseMeasures = new BudgetPlanMeasures($plan, BudgetType::EXPENSE);
+        // annotate() returns the flattened tree with booked/committed Money set per node
+        $incomeItems = new BudgetPlanMeasures($plan, BudgetType::INCOME)->annotate();
+        $expenseItems = new BudgetPlanMeasures($plan, BudgetType::EXPENSE)->annotate();
 
         return [
             'plan' => $plan,
             'items' => [
-                // annotate() returns the flattened tree with booked/committed Money set per node
-                BudgetType::INCOME->slug() => $incomeMeasures->annotate(),
-                BudgetType::EXPENSE->slug() => $expenseMeasures->annotate(),
+                BudgetType::INCOME->slug() => $incomeItems,
+                BudgetType::EXPENSE->slug() => $expenseItems,
             ],
-            // OP#640: the summary cards above the tree read the same measures as its columns, so
-            // the two can never disagree; an amendment's view shows its own delta summary instead
+            // summed from the annotated trees, so the cards match the tree's columns; an
+            // amendment shows its delta summary instead
             'plan_totals' => $plan->isAmendment() ? null : [
-                BudgetType::INCOME->slug() => $incomeMeasures->totals(),
-                BudgetType::EXPENSE->slug() => $expenseMeasures->totals(),
+                BudgetType::INCOME->slug() => BudgetPlanMeasures::totalsOf($incomeItems),
+                BudgetType::EXPENSE->slug() => BudgetPlanMeasures::totalsOf($expenseItems),
             ],
             // an Approved amendment whose scheduled activation_date has passed without the daily
             // stufis:apply-due-amendments run having activated it yet (e.g. its parent plan wasn't

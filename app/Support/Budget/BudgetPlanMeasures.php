@@ -92,17 +92,24 @@ class BudgetPlanMeasures
      */
     public function totals(): array
     {
-        $items = $this->plan->budgetItemsTree($this->type);
-        $childrenByParent = $items->groupBy('parent_id');
+        return self::totalsOf($this->annotate());
+    }
 
+    /**
+     * Sum the roots of a tree annotate() already returned, without measuring it again.
+     *
+     * @param  Collection<int, BudgetItem>  $annotated
+     * @return array{planned: Money, booked: Money, committed: Money}
+     */
+    public static function totalsOf(Collection $annotated): array
+    {
         $planned = Money::EUR(0);
         $booked = Money::EUR(0);
         $committed = Money::EUR(0);
-        foreach ($items->whereNull('parent_id') as $root) {
-            $measure = $this->measure($root, $childrenByParent);
-            $planned = $planned->add($measure['planned']);
-            $booked = $booked->add($measure['booked']);
-            $committed = $committed->add($measure['committed']);
+        foreach ($annotated->whereNull('parent_id') as $root) {
+            $planned = $planned->add($root->planned);
+            $booked = $booked->add($root->booked);
+            $committed = $committed->add($root->committed);
         }
 
         return ['planned' => $planned, 'booked' => $booked, 'committed' => $committed];

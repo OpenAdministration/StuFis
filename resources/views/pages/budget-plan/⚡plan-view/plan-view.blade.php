@@ -368,8 +368,6 @@
             </div>
         @endif
     @else
-    {{-- OP#640: Plan / Gebucht / Beschlossen for each side and their Saldo, from the same
-         BudgetPlanMeasures as the tree's columns --}}
     <div class="mt-5 grid max-w-7xl grid-cols-1 gap-5 md:grid-cols-3">
         <x-budgetplan.side-summary :heading="__('budget-plan.view.summary.income')"
                                    :totals="$plan_totals[BudgetType::INCOME->slug()]" :type="BudgetType::INCOME"/>

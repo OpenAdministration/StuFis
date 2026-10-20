@@ -11,6 +11,7 @@ use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
 
 /**
  * OP#640: the summary cards above the plan tree — Plan / Gebucht / Beschlossen for income and
@@ -112,13 +113,19 @@ it('flags an overspent expense side and calls income past its plan Mehreinnahmen
     summaryCommit(summaryLeaf($plan, BudgetType::EXPENSE, 100), 160);
     summaryCommit(summaryLeaf($plan, BudgetType::INCOME, 100), 130);
 
-    summaryView($plan)
+    $html = summaryView($plan)
         ->assertSee(__('budget-plan.utilization.of-plan', ['percent' => 160]))
         ->assertSee(__('budget-plan.item.meter.overspent'))
         ->assertSee(__('budget-plan.view.summary.income-surplus'))
-        // income is not graded by default: its 130 % carries no warning mark
-        ->assertSeeHtml('data-utilization="critical"')
-        ->assertDontSeeHtml('data-utilization="warning"');
+        ->html();
+
+    // the tree rows below carry marks too, so look at the cards alone
+    $incomeCard = Str::between($html, 'data-summary="in"', 'data-summary="out"');
+    $expenseCard = Str::between($html, 'data-summary="out"', 'data-summary="balance"');
+
+    expect($expenseCard)->toContain('data-utilization="critical"')
+        // income is not graded by default: its 130 % carries no mark
+        ->and($incomeCard)->not->toContain('data-utilization=');
 });
 
 it('leaves the summary to the delta box on an amendment', function (): void {
