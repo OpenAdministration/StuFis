@@ -28,7 +28,8 @@
     ]);
 @endphp
 
-<flux:card class="space-y-5" data-summary="balance">
+{{-- a flex column so the Plan row sinks to the card's bottom, level with the side cards' Plan rows --}}
+<flux:card class="flex flex-col gap-5" data-summary="balance">
     <div class="flex items-center justify-between gap-4">
         <flux:heading>{{ __('budget-plan.view.summary.balance') }}</flux:heading>
         <flux:tooltip toggleable>
@@ -40,7 +41,7 @@
         </flux:tooltip>
     </div>
 
-    <div class="space-y-3.5 text-sm tabular-nums">
+    <div class="flex flex-1 flex-col gap-3.5 text-sm tabular-nums">
         @foreach($rows as $row)
             <div class="space-y-1.5">
                 <div class="flex justify-between gap-4">
@@ -60,7 +61,7 @@
             </div>
         @endforeach
 
-        <div class="flex justify-between gap-4 border-t border-zinc-100 pt-2.5 font-semibold dark:border-zinc-700/60">
+        <div class="mt-auto flex justify-between gap-4 border-t border-zinc-100 pt-2.5 font-semibold dark:border-zinc-700/60">
             <span class="text-zinc-900 dark:text-zinc-100">{{ __('budget-plan.view.col.planned') }}</span>
             <x-budgetplan.balance-figure :balance="$plannedBalance"/>
         </div>

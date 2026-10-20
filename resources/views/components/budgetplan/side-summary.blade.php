@@ -83,11 +83,10 @@
             'text-red-600 dark:text-red-400' => $level === UtilizationLevel::Critical,
             'text-zinc-900 dark:text-zinc-100' => $level === UtilizationLevel::Normal,
         ])>{{ $rest->format() }}</dd>
-        <dt class="border-t border-zinc-100 pt-2.5 font-semibold text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-100">
-            {{ __('budget-plan.view.col.planned') }}
-        </dt>
-        <dd class="border-t border-zinc-100 pt-2.5 text-right font-semibold text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-100">
-            {{ $planned->format() }}
-        </dd>
+        {{-- one row spanning both columns, so the divider runs through the column gap --}}
+        <div class="col-span-2 grid grid-cols-subgrid border-t border-zinc-100 pt-2.5 font-semibold text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-100">
+            <dt>{{ __('budget-plan.view.col.planned') }}</dt>
+            <dd class="text-right">{{ $planned->format() }}</dd>
+        </div>
     </dl>
 </flux:card>
