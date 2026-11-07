@@ -63,3 +63,11 @@ it('links a booking to the modern budget item view, not the legacy one', functio
         ->assertSee(route('budget-plan.item.view', [$item->budget_plan_id, $item->id]), false)
         ->assertDontSee(route('legacy.budget-item', ['titel_id' => $item->id]), false);
 });
+
+it('hides a bank transaction from users outside the finance group', function (): void {
+    [$account, $transaction] = transactionWithBooking(user()->id);
+
+    $this->actingAs(user())
+        ->get(route('bank-account.transaction', [$account->id, $transaction->id]))
+        ->assertForbidden();
+});

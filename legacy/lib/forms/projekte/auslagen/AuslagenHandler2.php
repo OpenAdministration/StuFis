@@ -126,8 +126,13 @@ class AuslagenHandler2 extends Renderer
      */
     private static $stateChanges = [
         // mainstate changes
+        // submitting a draft and reopening a revoked/rejected one are for the claimant, their
+        // organisation or finance — not for every logged-in user
         'draft' => [
-            'wip' => true,
+            'wip' => [
+                'groups' => ['ref-finanzen-belege'],
+                'dynamic' => ['owner', 'plain_orga'],
+            ],
         ],
         'wip' => [
             'ok' => ['groups' => ['ref-finanzen-belege']],
@@ -144,7 +149,10 @@ class AuslagenHandler2 extends Renderer
         'booked' => [
         ],
         'revocation' => [
-            'draft' => true,
+            'draft' => [
+                'groups' => ['ref-finanzen-belege'],
+                'dynamic' => ['owner', 'plain_orga'],
+            ],
         ],
         // sub state changes
         // turnes map around:
@@ -736,6 +744,28 @@ class AuslagenHandler2 extends Renderer
         $owner = $owner[1];
 
         return \Auth::user()->username === $owner;
+    }
+
+    /**
+     * Whether the current user may fetch this Auslage's generated $pdf. The PDF routes are plain
+     * Laravel routes, so the legacy router's group checks never run for them — this is their only
+     * gate. Belege: owner, the project's organisation or ref-finanzen-belege (the `belegpdf`
+     * map). Zahlungsanweisung (carries the decrypted payee IBAN and address): ref-finanzen, and
+     * only once the Auslage is approved — mirrors when the UI offers the button.
+     *
+     * @param  'belege-pdf'|'zahlungsanweisung-pdf'  $pdf
+     */
+    public function canViewPdf(string $pdf): bool
+    {
+        if (! $this->auslagen_id || empty($this->auslagen_data)) {
+            return false;
+        }
+
+        return match ($pdf) {
+            'belege-pdf' => $this->checkPermissionByMap(self::$groups['stateless']['belegpdf']),
+            'zahlungsanweisung-pdf' => AuthHandler::getInstance()->hasGroup('ref-finanzen')
+                && in_array($this->stateInfo['state'] ?? null, ['ok', 'instructed', 'booked'], true),
+        };
     }
 
     /**

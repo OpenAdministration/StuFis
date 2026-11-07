@@ -14,7 +14,9 @@ use App\States\BudgetPlan\Draft;
 use App\States\BudgetPlan\Resolved;
 use App\Support\Budget\AmendmentApplier;
 use Cknow\Money\Money;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
 /**
  * The ⚡amendment-edit change-set editor: every edit against a base (parent-plan) item is
@@ -716,3 +718,49 @@ it('shows Verschieben nach and the copy actions disabled in the amendment editor
         ->assertDontSeeHtml('copyItem(')
         ->assertDontSeeHtml('copyInverse(');
 });
+
+it('locks the plan and amendment ids against client-side tampering', function (string $property): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)->set($property, $parent->id);
+})->with(['plan_id', 'amendment_id'])->throws(CannotUpdateLockedPropertyException::class);
+
+it('refuses to draft a change against an item of an unrelated plan', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    [, , $foreignLeaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    expect(fn () => nhhpEditComponent($parent, $amendment)->set('items.'.$foreignLeaf->id.'.value', Money::EUR(99900)))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect(BudgetItemChange::where('budget_item_id', $foreignLeaf->id)->exists())->toBeFalse();
+});
+
+it('refuses to add an item below a parent from an unrelated plan', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    [, $foreignGroup] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    expect(fn () => nhhpEditComponent($parent, $amendment)->call('addBudget', $foreignGroup->id))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect($foreignGroup->children()->count())->toBe(1);
+});
+
+it('stops writing from an editor left open after the amendment left Draft', function (string $property): void {
+    $this->actingAs(budgetManager());
+    [$parent, , $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $component = nhhpEditComponent($parent, $amendment);
+    $amendment->state->transitionTo(Resolved::class);
+
+    $property = str_replace('{leaf}', (string) $leaf->id, $property);
+    $component->set($property, $property === 'justification' ? 'nachträglich' : Money::EUR(15000));
+
+    expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse()
+        ->and($amendment->fresh()->justification)->toBeNull();
+})->with(['items.{leaf}.value', 'justification']);

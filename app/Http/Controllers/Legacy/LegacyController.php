@@ -29,7 +29,7 @@ class LegacyController extends Controller
             $output = ob_get_clean();
 
             // if wanted by the unit test the content is delivered without the layout
-            if ($request->input('testing')) {
+            if (app()->runningUnitTests() && $request->input('testing')) {
                 return $output;
             }
 
@@ -170,6 +170,7 @@ class LegacyController extends Controller
 
     public function belegePdf(int $project_id, int $auslagen_id, int $version, ?string $file_name = null)
     {
+        $ah = $this->authorizedPdfHandler($project_id, $auslagen_id, 'belege-pdf');
         // file was generated and requested by the iframe
         if ($file_name !== null) {
             return \Storage::response(
@@ -178,12 +179,6 @@ class LegacyController extends Controller
             );
         }
         // generate file and iframe to display it
-        $this->bootstrap();
-        $ah = new AuslagenHandler2([
-            'pid' => $project_id,
-            'aid' => $auslagen_id,
-            'action' => 'belege-pdf',
-        ]);
         $ah->generate_belege_pdf();
         $path = route('legacy.belege-pdf', [
             'projekt_id' => $project_id,
@@ -197,6 +192,7 @@ class LegacyController extends Controller
 
     public function zahlungsanweisungPdf(int $project_id, int $auslagen_id, int $version, ?string $file_name = null)
     {
+        $ah = $this->authorizedPdfHandler($project_id, $auslagen_id, 'zahlungsanweisung-pdf');
         // file was generated and requested by the iframe call
         if ($file_name !== null) {
             return \Storage::response(
@@ -205,12 +201,6 @@ class LegacyController extends Controller
             );
         }
         // generate file and iframe to request it
-        $this->bootstrap();
-        $ah = new AuslagenHandler2([
-            'pid' => $project_id,
-            'aid' => $auslagen_id,
-            'action' => 'zahlungsanweisung-pdf',
-        ]);
         $ah->generate_zahlungsanweisung_pdf();
         $path = route('legacy.zahlungsanweisung-pdf', [
             'projekt_id' => $project_id,
@@ -220,6 +210,25 @@ class LegacyController extends Controller
         ]);
 
         return view('components.inlineFile', ['src' => $path]);
+    }
+
+    /**
+     * The legacy handler for an Auslage's PDF, after checking the current user may see that PDF —
+     * both for generating it and for fetching the generated file.
+     *
+     * @param  'belege-pdf'|'zahlungsanweisung-pdf'  $pdf
+     */
+    private function authorizedPdfHandler(int $project_id, int $auslagen_id, string $pdf): AuslagenHandler2
+    {
+        $this->bootstrap();
+        $ah = new AuslagenHandler2([
+            'pid' => $project_id,
+            'aid' => $auslagen_id,
+            'action' => $pdf,
+        ]);
+        abort_unless($ah->canViewPdf($pdf), 403);
+
+        return $ah;
     }
 
     public function deliverFile($auslagen_id, $fileHash, $fileName): StreamedResponse

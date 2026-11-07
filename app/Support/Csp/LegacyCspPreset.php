@@ -32,6 +32,8 @@ class LegacyCspPreset implements Preset
             ->add(Directive::FONT, [Keyword::SELF, 'data:'])
             ->add(Directive::CONNECT, Keyword::SELF)
             ->add(Directive::FRAME, Keyword::SELF)
+            ->add(Directive::FRAME_ANCESTORS, Keyword::SELF)
+            ->add(Directive::BASE, Keyword::SELF)
             ->add(Directive::OBJECT, Keyword::NONE);
     }
 }

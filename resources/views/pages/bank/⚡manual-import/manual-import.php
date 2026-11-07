@@ -19,6 +19,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -69,6 +70,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public $mapping;
 
+    /** @var array<string, string> db column => type, fixed at mount(): its keys bound which columns save() may write */
+    #[Locked]
     public $db_col_types;
 
     /**
@@ -247,6 +250,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function save()
     {
+        $this->authorize('finance', User::class);
         $this->validate();
         $account = BankAccount::findOrFail($this->account_id);
         // Persist the column mapping as a template — CSV only. The CAMT mapping is a fixed

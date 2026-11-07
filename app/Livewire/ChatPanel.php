@@ -6,14 +6,17 @@ use App\Models\Enums\ChatMessageType;
 use App\Models\Legacy\ChatMessage;
 use App\Rules\FluxEditorRule;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class ChatPanel extends Component
 {
     public $content = '';
 
+    #[Locked]
     public $targetType;
 
+    #[Locked]
     public $targetId;
 
     public function mount($targetType, $targetId): void

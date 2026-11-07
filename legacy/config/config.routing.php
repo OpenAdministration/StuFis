@@ -605,6 +605,8 @@ $pathConfig = [
                     'path' => 'booking',
                     'type' => 'path',
                     'controller' => 'booking',
+                    // the full booking journal (usernames, booking texts): finance only, like the booking pages
+                    'groups' => 'ref-finanzen',
                     'children' => [
                         [
                             'path' => '([0-9]*)',

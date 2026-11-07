@@ -198,6 +198,7 @@ class HHPHandler extends Renderer
                 <?php echo AuthHandler::getInstance()->hasGroup('ref-finanzen-hv') ? '' : 'disabled'; ?>>
                 Vorschau anzeigen
             </button>
+            <?php $this->renderNonce(); ?>
         </form>
         <?php
     }

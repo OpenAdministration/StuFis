@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -33,8 +34,10 @@ use Livewire\Component;
  */
 new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 {
+    #[Locked]
     public int $plan_id;
 
+    #[Locked]
     public int $amendment_id;
 
     public $name;
@@ -76,6 +79,27 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     private function amendment(): BudgetPlan
     {
         return BudgetPlan::findOrFail($this->amendment_id);
+    }
+
+    /**
+     * The amendment, re-authorized for every write: Livewire actions and updated* hooks are
+     * callable directly with crafted payloads, so mount()'s checks alone don't protect them, and a
+     * tab left open must stop writing once the amendment has left Draft.
+     */
+    private function editableAmendment(): BudgetPlan
+    {
+        $amendment = $this->amendment();
+        $this->authorize('update', $amendment);
+        abort_unless($amendment->parent_plan_id === $this->plan_id, 404);
+        abort_unless($amendment->isEditable(), 403);
+
+        return $amendment;
+    }
+
+    /** A base (parent-plan) item or one of this amendment's own additions — never another plan's. */
+    private function overlayItem(int $itemId): BudgetItem
+    {
+        return BudgetItem::whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->findOrFail($itemId);
     }
 
     /** This amendment's change rows, keyed by the budget_item_id they touch. */
@@ -215,7 +239,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     private function setField(int $itemId, string $field, mixed $value): void
     {
-        $item = BudgetItem::findOrFail($itemId);
+        $item = $this->overlayItem($itemId);
         if ($item->budget_plan_id === $this->amendment_id) {
             $item->update([$field => $value]);
 
@@ -290,6 +314,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function updatedItems(mixed $value, string $property): void
     {
+        $this->editableAmendment();
+
         [$itemId, $prop] = explode('.', $property, 2);
         if (! in_array($prop, ['short_name', 'name', 'value'], true)) {
             return;
@@ -308,13 +334,13 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function updatedName(): void
     {
-        $this->amendment()->update(['name' => $this->name ?: null]);
+        $this->editableAmendment()->update(['name' => $this->name ?: null]);
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
     }
 
     public function updatedJustification(): void
     {
-        $this->amendment()->update(['justification' => $this->justification ?: null]);
+        $this->editableAmendment()->update(['justification' => $this->justification ?: null]);
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
     }
 
@@ -324,6 +350,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // Livewire's updated{Property} hook passes only the path AFTER the first dot, so for the
         // top-level array property "reasonInputs.{change_id}" $property IS just "{change_id}"
         // (no dot left to split on) — mirrors updatedItems()'s handling of "items.{id}.field".
+        $this->editableAmendment();
+
         $changeId = $property;
         BudgetItemChange::whereKey($changeId)->where('budget_plan_id', $this->amendment_id)
             ->update(['reason' => $this->reasonInputs[$changeId] ?: null]);
@@ -338,7 +366,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function sort($item_id, $new_position): void
     {
-        $item = BudgetItem::whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->findOrFail((int) $item_id);
+        $this->editableAmendment();
+
+        $item = $this->overlayItem((int) $item_id);
 
         // start from the effective positions as the "unchanged" state, so isDirty() below means
         // "moved by this sort" rather than "differs from the base plan"
@@ -400,16 +430,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     private function addItem(?int $parent_id, bool $is_group, ?BudgetType $budget_type = null): ?BudgetItem
     {
-        $parent = $parent_id !== null ? BudgetItem::findOrFail($parent_id) : null;
+        $this->editableAmendment();
 
-        $newDepth = $parent !== null ? $parent->nestingDepth() + 1 : 0;
+        $parent = $parent_id !== null ? $this->overlayItem($parent_id) : null;
+
+        $newDepth = $parent instanceof BudgetItem ? $parent->nestingDepth() + 1 : 0;
         $maxForKind = $is_group ? BudgetItem::MAX_DEPTH - 1 : BudgetItem::MAX_DEPTH;
         if ($newDepth > $maxForKind) {
             return null; // guards the depth invariant server-side — the UI already hides the button here
         }
 
         $budget_type ??= $parent?->budget_type;
-        $pos = $parent !== null
+        $pos = $parent instanceof BudgetItem
             ? (int) (BudgetItem::where('parent_id', $parent_id)
                 ->whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->max('position') ?? -1)
             : (int) (BudgetItem::whereNull('parent_id')->where('budget_type', $budget_type)
@@ -450,6 +482,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /** Undo a pending deletion of a base item — simply drops its `delete` change row. */
     public function undoDelete(int $item_id): void
     {
+        $this->editableAmendment();
+
         BudgetItemChange::where('budget_plan_id', $this->amendment_id)
             ->where('budget_item_id', $item_id)
             ->where('action', BudgetItemChangeAction::Delete)

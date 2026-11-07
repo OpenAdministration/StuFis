@@ -76,7 +76,7 @@ class ProjectPolicy
             return false;
         }
 
-        $isOwner = $user->id === $project->creator->id;
+        $isOwner = $user->id === $project->creator_id;
         $isOrg = $user->getCommittees()->contains($project->org);
 
         $financeAll = $user->can('check-receipts', User::class);

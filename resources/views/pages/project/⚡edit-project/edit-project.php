@@ -34,13 +34,16 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     #[Url]
     public ?int $project_id = null;
 
     /** Source project + kind ('copy' | 'leftovers'): entry params and persisted backlink. */
+    #[Locked]
     #[Url]
     public ?int $sourceId = null;
 
+    #[Locked]
     #[Url]
     public ?string $sourceKind = null;
 
@@ -82,6 +85,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     public array $deletedAttachmentIds = [];
 
     /** Source attachment ids to physically duplicate into a copied project on save. */
+    #[Locked]
     public array $carryAttachmentIds = [];
 
     public function mount(): void
@@ -449,6 +453,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                     'creator_alias' => \Auth::user()->name,
                     'timestamp' => now(),
                 ]);
+                // saving with a new state is a state change: it needs the same permission as
+                // show-project's changeState, not just `update` on the current state
+                $this->authorize('transition-to', [$project, $state]);
                 $project->state->transitionTo($state);
             }
 

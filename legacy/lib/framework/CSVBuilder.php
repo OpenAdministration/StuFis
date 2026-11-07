@@ -95,6 +95,21 @@ class CSVBuilder
         return implode($this->cellSeparator, $rowArray);
     }
 
+    /**
+     * Neutralize a user-supplied text cell so spreadsheet programs show it as text instead of
+     * evaluating it (CSV formula injection: `=HYPERLINK(…)`, `@cmd`, …). Only for free-text
+     * columns — the builder deliberately emits its own `=SUM(…)` cells raw.
+     */
+    public static function neutralizeFormula(?string $text): string
+    {
+        $text ??= '';
+        if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$text;
+        }
+
+        return $text;
+    }
+
     private function escapeCell(string $cell): string
     {
         if (is_numeric($cell) && $this->lang === self::LANG_DE) {

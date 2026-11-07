@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Legacy\BankAccount;
+use App\Models\Legacy\BankTransaction;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -25,6 +26,11 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
     #[Validate]
     public $manually_enterable = false;
 
+    public function mount(): void
+    {
+        $this->authorize('create-bank-account', BankTransaction::class);
+    }
+
     public function rules(): array
     {
         return [
@@ -46,6 +52,7 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
 
     public function store(): void
     {
+        $this->authorize('create-bank-account', BankTransaction::class);
         $data = $this->validate();
         BankAccount::create($data);
         $this->redirectRoute('legacy.konto');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\Authenticate;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\VersionChangeNotification;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -60,6 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth' => Authenticate::class,
         ]);
         $middleware->appendToGroup('web', VersionChangeNotification::class);
+        $middleware->append(SecurityHeaders::class);
 
         // Content-Security-Policy in REPORT-ONLY mode (see config/csp.php). Emits a
         // Content-Security-Policy-Report-Only header so violations are reported without

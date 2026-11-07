@@ -4,6 +4,7 @@ use App\Http\Controllers\Legacy\DeleteExpenses;
 use App\Http\Controllers\Legacy\DeleteProject;
 use App\Http\Controllers\Legacy\ExportController;
 use App\Http\Controllers\Legacy\LegacyController;
+use App\Http\Middleware\VerifyLegacyNonce;
 use App\Models\Legacy\Expense;
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Support\Csp\LegacyCspPreset;
@@ -13,7 +14,7 @@ use Spatie\Csp\AddCspHeaders;
 // Legacy pages embed the old system via <iframe srcdoc> (inherits this page's CSP),
 // so they run under a permissive policy (LegacyCspPreset) instead of the strict
 // app-wide one. Route-level spatie middleware wins over the global web-group one.
-Route::middleware(['auth', AddCspHeaders::class.':'.LegacyCspPreset::class])->name('legacy.')->group(function (): void {
+Route::middleware(['auth', VerifyLegacyNonce::class, AddCspHeaders::class.':'.LegacyCspPreset::class])->name('legacy.')->group(function (): void {
 
     Route::get('menu/hv', [LegacyController::class, 'render'])->name('todo.hv');
     Route::get('menu/kv', [LegacyController::class, 'render'])->name('todo.kv');
@@ -43,8 +44,11 @@ Route::middleware(['auth', AddCspHeaders::class.':'.LegacyCspPreset::class])->na
     Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}', [LegacyController::class, 'render'])->name('expense-long');
     Route::get('projekt/{projekt_id}/auslagen', [LegacyController::class, 'render'])->name('expense.create');
 
-    Route::get('files/get/{auslagen_id}/{beleg_id}/{hash}', [LegacyController::class, 'renderFile'])->name('get-file');
-    Route::get('auslagen/{auslagen_id}/{fileHash}/{filename}', [LegacyController::class, 'deliverFile']);
+    // hashes are random alphanumeric storage names; constraining them keeps `..` and `/` out of the storage path
+    Route::get('files/get/{auslagen_id}/{beleg_id}/{hash}', [LegacyController::class, 'renderFile'])
+        ->whereNumber('beleg_id')->whereAlphaNumeric('hash')->name('get-file');
+    Route::get('auslagen/{auslagen_id}/{fileHash}/{filename}', [LegacyController::class, 'deliverFile'])
+        ->whereAlphaNumeric('fileHash');
 
     Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}/version/{version}/belege-pdf/{file_name?}',
         [LegacyController::class, 'belegePdf'])->name('belege-pdf');

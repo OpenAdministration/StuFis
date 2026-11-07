@@ -39,6 +39,9 @@ return [
         // than all of https:. img-src is a resource-load control, not a script/XSS
         // vector, so this doesn't weaken the strict script-src.
         [Directive::IMG, array_values(array_filter([Keyword::SELF, 'data:', $stumvOrigin]))],
+
+        // clickjacking: only StuFiS itself may frame its pages (legacy embed, inline PDFs)
+        [Directive::FRAME_ANCESTORS, Keyword::SELF],
     ],
 
     /*

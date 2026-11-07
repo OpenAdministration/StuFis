@@ -92,12 +92,12 @@ class BookingHandler extends Renderer
                 'id' => $row['id'],
                 'value' => $row['value'],
                 'titel_nr' => $row['titel_nr'],
-                'beleg_name' => $belegStr,
+                'beleg_name' => CSVBuilder::neutralizeFormula($belegStr),
                 'datum' => $row['timestamp'],
-                'user' => $userStr,
+                'user' => CSVBuilder::neutralizeFormula($userStr),
                 'zahlung_name' => $kontoTypes[$row['zahlung_type']]['short'].$row['zahlung_id'],
                 'zahlung-datum' => $row['zahlung_date'],
-                'comment' => $row['comment'],
+                'comment' => CSVBuilder::neutralizeFormula($row['comment']),
             ];
         }
         $csvBuilder = new CSVBuilder($csvData, $header);
@@ -150,6 +150,7 @@ class BookingHandler extends Renderer
         foreach ($dataByTitel as $titel_nr => $items) {
             foreach ($items as $key => $row) {
                 $items[$key]['zahlung'] = $kontoTypes[$row['zahlung_type']]['short'].$row['zahlung_id'];
+                $items[$key]['comment'] = CSVBuilder::neutralizeFormula($row['comment']);
                 $items[$key]['einnahmen'] = ($row['zahlung_value'] > 0) ? (float) $row['zahlung_value'] : '0.00';
                 $items[$key]['ausgaben'] = ($row['zahlung_value'] < 0) ? -(float) $row['zahlung_value'] : '0.00';
                 switch ($row['beleg_type']) {
@@ -476,7 +477,7 @@ class BookingHandler extends Renderer
                     echo '<tr>';
                     echo "<td><a href='$url'>{$prefix}{$row['id']}</a></td>";
                     echo '<td>'.date_create($row['date'])->format('d.m.Y').'</td>';
-                    echo "<td>{$row['type']} - {$row['zweck']}</td>";
+                    echo '<td>'.htmlspecialchars("{$row['type']} - {$row['zweck']}").'</td>';
                     echo "<td class='money'>".DBConnector::getInstance()->convertDBValueToUserValue(
                         $row['value'], 'money').'</td>';
                     echo "<td class='money'>".DBConnector::getInstance()->convertDBValueToUserValue(
@@ -756,7 +757,7 @@ class BookingHandler extends Renderer
                 switch ($alGrund[$idxGrund]['type']) {
                     case 'auslage':
                         echo "<input type='checkbox' class='form-check-input booking__form-beleg' data-value='{$value}' data-type='auslage' data-id='{$alGrund[$idxGrund]['id']}'>";
-                        $caption = 'A'.$alGrund[$idxGrund]['id'].' - '.$alGrund[$idxGrund]['name'].' - '.$alGrund[$idxGrund]['name_suffix'];
+                        $caption = htmlspecialchars('A'.$alGrund[$idxGrund]['id'].' - '.$alGrund[$idxGrund]['name'].' - '.$alGrund[$idxGrund]['name_suffix']);
                         $url = str_replace(
                             '//',
                             '/',

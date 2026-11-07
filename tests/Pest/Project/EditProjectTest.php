@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Cknow\Money\Money;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -430,3 +431,53 @@ it('remaps post titel when the budget plan is changed', function (): void {
     expect($posts[0]['titel_id'])->toBe($matchedNew->id)
         ->and($posts[1]['titel_id'])->toBeNull();
 });
+
+/** The edit form of $project, filled so that it passes the Applied ('wip') validation rules. */
+function submittableProjectForm(Project $project)
+{
+    return Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->set('responsible', 'test@open-administration.de')
+        ->call('addEmptyPost')
+        ->set('posts.0.name', 'First Post')
+        ->set('posts.0.ausgaben', Money::EUR(10000));
+}
+
+it('lets the owner submit their own draft', function (): void {
+    $project = Project::factory()->by(user())->create(['org' => 'Other Committee']);
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'wip')
+        ->assertHasNoErrors();
+
+    expect($project->refresh()->state->getValue())->toBe('wip');
+});
+
+it('refuses to submit somebody else\'s draft without transition permission', function (): void {
+    $project = Project::factory()->by(cashOfficer())->create(['org' => 'Other Committee']);
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'wip')
+        ->assertHasErrors(['save']);
+
+    expect($project->refresh()->state->getValue())->toBe('draft');
+});
+
+it('refuses a state change on save that only a budget officer may make', function (): void {
+    $this->actingAs(cashOfficer());
+    $project = Project::factory()->by(user())->withState('wip')->create();
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'done-hv')
+        ->assertHasErrors(['save']);
+
+    expect($project->refresh()->state->getValue())->toBe('wip');
+});
+
+it('locks the copy source and carried attachments against client-side tampering', function (string $property, mixed $value): void {
+    Livewire::test('pages::project.edit-project')->set($property, $value);
+})->with([
+    'sourceId' => ['sourceId', 1],
+    'sourceKind' => ['sourceKind', 'copy'],
+    'carryAttachmentIds' => ['carryAttachmentIds', [1]],
+    'project_id' => ['project_id', 1],
+])->throws(CannotUpdateLockedPropertyException::class);

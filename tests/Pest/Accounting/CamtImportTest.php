@@ -6,6 +6,7 @@ use App\Models\Legacy\Expense;
 use App\Models\Legacy\Project;
 use App\Support\Import\CamtImportParser;
 use Illuminate\Http\Testing\File;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
 /**
  * Build a minimal, XSD-valid camt.053.001.02 statement with a single booked debit entry
@@ -296,3 +297,8 @@ test('switching account after a camt upload keeps the parsed rows', function ():
     expect($wire->get('data'))->toHaveCount(3)
         ->and($wire->get('format'))->toBe('camt');
 });
+
+test('manual import locks the column types that bound which columns save() writes', function (): void {
+    Livewire::actingAs(cashOfficer())->test('pages::bank.manual-import')
+        ->set('db_col_types', ['canceled' => 'integer']);
+})->throws(CannotUpdateLockedPropertyException::class);
