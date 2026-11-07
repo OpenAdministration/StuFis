@@ -31,6 +31,16 @@ class BudgetPlanPolicy
         return $user->can('budget-officer', User::class) && $budgetPlan->state->isEditable();
     }
 
+    /**
+     * The plan's options (the editor's Saldo tab: Anfangsbestand, Konten/Kassen, OP#652) stay
+     * editable in every state — the account selection only matters once the plan is live. An
+     * amendment has none of its own; it reads its parent's.
+     */
+    public function updateOptions(User $user, BudgetPlan $budgetPlan): bool
+    {
+        return $user->can('budget-officer', User::class) && ! $budgetPlan->isAmendment();
+    }
+
     public function delete(User $user, BudgetPlan $budgetPlan): bool
     {
         return $user->can('budget-officer', User::class) && $budgetPlan->state->isEditable();

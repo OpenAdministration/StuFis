@@ -224,12 +224,19 @@ it('shows the DATEV export action only when the setting is enabled and the user 
     'disabled + finance user' => [false, 'budgetManager', false],
 ]);
 
-it('refuses direct ⚡plan-edit access once Approved, redirecting to the read-only view (server-side guard matching the button)', function (): void {
+it('opens ⚡plan-edit once Approved only on the Saldo tab, with the plan itself frozen (OP#652)', function (): void {
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::create(['state' => Approved::class]);
 
-    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
-        ->assertRedirect(route('budget-plan.view', $plan->id));
+    // even when the link asks for another tab
+    Livewire::withQueryParams(['tab' => 'in'])
+        ->test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->assertNoRedirect()
+        ->assertSet('editable', false)
+        ->assertSet('tab', 'balance')
+        ->assertSee(__('budget-plan.edit.options-only', ['state' => $plan->state->label()]))
+        ->assertSee(__('budget-plan.edit.back-to-plan'))
+        ->assertDontSee(__('budget-plan.edit.save'));
 });
 
 it('still allows ⚡plan-edit access while Draft or Resolved', function (string $stateClass): void {

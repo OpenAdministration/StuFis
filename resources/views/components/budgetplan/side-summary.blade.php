@@ -36,12 +36,13 @@
     $rest = Money::EUR(abs($p - $used));
 
     $figures = [
-        ['label' => __('budget-plan.view.col.booked'), 'amount' => $booked, 'dot' => 'bg-indigo-500 dark:bg-indigo-400'],
-        ['label' => __('budget-plan.view.col.committed'), 'amount' => $committed, 'dot' => 'bg-amber-400 dark:bg-amber-500'],
+        ['label' => __('budget-plan.view.col.booked'), 'amount' => $booked, 'measure' => 'booked'],
+        ['label' => __('budget-plan.view.col.committed'), 'amount' => $committed, 'measure' => 'committed'],
     ];
 @endphp
 
-<flux:card class="space-y-5" data-summary="{{ $type->slug() }}">
+{{-- flex column: the Plan row sinks to the bottom, level with the other cards' --}}
+<flux:card class="flex flex-col gap-5" data-summary="{{ $type->slug() }}">
     <div class="flex items-center justify-between gap-4">
         <flux:heading>{{ $heading }}</flux:heading>
         @if($percent !== null)
@@ -61,11 +62,12 @@
     </div>
 
     {{-- every dt/dd pair sits in a div: a <dl> may not mix wrapped and bare pairs --}}
-    <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
+    {{-- three figure rows, then Plan in a last row that takes the spare height and sits at its bottom --}}
+    <dl class="grid flex-1 grid-cols-[1fr_auto] grid-rows-[auto_auto_auto_1fr] gap-x-4 gap-y-2 text-sm tabular-nums">
         @foreach($figures as $figure)
             <div class="contents">
                 <dt class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
-                    <span class="size-2.5 rounded-full {{ $figure['dot'] }}"></span>{{ $figure['label'] }}
+                    <x-budgetplan.measure-dot :measure="$figure['measure']"/>{{ $figure['label'] }}
                 </dt>
                 <dd class="text-right font-medium text-zinc-900 dark:text-zinc-100">
                     <x-budgetplan.utilization-figure :amount="$figure['amount']" :planned="$planned" :type="$type"/>
@@ -74,7 +76,7 @@
         @endforeach
         <div class="contents">
             <dt class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
-                <span class="size-2.5 rounded-full border border-zinc-300 bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-800"></span>{{ $restLabel }}
+                <x-budgetplan.measure-dot measure="rest"/>{{ $restLabel }}
             </dt>
             <dd @class([
                 'text-right font-medium',
@@ -84,7 +86,7 @@
             ])>{{ $rest->format() }}</dd>
         </div>
         {{-- spans both columns so the divider runs through the column gap --}}
-        <div class="col-span-2 grid grid-cols-subgrid border-t border-zinc-100 pt-2.5 font-semibold text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-100">
+        <div class="col-span-2 grid grid-cols-subgrid self-end border-t border-zinc-100 pt-2.5 font-semibold text-zinc-900 dark:border-zinc-700/60 dark:text-zinc-100">
             <dt>{{ __('budget-plan.view.col.planned') }}</dt>
             <dd class="text-right">{{ $planned->format() }}</dd>
         </div>

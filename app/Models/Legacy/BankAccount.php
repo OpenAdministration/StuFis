@@ -86,6 +86,16 @@ class BankAccount extends Model
         );
     }
 
+    /** The IBAN in groups of four ("DE89 3704 0044 …"), as printed on bank statements; null without one. */
+    public function formattedIban(): ?string
+    {
+        if (blank($this->iban)) {
+            return null;
+        }
+
+        return trim(chunk_split(str_replace(' ', '', $this->iban), 4, ' '));
+    }
+
     public function bankTransactions(): HasMany
     {
         return $this->hasMany(BankTransaction::class, 'konto_id');

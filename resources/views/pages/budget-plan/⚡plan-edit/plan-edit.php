@@ -5,10 +5,14 @@ use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
+use App\Models\Legacy\BankAccount;
 use App\Models\Setting;
 use App\Models\TaxBudget;
+use App\Rules\MoneyRule;
 use App\Rules\UniqueTitleNumberRule;
+use App\Support\Budget\OpeningBalance;
 use App\Support\Budget\TitleNumberer;
+use App\Support\Money\SignedMoney;
 use Cknow\Money\Money;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +21,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -27,10 +32,28 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public $fiscal_year_id;
 
+    #[Locked]
     #[Url(as: 'plan_id')]
     public $plan_id;
 
+    /** Active tab (in, out, balance), kept in the URL so the view's "Optionen" action can link to the Saldo tab. */
+    #[Url]
+    public string $tab = 'in';
+
+    /**
+     * Whether the plan itself (metadata and titles) may still be changed. Past that point only the
+     * Saldo tab's options are, so the editor opens on it with every other tab greyed out.
+     */
+    #[Locked]
+    public bool $editable = true;
+
     public $refresh = false;
+
+    /** OP#652: the estimated Anfangsbestand as typed (formatted), blank = none */
+    public string $estimated_opening_balance = '';
+
+    /** @var list<int> OP#652: Konten/Kassen whose real balance replaces the estimate once the fiscal year has begun */
+    public array $bank_account_ids = [];
 
     /**
      * @var array an array which holds Livewire ItemForm objects.
@@ -51,20 +74,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
 
         // F8 (OP#581): once Approved (or beyond), the plan is a stable, agreed-upon document —
-        // direct route access is refused the same way an out-of-state amendment redirects away.
-        // Checked before authorize() so a stale/bookmarked link degrades to this friendly redirect
-        // rather than a 403 — BudgetPlanPolicy::update() also enforces this same state rule, but
-        // only ever to refuse a non-officer, since by this point the plan is already editable.
-        if (! $plan->isEditable()) {
-            $this->redirect(route('budget-plan.view', $plan->id), navigate: true);
-
-            return;
+        // its titles and metadata are frozen. Only the options of the Saldo tab (OP#652) stay
+        // editable, so the editor still opens, but on that tab alone.
+        $this->editable = $plan->isEditable();
+        $this->authorize($this->editable ? 'update' : 'updateOptions', $plan);
+        if (! $this->editable || ! in_array($this->tab, ['in', 'out', 'balance'], true)) {
+            $this->tab = $this->editable ? 'in' : 'balance';
         }
-
-        $this->authorize('update', $plan);
 
         $this->organization = $plan->organization;
         $this->fiscal_year_id = $plan->fiscal_year_id;
+        $this->estimated_opening_balance = $plan->estimated_opening_balance?->format() ?? '';
+        $this->bank_account_ids = $plan->bankAccounts()->pluck('konto_type.id')->all();
 
         $this->loadItems();
     }
@@ -133,15 +154,37 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             ->filter(fn (BudgetItem $i): bool => $i->budget_type === $type)
             ->values();
 
+        $plan = BudgetPlan::with('fiscalYear')->findOrFail($this->plan_id);
+        $in_total = $this->sumRoots($rootsFor(BudgetType::INCOME), $values);
+        $out_total = $this->sumRoots($rootsFor(BudgetType::EXPENSE), $values);
+
+        // OP#652: one balance per account — at the fiscal year's start once it has arrived, today before
+        $reference_date = OpeningBalance::referenceDate($plan);
+        $bank_accounts = OpeningBalance::withBalances(BankAccount::orderBy('id')->get(), $reference_date);
+        // OP#653: the planned result always starts from the estimate — the actual Anfangsbestand
+        // only enters the view's "Aktuelles Ergebnis"
+        $estimate = $plan->estimated_opening_balance ?? Money::EUR(0);
+
         return [
             'fiscal_years' => $fiscal_years,
+            'state_label' => $plan->state->label(),
+            'has_fiscal_year' => $plan->fiscal_year_id !== null,
+            'fiscal_year_start' => $plan->fiscalYear?->start_date,
+            'bank_accounts' => $bank_accounts,
+            'reference_date' => $reference_date,
+            'selected_balance' => $bank_accounts
+                ->filter(fn (array $row): bool => in_array($row['account']->id, array_map(intval(...), $this->bank_account_ids), true))
+                ->reduce(fn (Money $sum, array $row): Money => $sum->add($row['balance'] ?? Money::EUR(0)), Money::EUR(0)),
+            'estimate' => $estimate,
+            'planned_result' => $planned_result = $estimate->add($in_total)->subtract($out_total),
+            'planned_result_text' => SignedMoney::format($planned_result),
             'values' => $values,
             'root_items' => [
                 'in' => $rootsFor(BudgetType::INCOME),
                 'out' => $rootsFor(BudgetType::EXPENSE),
             ],
-            'in_total' => $this->sumRoots($rootsFor(BudgetType::INCOME), $values),
-            'out_total' => $this->sumRoots($rootsFor(BudgetType::EXPENSE), $values),
+            'in_total' => $in_total,
+            'out_total' => $out_total,
         ];
     }
 
@@ -208,7 +251,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         [$item_id, $item_prop] = explode('.', $property, 2);
         if (in_array($item_prop, ['short_name', 'name', 'value'])) {
-            $item = BudgetItem::findOrFail($item_id);
+            $item = $this->editableItem((int) $item_id);
             if ($item_prop === 'short_name') {
                 $this->resetErrorBag("items.{$property}");
                 // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
@@ -253,10 +296,34 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // empty optional fields come back as '' (e.g. cleared fiscal-year listbox);
             // store them as null so nullable columns / FKs don't reject the empty string
             $value = $this->$property === '' ? null : $this->$property;
-            $plan = BudgetPlan::findOrFail($this->plan_id);
+            $plan = $this->editablePlan();
             $plan->update([
                 $property => $value,
             ]);
+            Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
+        }
+
+        if ($property === 'estimated_opening_balance') {
+            $plan = BudgetPlan::findOrFail($this->plan_id);
+            $this->authorize('updateOptions', $plan);
+            $this->validate(['estimated_opening_balance' => ['nullable', 'string', new MoneyRule]]);
+            $estimate = blank($this->estimated_opening_balance)
+                ? null
+                : MoneyRule::parse($this->estimated_opening_balance);
+            $plan->update(['estimated_opening_balance' => $estimate]);
+            $this->estimated_opening_balance = $estimate?->format() ?? '';
+            Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
+        }
+
+        if (str_starts_with($property, 'bank_account_ids')) {
+            $plan = BudgetPlan::findOrFail($this->plan_id);
+            $this->authorize('updateOptions', $plan);
+            // without a fiscal year there is no cut-off date to read the real balance at
+            $ids = $plan->fiscal_year_id === null
+                ? []
+                : BankAccount::whereIn('id', array_map(intval(...), $this->bank_account_ids))->pluck('id')->all();
+            $plan->bankAccounts()->sync($ids);
+            $this->bank_account_ids = $ids;
             Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
         }
     }
@@ -268,7 +335,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function sort($item_id, $new_position): void
     {
-        $item = BudgetItem::where('budget_plan_id', $this->plan_id)->findOrFail((int) $item_id);
+        $item = $this->editableItem((int) $item_id);
 
         $siblings = $item->siblingSequence()->get()->moveToIndex($item, (int) $new_position);
         if ($siblings === null) {
@@ -290,7 +357,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // check if saveable
         // $this->validate();
 
-        $plan = BudgetPlan::findOrFail($this->plan_id);
+        $plan = $this->editablePlan();
         // empty optional field comes back as ''; store it as null so the nullable column doesn't reject the empty string
         $plan->update([
             'organization' => $this->organization ?: null,
@@ -306,8 +373,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function addTaxTitles(): void
     {
-        $plan = BudgetPlan::findOrFail($this->plan_id);
-        $this->authorize('update', $plan);
+        $this->editablePlan();
 
         if (! Setting::get('tax.active', false)) {
             Flux::toast(__('budget-plan.edit.tax-inactive'), variant: 'warning');
@@ -330,6 +396,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function addGroup(BudgetType $budget_type): void
     {
+        $this->editablePlan();
         $newPos = $this->query($budget_type)->whereNull('parent_id')->max('position') + 1;
         $new_item = BudgetItem::create([
             'parent_id' => null,
@@ -367,14 +434,15 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     private function addItem(?int $parent_id, bool $is_group, $value = 0.0, ?BudgetType $budget_type = null): void
     {
-        $parent = $parent_id !== null ? BudgetItem::findOrFail($parent_id) : null;
-        if ($parent !== null && $parent->is_group === 0) {
+        $this->editablePlan();
+        $parent = $parent_id !== null ? $this->editableItem($parent_id) : null;
+        if ($parent instanceof BudgetItem && $parent->is_group === 0) {
             return;
         }
 
         // guard the depth invariant server-side (the UI only hides the buttons): a group may not
         // go deeper than MAX_DEPTH - 1, a leaf not deeper than MAX_DEPTH
-        $newDepth = $parent !== null ? $parent->nestingDepth() + 1 : 0;
+        $newDepth = $parent instanceof BudgetItem ? $parent->nestingDepth() + 1 : 0;
         $maxForKind = $is_group ? BudgetItem::MAX_DEPTH - 1 : BudgetItem::MAX_DEPTH;
         if ($newDepth > $maxForKind) {
             return;
@@ -382,7 +450,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         // root items take their type from the caller; nested items inherit it from the parent
         $budget_type = $parent?->budget_type ?? $budget_type;
-        $pos = $parent !== null
+        $pos = $parent instanceof BudgetItem
             ? $parent->children()->max('position')
             : $this->query($budget_type)->whereNull('parent_id')->max('position');
 
@@ -410,7 +478,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function convertToGroup(int $item_id): void
     {
-        $item = BudgetItem::findOrFail($item_id);
+        $item = $this->editableItem($item_id);
         if ($item->is_group) {
             return;
         }
@@ -431,7 +499,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function convertToBudget(int $item_id): void
     {
-        $item = BudgetItem::findOrFail($item_id);
+        $item = $this->editableItem($item_id);
 
         // un-mount: a mount becomes a plain budget line again
         if ($item->isMount()) {
@@ -450,7 +518,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function copyItem(int $item_id): void
     {
-        $item = BudgetItem::findOrFail($item_id);
+        $item = $this->editableItem($item_id);
         $this->copyTree($item, $item->parent_id, $item->budget_type, copyValues: true, nameSuffix: ' - '.__('budget-plan.edit.copy-suffix'));
         $this->loadItems();
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
@@ -462,7 +530,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function copyInverse(int $item_id): void
     {
-        $item = BudgetItem::findOrFail($item_id);
+        $item = $this->editableItem($item_id);
         if ($item->parent_id !== null) {
             return;
         }
@@ -527,6 +595,27 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         $this->loadItems();
         $this->refresh();
+    }
+
+    /**
+     * The plan, if its titles and metadata may still be changed (Draft/Resolved, officer). Every
+     * action that writes them goes through here: the editor also opens for frozen plans now (for
+     * the Saldo tab's options), so the page being reachable no longer implies the plan is editable.
+     */
+    private function editablePlan(): BudgetPlan
+    {
+        $plan = BudgetPlan::findOrFail($this->plan_id);
+        $this->authorize('update', $plan);
+
+        return $plan;
+    }
+
+    /** An item of this plan (never another plan's, whatever id the request carries), after editablePlan(). */
+    private function editableItem(int $item_id): BudgetItem
+    {
+        $this->editablePlan();
+
+        return BudgetItem::where('budget_plan_id', $this->plan_id)->findOrFail($item_id);
     }
 
     public function refresh(): void

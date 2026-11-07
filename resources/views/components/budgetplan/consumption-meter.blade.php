@@ -134,20 +134,20 @@
     {{-- legend / figures --}}
     <div class="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-zinc-100 pt-4 text-sm dark:border-zinc-700/60">
         <span class="flex items-center gap-2">
-            <span class="size-2.5 rounded-full bg-indigo-500 dark:bg-indigo-400"></span>
+            <x-budgetplan.measure-dot measure="booked"/>
             <span class="text-zinc-500 dark:text-zinc-400">{{ __('budget-plan.view.col.booked') }}</span>
             {{-- colour sits on the wrapper so a flagged figure's own colour overrides it --}}
             <span class="font-medium tabular-nums text-zinc-900 dark:text-zinc-100"><x-budgetplan.utilization-figure :amount="$booked" :planned="$planned" :type="$type"/></span>
         </span>
         <span class="flex items-center gap-2">
-            <span class="size-2.5 rounded-full bg-amber-400 dark:bg-amber-500"></span>
+            <x-budgetplan.measure-dot measure="committed"/>
             <span class="text-zinc-500 dark:text-zinc-400">{{ __('budget-plan.view.col.committed') }}</span>
             <span class="font-medium tabular-nums text-zinc-900 dark:text-zinc-100"><x-budgetplan.utilization-figure :amount="$committed" :planned="$planned" :type="$type"/></span>
         </span>
         {{-- while under budget this shows what's left (Verfügbar); once over, it flips to the
              amount past the Soll (Überzogen) — showing "Verfügbar 0" when overspent would mislead --}}
         <span class="flex items-center gap-2">
-            <span class="size-2.5 rounded-full border border-zinc-300 bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-800"></span>
+            <x-budgetplan.measure-dot measure="rest"/>
             <span class="text-zinc-500 dark:text-zinc-400">{{ $overspent ? __('budget-plan.item.meter.overspent') : __('budget-plan.item.meter.available') }}</span>
             <span @class([
                 'font-medium tabular-nums',

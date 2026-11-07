@@ -60,6 +60,20 @@
                             </div>
                         </flux:tooltip>
                     @endif
+                    @unless($plan->isAmendment())
+                        {{-- OP#652: the editor's Saldo tab (Anfangsbestand, Konten/Kassen) stays editable in
+                             every state, unlike "Bearbeiten" above; an amendment reads its parent's --}}
+                        @can('updateOptions', $plan)
+                            <flux:menu.item icon="cog-6-tooth"
+                                            :href="route('budget-plan.edit', ['plan_id' => $plan->id, 'tab' => 'balance'])" wire:navigate>{{ __('budget-plan.view.options') }}</flux:menu.item>
+                        @else
+                            <flux:tooltip :content="__('budget-plan.view.options-not-allowed')">
+                                <div>
+                                    <flux:menu.item icon="cog-6-tooth" disabled>{{ __('budget-plan.view.options') }}</flux:menu.item>
+                                </div>
+                            </flux:tooltip>
+                        @endcan
+                    @endunless
                     {{-- the officer role directly, not the 'update' ability: 'update' now also
                          requires the plan to still be editable (Draft/Resolved), but a workflow
                          transition (e.g. Approved -> Active) must stay reachable past that point too --}}
@@ -374,7 +388,8 @@
         <x-budgetplan.side-summary :heading="__('budget-plan.view.summary.expense')"
                                    :totals="$plan_totals[BudgetType::EXPENSE->slug()]" :type="BudgetType::EXPENSE"/>
         <x-budgetplan.balance-summary :income="$plan_totals[BudgetType::INCOME->slug()]"
-                                      :expense="$plan_totals[BudgetType::EXPENSE->slug()]"/>
+                                      :expense="$plan_totals[BudgetType::EXPENSE->slug()]"
+                                      :opening="$opening_balance"/>
     </div>
 
     {{-- Budgetplan table --}}

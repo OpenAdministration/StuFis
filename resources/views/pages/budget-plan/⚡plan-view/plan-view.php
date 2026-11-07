@@ -9,6 +9,7 @@ use App\States\BudgetPlan\Completed;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\AmendmentTree;
 use App\Support\Budget\BudgetPlanMeasures;
+use App\Support\Budget\OpeningBalance;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                 BudgetType::INCOME->slug() => BudgetPlanMeasures::totalsOf($incomeItems),
                 BudgetType::EXPENSE->slug() => BudgetPlanMeasures::totalsOf($expenseItems),
             ],
+            // OP#653: the Anfangsbestand of the Haushaltsergebnis card (none for an amendment)
+            'opening_balance' => $plan->isAmendment() ? null : new OpeningBalance($plan),
             // an Approved amendment whose scheduled activation_date has passed without the daily
             // stufis:apply-due-amendments run having activated it yet (e.g. its parent plan wasn't
             // Active at the time) — surfaced as a warning callout rather than failing silently

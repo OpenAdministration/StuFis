@@ -80,9 +80,10 @@ it('shows Plan, Gebucht and Beschlossen per side and their Saldo', function (): 
         __('budget-plan.view.summary.expense'), '80,00 €', __('budget-plan.item.meter.available'), '20,00 €', '100,00 €',
         __('budget-plan.view.summary.balance'),
     ])
-        // Saldo: Gebucht 0 − 30, Beschlossen 0 − 80, Plan 150 − 100
-        ->assertSee('-30,00 €')
-        ->assertSee('-80,00 €')
+        // Saldo: Gebucht 0 − 30, Beschlossen 0 − 80, Plan 150 − 100 — negatives with the real minus sign
+        ->assertSee('−30,00 €')
+        ->assertSee('−80,00 €')
+        ->assertDontSee('-30,00 €')
         ->assertSee('+50,00 €')
         ->assertSee(__('budget-plan.view.summary.balance-hint'));
 });

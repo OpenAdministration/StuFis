@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Enums\BudgetType;
+use App\Models\Legacy\BankAccount;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\BudgetPlanState;
@@ -10,6 +11,7 @@ use App\States\BudgetPlan\Completed;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\AmendmentDeltaSummary;
 use Carbon\Carbon;
+use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Database\Factories\BudgetPlanFactory;
 use Eloquent;
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\ModelStates\HasStates;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
@@ -33,6 +36,8 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
  * @property Carbon|null $activation_date
  * @property string|null $justification
  * @property string|null $name
+ * @property Money|null $estimated_opening_balance
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, BankAccount> $bankAccounts
  * @property BudgetPlanState $state
  * @property BudgetPlan|null $parentPlan
  * @property BudgetItem[] $budgetItems
@@ -86,7 +91,7 @@ class BudgetPlan extends Model
     /**
      * @var array
      */
-    protected $fillable = ['organization', 'name', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan_id', 'activation_date', 'justification'];
+    protected $fillable = ['organization', 'name', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan_id', 'activation_date', 'justification', 'estimated_opening_balance'];
 
     #[\Override]
     protected function casts(): array
@@ -96,6 +101,7 @@ class BudgetPlan extends Model
             'resolution_date' => 'date',
             'approval_date' => 'date',
             'activation_date' => 'date',
+            'estimated_opening_balance' => MoneyDecimalCast::class,
         ];
     }
 
@@ -384,6 +390,15 @@ class BudgetPlan extends Model
     public function expenseTotal(): Money
     {
         return $this->sumForType(BudgetType::EXPENSE);
+    }
+
+    /**
+     * The Konten/Kassen whose real balance at the fiscal year's start replaces the estimated
+     * Anfangsbestand once the fiscal year has begun (OP#652, see OpeningBalance).
+     */
+    public function bankAccounts(): BelongsToMany
+    {
+        return $this->belongsToMany(BankAccount::class, 'budget_plan_bank_account', 'budget_plan_id', 'konto_type_id');
     }
 
     public function fiscalYear(): BelongsTo

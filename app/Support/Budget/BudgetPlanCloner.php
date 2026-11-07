@@ -31,8 +31,18 @@ class BudgetPlanCloner
     {
         DB::transaction(function () use ($source, $target, $mountChoices): void {
             $cloneMap = [$source->id => $target];
+            $this->cloneBankAccounts($source, $target);
             $this->cloneForest($source, $target, $mountChoices, $cloneMap);
         });
+    }
+
+    /**
+     * The Konten/Kassen selection of the Anfangsbestand (OP#652) carries over — the accounts rarely
+     * change between years. The estimate doesn't: it belongs to the source's fiscal year.
+     */
+    private function cloneBankAccounts(BudgetPlan $source, BudgetPlan $target): void
+    {
+        $target->bankAccounts()->sync($source->bankAccounts()->pluck('konto_type.id'));
     }
 
     /**
@@ -110,6 +120,7 @@ class BudgetPlanCloner
         ]);
         $cloneMap[$source->id] = $clone;
 
+        $this->cloneBankAccounts($source, $clone);
         $this->cloneForest($source, $clone, $mountChoices, $cloneMap);
 
         return $clone;
