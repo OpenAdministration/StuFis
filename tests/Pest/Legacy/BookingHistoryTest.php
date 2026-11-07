@@ -8,6 +8,7 @@ use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
 use App\States\BudgetPlan\Active;
 use Cknow\Money\Money;
+use framework\Singleton;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 /**
@@ -16,6 +17,17 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
  * since the legacy budget tables became views, so the link needs no translation step.
  */
 uses(DatabaseTransactions::class);
+
+/**
+ * The legacy DBConnector grabs Laravel's PDO once per process; after an earlier test's rollback
+ * that handle is stale and can't see this test's rows. Dropping the legacy singletons makes it
+ * reconnect (inc.all.php, which defines them, only loads on the first legacy request).
+ */
+beforeEach(function (): void {
+    if (class_exists(Singleton::class, false)) {
+        new ReflectionProperty(Singleton::class, 'instances')->setValue(null, []);
+    }
+});
 
 it('links the Titel column of the booking history to the modern budget item view', function (): void {
     $actor = budgetManager();
