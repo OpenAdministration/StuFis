@@ -19,6 +19,7 @@ return [
             'credentials-new' => 'Neuen Zugang anlegen',
             'login' => 'Login',
             'tan-mode' => 'Tan-Modus',
+            'tan-medium' => 'TAN-Medium',
             'sepa' => 'Konten',
             'import-konto' => 'Neu',
         ],

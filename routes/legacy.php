@@ -29,6 +29,7 @@ Route::middleware(['auth', VerifyLegacyNonce::class, AddCspHeaders::class.':'.Le
     Route::get('konto/credentials/new', [LegacyController::class, 'render'])->name('konto.credentials.new');
     Route::any('konto/credentials/{credential_id}/login', [LegacyController::class, 'render'])->name('konto.credentials.login');
     Route::get('konto/credentials/{credential_id}/tan-mode', [LegacyController::class, 'render'])->name('konto.credentials.tan-mode');
+    Route::match(['GET', 'POST'], 'konto/credentials/{credential_id}/tan-mode/{tan_mode_id}/medium', [LegacyController::class, 'render'])->name('konto.credentials.tan-medium');
     Route::get('konto/credentials/{credential_id}/sepa', [LegacyController::class, 'render'])->name('konto.credentials.sepa');
     Route::get('konto/credentials/{credential_id}/{short_iban}', [LegacyController::class, 'render'])->name('konto.credentials.import-transactions');
     Route::get('konto/credentials/{credential_id}/{short_iban}/import', [LegacyController::class, 'render'])->name('konto.credentials.import-konto');

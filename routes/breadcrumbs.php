@@ -110,6 +110,13 @@ Breadcrumbs::for('legacy.konto.credentials.tan-mode', static function (Breadcrum
     $trail->push(__('general.breadcrumb.konto.tan-mode'));
 });
 
+// Home > Konto > Credentials > TAN Mode > TAN Medium
+Breadcrumbs::for('legacy.konto.credentials.tan-medium', static function (BreadcrumbTrail $trail, $credential_id): void {
+    $trail->parent('legacy.konto.credentials');
+    $trail->push(__('general.breadcrumb.konto.tan-mode'), route('legacy.konto.credentials.tan-mode', $credential_id));
+    $trail->push(__('general.breadcrumb.konto.tan-medium'));
+});
+
 // Home > Konto > Credentials > Sepa
 Breadcrumbs::for('legacy.konto.credentials.sepa', static function (BreadcrumbTrail $trail, $credential_id): void {
     $trail->parent('legacy.konto.credentials');
