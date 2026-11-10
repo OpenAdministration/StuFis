@@ -8,6 +8,7 @@ use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\Models\Legacy\ExpenseReceiptPost;
 use App\Models\Legacy\Project;
+use App\Models\Legacy\ProjectAttachment;
 use App\Models\LegalBasis;
 use App\States\BudgetPlan\Active;
 use Carbon\Carbon;
@@ -45,7 +46,7 @@ it('can create a new project', function (): void {
         ->set('org', 'Test Org')
         ->set('beschreibung', 'This is a description that is long enough for validation.')
         ->set('dateRange', ['start' => now()->format('Y-m-d'), 'end' => now()->addDays(5)->format('Y-m-d')])
-        ->set('hhp_id', $this->budgetPlan->id)
+        ->set('budget_plan_id', $this->budgetPlan->id)
 
         ->set('posts.0.name', 'First Post')
         ->set('posts.0.einnahmen', Money::EUR(0))
@@ -191,6 +192,49 @@ it('keeps money post fields as Money after string wire:model updates', function 
     expect($component->get('posts.1.einnahmen'))->toBeInstanceOf(Money::class);
 });
 
+/**
+ * Regression guard for the production "Call to a member function getAmount() on string".
+ *
+ * Livewire's JS diff consolidates an update into the parent when every child changed
+ * (touching a field in every post row does that, which is why it only ever showed up on
+ * projects with several posts). The consolidated payload carries no per-leaf synth
+ * metadata, so MoneySynth never runs and the raw input strings land in $posts — the
+ * view then calls ->isZero() on a string and the validator ->getAmount().
+ */
+it('survives a consolidated posts update carrying raw money strings', function (): void {
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Consolidated Update',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    foreach (['First Post', 'Second Post'] as $name) {
+        $project->posts()->create([
+            'name' => $name,
+            'einnahmen' => Money::EUR(0),
+            'ausgaben' => Money::EUR(5000),
+            'bemerkung' => 'This is a description that is long enough for validation.',
+        ]);
+    }
+
+    $component = Livewire::test('pages::project.edit-project', ['project_id' => $project->id]);
+
+    // What the browser sends once the diff consolidates: the whole array, money as strings.
+    $component->set('posts', collect($component->get('posts'))->map(fn (array $post): array => [
+        ...$post,
+        'einnahmen' => '0,00 €',
+        'ausgaben' => '1.234,50 €',
+    ])->all())->assertOk();
+
+    expect($component->get('posts.0.ausgaben'))->toBeInstanceOf(Money::class)
+        ->and($component->get('posts.1.einnahmen'))->toBeInstanceOf(Money::class);
+
+    $component->call('saveAs', 'draft')->assertHasNoErrors();
+
+    // The amounts must survive verbatim: parsing the display string elsewhere (the
+    // MoneyCast, under a non-German locale) would read "1.234,50" as 1.23 EUR.
+    expect($project->refresh()->posts->pluck('ausgaben')->map->getAmount()->all())
+        ->toBe(['123450', '123450']);
+});
+
 it('can add and remove posts', function (): void {
     Livewire::test('pages::project.edit-project')
         ->assertCount('posts', 1)
@@ -198,6 +242,85 @@ it('can add and remove posts', function (): void {
         ->assertCount('posts', 2)
         ->call('removePost', 1)
         ->assertCount('posts', 1);
+});
+
+it('reorders posts by drag and persists the order', function (): void {
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Sortable Project',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    foreach (['First', 'Second', 'Third'] as $name) {
+        $project->posts()->create([
+            'name' => $name,
+            'einnahmen' => Money::EUR(0),
+            'ausgaben' => Money::EUR(5000),
+            'bemerkung' => 'This is a description that is long enough for validation.',
+        ]);
+    }
+
+    $component = Livewire::test('pages::project.edit-project', ['project_id' => $project->id]);
+
+    // wire:sort hands over the dragged row's key and the index it was dropped at.
+    $component->call('sortPosts', '2', 0)->assertOk();
+
+    expect(collect($component->get('posts'))->pluck('name')->all())
+        ->toBe(['Third', 'First', 'Second']);
+
+    $component->call('saveAs', 'draft')->assertHasNoErrors();
+
+    // Project::posts() orders by `position`, so a reload must keep the dragged order.
+    expect($project->refresh()->posts->pluck('name')->all())
+        ->toBe(['Third', 'First', 'Second']);
+});
+
+it('ignores a sort for a row that is no longer there', function (): void {
+    Livewire::test('pages::project.edit-project')
+        ->assertCount('posts', 1)
+        ->call('sortPosts', '7', 0)
+        ->assertOk()
+        ->assertCount('posts', 1);
+});
+
+/**
+ * Regression guard for validation errors being collapsed into a single banner.
+ *
+ * saveAs() caught ValidationException together with real save failures and reported
+ * `$e->getMessage()`, which is only ever the *first* message — every other field error
+ * was dropped. Errors must land on the field that caused them, under the property name
+ * the view binds (getValues() renames some of them on the way into the validator).
+ */
+it('reports validation errors on the fields that caused them', function (): void {
+    $project = Project::factory()->by(user())->create(['name' => 'Invalid Project']);
+    $project->posts()->create([
+        'name' => 'Existing Post',
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(5000),
+        'bemerkung' => 'This is a description that is long enough for validation.',
+    ]);
+
+    Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->set('name', '')
+        ->set('org', '')
+        // both dates missing: the picker binds `dateRange`, the rules key `date_start`/`date_end`
+        ->set('dateRange', ['start' => null, 'end' => null])
+        ->set('posts.0.name', '')
+        ->call('saveAs', 'wip')
+        // every failing field is marked, not just the first one
+        ->assertHasErrors(['name', 'org', 'dateRange', 'posts.0.name'])
+        // and the banner still points at them
+        ->assertHasErrors('save');
+});
+
+it('reports an upload error on the upload field, not under its validator key', function (): void {
+    Storage::fake('projects');
+    // .txt is not in ProjectAttachment::allowedExtensions(), so the extension gate rejects it.
+    $file = UploadedFile::fake()->createWithContent('notes.txt', 'plain text');
+
+    Livewire::test('pages::project.edit-project')
+        ->set('newAttachments', [$file])
+        ->call('saveAs', 'draft')
+        // the rules key is `uploads.0`; the form binds `newAttachments`
+        ->assertHasErrors('newAttachments.0');
 });
 
 it('prevents saving if version has changed (optimistic locking)', function (): void {
@@ -222,7 +345,7 @@ it('rejects saving a project that violates the state rules', function (): void {
     $countBefore = Project::count();
 
     Livewire::test('pages::project.edit-project')
-        ->set('hhp_id', $this->budgetPlan->id)
+        ->set('budget_plan_id', $this->budgetPlan->id)
         ->call('saveAs', 'wip')
         ->assertHasErrors();
 
@@ -307,7 +430,7 @@ it('prefills a fresh draft when copying a project', function (): void {
         ->assertSet('isNew', true)
         ->assertSet('sourceKind', 'copy')
         // The copy stays in the source's own budget plan.
-        ->assertSet('hhp_id', $source->relatedBudgetPlan()->id)
+        ->assertSet('budget_plan_id', $source->relatedBudgetPlan()->id)
         ->assertCount('posts', 2);
 
     expect($component->get('name'))->toBe($sourceName.' (Kopie)');
@@ -357,7 +480,7 @@ it('carries remaining amounts and remaps titel when creating from leftovers', fu
 
     $component = Livewire::test('pages::project.edit-project', ['sourceId' => $source->id, 'sourceKind' => 'leftovers'])
         ->assertSet('isNew', true)
-        ->assertSet('hhp_id', $newPlan->id)
+        ->assertSet('budget_plan_id', $newPlan->id)
         // Backlink to the source is tracked for persistence.
         ->assertSet('sourceId', $source->id)
         ->assertSet('sourceKind', 'leftovers')
@@ -381,7 +504,7 @@ it('empties titel when no match exists in the target plan on leftovers', functio
     ]);
 
     $component = Livewire::test('pages::project.edit-project', ['sourceId' => $source->id, 'sourceKind' => 'leftovers'])
-        ->assertSet('hhp_id', $newPlan->id)
+        ->assertSet('budget_plan_id', $newPlan->id)
         ->assertCount('posts', 1);
 
     expect($component->get('posts')[0]['titel_id'])->toBeNull();
@@ -425,7 +548,7 @@ it('remaps post titel when the budget plan is changed', function (): void {
     ]);
 
     $component = Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
-        ->set('hhp_id', $newPlan->id);
+        ->set('budget_plan_id', $newPlan->id);
 
     $posts = $component->get('posts');
     expect($posts[0]['titel_id'])->toBe($matchedNew->id)
@@ -481,3 +604,108 @@ it('locks the copy source and carried attachments against client-side tampering'
     'carryAttachmentIds' => ['carryAttachmentIds', [1]],
     'project_id' => ['project_id', 1],
 ])->throws(CannotUpdateLockedPropertyException::class);
+
+/**
+ * Regression guard for the "attachment cannot be deleted" bug (live in v4.4.0-v4.4.3).
+ *
+ * The delete loop in saveAs() called `ProjectAttachment::where(...)->findOrFail()`
+ * with no argument, but findOrFail()'s id parameter is required -- so every removal
+ * threw an ArgumentCountError. Because that extends Error rather than Exception, the
+ * catch in saveAs() never caught it: the request 500'd and, since the loop runs inside
+ * the open transaction, the *entire* save rolled back and the user lost their edits.
+ *
+ * So this asserts three things at once: the row goes, the file goes, and the unrelated
+ * edits made in the same save survive.
+ */
+it('deletes an attachment and keeps the rest of the save', function (): void {
+    Storage::fake('local');
+
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Attachment Project',
+        // Must resolve under the `email:rfc,dns` rule on save.
+        'responsible' => 'test@open-administration.de',
+    ]);
+    $project->posts()->create([
+        'name' => 'Existing Post',
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(5000),
+        'bemerkung' => 'This is a description that is long enough for validation.',
+    ]);
+
+    $doomedPath = 'projects/'.$project->id.'/doomed.pdf';
+    $keptPath = 'projects/'.$project->id.'/kept.pdf';
+    Storage::put($doomedPath, '%PDF-doomed');
+    Storage::put($keptPath, '%PDF-kept');
+    $doomed = $project->attachments()->create([
+        'path' => $doomedPath, 'name' => 'doomed.pdf', 'mime_type' => 'application/pdf', 'size' => 11,
+    ]);
+    $kept = $project->attachments()->create([
+        'path' => $keptPath, 'name' => 'kept.pdf', 'mime_type' => 'application/pdf', 'size' => 9,
+    ]);
+
+    Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->assertCount('existingAttachments', 2)
+        // Stored attachments carry all three affordances: preview on click,
+        // download, and the remove button whose save path is the subject below.
+        ->assertSeeHtml("kind: 'pdf'")
+        ->assertSeeHtml(route('project.attachment.download', [$doomed->id, $doomed->name]))
+        ->call('removeExistingAttachment', $doomed->id)
+        // staged only -- nothing is touched until the save goes through
+        ->assertCount('existingAttachments', 1)
+        ->tap(fn () => expect(ProjectAttachment::find($doomed->id))->not->toBeNull())
+        ->set('name', 'Attachment Project Renamed')
+        ->call('saveAs', 'draft')
+        ->assertHasNoErrors();
+
+    expect(ProjectAttachment::find($doomed->id))->toBeNull()
+        ->and(ProjectAttachment::find($kept->id))->not->toBeNull();
+    Storage::assertMissing($doomedPath);
+    Storage::assertExists($keptPath);
+
+    // The transaction committed: the edits made alongside the removal are persisted.
+    expect($project->refresh()->name)->toBe('Attachment Project Renamed')
+        ->and($project->attachments)->toHaveCount(1);
+});
+
+/**
+ * The delete is scoped by `projekt_id` as well as `id`, so a tampered
+ * `deletedAttachmentIds` payload cannot reach another project's attachment.
+ * firstOrFail() must still fail the save rather than silently skipping it.
+ */
+it('refuses to delete an attachment belonging to another project', function (): void {
+    Storage::fake('local');
+
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Owner Project',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    // A valid post, so the save passes validation and actually reaches the
+    // delete loop -- otherwise this test would pass on a validation error
+    // without ever exercising the scoping.
+    $project->posts()->create([
+        'name' => 'Existing Post',
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(5000),
+        'bemerkung' => 'This is a description that is long enough for validation.',
+    ]);
+    $other = Project::factory()->by(user())->create([
+        'name' => 'Other Project',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    $foreignPath = 'projects/'.$other->id.'/foreign.pdf';
+    Storage::put($foreignPath, '%PDF-foreign');
+    $foreign = $other->attachments()->create([
+        'path' => $foreignPath, 'name' => 'foreign.pdf', 'mime_type' => 'application/pdf', 'size' => 12,
+    ]);
+
+    Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->set('deletedAttachmentIds', [$foreign->id])
+        ->call('saveAs', 'draft')
+        // ModelNotFoundException from firstOrFail(), surfaced as a save error
+        // rather than a 500, and the whole save rolled back with it.
+        ->assertHasErrors('save');
+
+    expect(ProjectAttachment::find($foreign->id))->not->toBeNull()
+        ->and($project->refresh()->name)->toBe('Owner Project');
+    Storage::assertExists($foreignPath);
+});

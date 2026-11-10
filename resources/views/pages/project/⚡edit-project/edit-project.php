@@ -3,6 +3,7 @@
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\ChatMessageType;
+use App\Models\FiscalYear;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\ExpenseReceiptPost;
 use App\Models\Legacy\Project;
@@ -15,6 +16,7 @@ use App\Rules\ContentMatchesExtension;
 use App\Rules\NoEmbeddedMacros;
 use App\States\Project\ProjectState;
 use App\States\Project\Terminated;
+use App\Support\Money\MoneyInput;
 use Cknow\Money\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\File;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -72,7 +75,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public array $dateRange = [];
 
-    public int $hhp_id;
+    public int $budget_plan_id;
 
     public int $version = 1;
 
@@ -151,7 +154,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->copyMetaFrom($source);
         $this->name = trim($source->name.__('project.view.edit.name_copy_suffix'));
         // Stay in the source's budget plan so the copied posts' titel_ids remain valid.
-        $this->hhp_id = $source->budget_plan_id ?? $this->hhp_id;
+        $this->budget_plan_id = $source->budget_plan_id ?? $this->budget_plan_id;
         $this->sourceId = $source->id;
         $this->sourceKind = 'copy';
 
@@ -190,7 +193,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceKind = 'leftovers';
 
         $targetPlanId = BudgetPlan::query()->orderByDesc('id')->first()->id;
-        $this->hhp_id = $targetPlanId;
+        $this->budget_plan_id = $targetPlanId;
 
         $this->posts = $source->posts
             ->map(function (ProjectPost $post) use ($targetPlanId): ?array {
@@ -242,15 +245,51 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     }
 
     /**
+     * The money leaves of `posts` are Money objects, but they only survive the round trip
+     * while Livewire sends one update per leaf: as soon as its JS diff consolidates the
+     * update into a parent (which it does when every row changed in one commit, or when
+     * the row count drifted), the payload carries no per-leaf synth metadata and the raw
+     * input strings land in `$this->posts`. Re-cast them before anything reads them —
+     * the view calls `->isZero()` on them and the validator compares Money objects.
+     *
+     * This is a Livewire bug, not a rule of the framework: livewire/livewire#10489
+     * ("Recursively hydrate nested synthesizers during property updates") fixes it
+     * server-side and was still open against the 4.x branch when this was written.
+     * Once we run a Livewire release that carries it, this normalization becomes
+     * redundant and can go — the regression tests guard the behaviour, not this method.
+     *
+     * Checked 2026-08-04 against livewire/livewire v4.3.3 (production ran v4.3.1);
+     * the fix is in no 4.x release yet, and the related client-side mitigation
+     * livewire/livewire#10431 sits on main only and cannot see server-only synths
+     * like our MoneySynth anyway.
+     */
+    public function updated(string $name): void
+    {
+        if (str_starts_with($name, 'posts')) {
+            $this->normalizePostMoney();
+        }
+    }
+
+    private function normalizePostMoney(): void
+    {
+        foreach ($this->posts as $index => $post) {
+            foreach (['einnahmen', 'ausgaben'] as $field) {
+                $money = MoneyInput::parse($post[$field] ?? null);
+                $this->posts[$index][$field] = $money ?? Money::EUR(0);
+            }
+        }
+    }
+
+    /**
      * When the budget plan changes, remap every post's titel into the newly
      * selected plan (e.g. a finance officer moving the project to another plan).
      */
-    public function updatedHhpId(): void
+    public function updatedBudgetPlanId(): void
     {
         $this->posts = collect($this->posts)->map(function (array $post): array {
             $post['titel_id'] = $this->remapTitelId(
                 $post['titel_id'] !== null ? (int) $post['titel_id'] : null,
-                $this->hhp_id,
+                $this->budget_plan_id,
             );
 
             return $post;
@@ -274,7 +313,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->version = $project->version ?? 1;
         // A saved project has its plan persisted; a new draft (unsaved Project) defaults to the
         // latest plan, which the user can still change in the form.
-        $this->hhp_id = $project->budget_plan_id ?? BudgetPlan::query()->orderByDesc('id')->first()?->id;
+        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::query()->orderByDesc('id')->first()?->id;
         $this->state_name = $project->state->getValue();
 
         $bookedExpenses = $project->expenses()->where('state', 'like', 'booked%')->get();
@@ -313,7 +352,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'date_start' => $this->dateRange['start'] ?? null,
             'date_end' => $this->dateRange['end'] ?? null,
             'version' => $this->version,
-            'budget_plan_id' => $this->hhp_id,
+            'budget_plan_id' => $this->budget_plan_id,
             'posts' => $this->posts,
         ];
     }
@@ -335,7 +374,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function addTaxPosts(): void
     {
-        TaxBudget::where('plan_id', $this->hhp_id)->get()->each(function (TaxBudget $taxBudget): void {
+        TaxBudget::where('plan_id', $this->budget_plan_id)->get()->each(function (TaxBudget $taxBudget): void {
             $budgetTitle = $taxBudget->budgetTitle;
             $this->posts[] = ([
                 'name' => $budgetTitle->name.' - Einnahmen',
@@ -365,6 +404,31 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     }
 
     /**
+     * Move a post row, driven by the drag handle in the Nr. column.
+     *
+     * Livewire's native wire:sort passes the dragged item's key and its new index, so the
+     * blade binds the bare method name. The rows are re-indexed afterwards: the array keys
+     * are what the view binds its inputs to, so they have to describe the new order, and
+     * the resulting order is what saveAs() writes to the `position` column.
+     */
+    public function sortPosts(string $key, int $position): void
+    {
+        $from = (int) $key;
+
+        if (! isset($this->posts[$from])) {
+            return;
+        }
+
+        $rows = $this->posts;
+        $moved = $rows[$from];
+        unset($rows[$from]);
+        $rows = array_values($rows);
+        array_splice($rows, $position, 0, [$moved]);
+
+        $this->posts = $rows;
+    }
+
+    /**
      * Remove a post by index
      */
     public function removePost(int $index): void
@@ -379,6 +443,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function saveAs($stateName)
     {
+        // Guards the save against money leaves that never went through updated() (see there).
+        $this->normalizePostMoney();
         try { // rollback on failure
             // check if user is allowed to save
             if ($this->isNew) {
@@ -459,7 +525,11 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                 $project->state->transitionTo($state);
             }
 
+            // The row order in the form is the order the user dragged the posts into, and
+            // Project::posts() reads them back ordered by `position`.
+            $position = 0;
             foreach ($filteredPosts as $post) {
+                $post['position'] = $position++;
                 if (isset($post['id'])) {
                     $project->posts()->findOrFail($post['id'])->update($post);
                 } else {
@@ -517,7 +587,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             }
 
             foreach ($deletedAttachmentIds as $id) {
-                $pa = ProjectAttachment::where('id', $id)->where('projekt_id', $this->project_id)->findOrFail();
+                // firstOrFail(), not findOrFail(): the id is already in the where
+                // clause. findOrFail() takes a *required* id argument, so calling it
+                // bare threw an ArgumentCountError -- which extends Error, not
+                // Exception, so the catch below never saw it and the whole save
+                // (not just the deletion) blew up with a 500. See the regression test.
+                $pa = ProjectAttachment::where('id', $id)->where('projekt_id', $this->project_id)->firstOrFail();
                 Storage::delete($pa->path);
                 $pa->delete();
             }
@@ -525,12 +600,70 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             DB::commit();
 
             return to_route('project.show', $project->id);
+        } catch (ValidationException $e) {
+            // Validation runs before the transaction opens, so there is nothing to roll back.
+            $this->reportValidationErrors($e);
         } catch (Exception $e) {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
             }
             $this->addError('save', 'Fehler beim Speichern: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Validator data key => livewire property whose `flux:error` renders it.
+     *
+     * getValues() renames a few fields on their way into the validator, because the state
+     * rules and the legacy columns speak a different vocabulary than the form does. Errors
+     * come back under the data key, so they need translating back or they land on a name no
+     * input is bound to and stay invisible. Everything absent from this map already matches
+     * on both sides — including every `posts.*` key, which is where most errors occur.
+     *
+     * The list only shrinks from here: a property renamed to its data key (as `hhp_id`
+     * was to `budget_plan_id`) drops out, because then there is nothing left to translate.
+     */
+    private const array ERROR_FIELDS = [
+        'date_start' => 'dateRange',
+        'date_end' => 'dateRange',
+        'uploads' => 'newAttachments',
+        'deletedAttachments' => 'deletedAttachmentIds',
+    ];
+
+    /**
+     * Put a failed validation onto the individual fields instead of collapsing it into one
+     * line: ValidationException::getMessage() is only ever the *first* message, so catching
+     * it together with real save failures used to drop every other error on the floor.
+     */
+    private function reportValidationErrors(ValidationException $e): void
+    {
+        foreach ($e->errors() as $key => $messages) {
+            foreach ($messages as $message) {
+                $this->addError($this->errorField($key), $message);
+            }
+        }
+
+        // The form is long enough that the offending field is easily off-screen, so the
+        // banner stays — as a pointer to the marked fields rather than a truncated message.
+        $this->addError('save', __('project.error.check-marked-fields'));
+    }
+
+    /**
+     * Translate one validator key (`date_start`, `uploads.0`) into the property that
+     * displays it (`dateRange`, `newAttachments.0`), keeping any index suffix.
+     */
+    private function errorField(string $key): string
+    {
+        foreach (self::ERROR_FIELDS as $dataKey => $property) {
+            if ($key === $dataKey) {
+                return $property;
+            }
+            if (str_starts_with($key, $dataKey.'.')) {
+                return $property.substr($key, strlen($dataKey));
+            }
+        }
+
+        return $key;
     }
 
     /**
@@ -579,7 +712,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     protected function getBudgetTitleOptions(): Illuminate\Database\Eloquent\Collection
     {
-        $plan = BudgetPlan::findOrFail($this->hhp_id);
+        $plan = BudgetPlan::findOrFail($this->budget_plan_id);
 
         return $plan->budgetItems()->bookable()->get();
     }
@@ -603,7 +736,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $rechtsgrundlagen = $this->getRechtsgrundlagenOptions();
         $state = $this->getState();
         $budgetTitles = $this->getBudgetTitleOptions();
-        $budgetPlans = BudgetPlan::orderByDesc('id')->get();
+        // Newest plan first: the plan a user is picking is almost always the current
+        // or an upcoming one, so it belongs at the top of the listbox rather than
+        // behind years of finished plans.
+        $budgetPlans = BudgetPlan::orderByDesc(
+            FiscalYear::select('start_date')->whereColumn('fiscal_year.id', 'budget_plan.fiscal_year_id')
+        )->orderByDesc('id')->get();
         // settings
         $protocolLinkSetting = Setting::get('project.protocol_url');
         // permissions
@@ -612,7 +750,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             && collect($this->posts)->filter(fn ($post) => $post['readonly'])->isEmpty();
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
-        $hasTaxTitels = TaxBudget::where('plan_id', $this->hhp_id)->exists();
+        $hasTaxTitels = TaxBudget::where('plan_id', $this->budget_plan_id)->exists();
         $canAddTaxTitles = collect($this->posts)->filter(fn ($post) => $post['bemerkung'] === 'Steuer')->isEmpty();
 
         // Backlink to the origin project: for a new copy/leftovers draft it comes

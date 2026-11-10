@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Rules\DescriptionLengthRule;
 use App\Rules\ExactlyOneZeroMoneyRule;
 use App\Rules\FluxEditorRule;
+use App\Rules\NonNegativeMoneyRule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -129,8 +130,8 @@ abstract class ProjectState extends State implements Wireable
             'posts' => 'required|array|min:1',
             'posts.*.id' => 'sometimes|integer',
             'posts.*.name' => 'required|string|max:128|min:1',
-            'posts.*.einnahmen' => 'required|money:EUR',
-            'posts.*.ausgaben' => ['required', 'money:EUR', new ExactlyOneZeroMoneyRule('posts.*.einnahmen')],
+            'posts.*.einnahmen' => ['required', 'money:EUR', new NonNegativeMoneyRule],
+            'posts.*.ausgaben' => ['required', 'money:EUR', new NonNegativeMoneyRule, new ExactlyOneZeroMoneyRule('posts.*.einnahmen')],
             'posts.*.position' => 'sometimes|integer',
             'posts.*.bemerkung' => 'sometimes|string|max:256',
         ];
@@ -139,7 +140,10 @@ abstract class ProjectState extends State implements Wireable
     public function budgetRules(): array
     {
         return [
-            'posts.*.titel_id' => ['sometimes', 'integer', $this->budgetItemExistsRule()],
+            // Required, not `sometimes`: an unassigned title arrives as null, which `sometimes`
+            // still hands to `integer` and reports as "muss eine ganze Zahl sein". Only Draft
+            // tolerates a missing title (see Draft::budgetRules()).
+            'posts.*.titel_id' => ['required', 'integer', $this->budgetItemExistsRule()],
         ];
     }
 
@@ -159,7 +163,7 @@ abstract class ProjectState extends State implements Wireable
     {
         return [
             'recht' => ['sometimes', 'nullable', 'string', Rule::exists(LegalBasis::class, 'slug')],
-            'recht_additional' => 'sometimes|nullable|string',
+            'recht_additional' => 'sometimes|nullable|string|max:512',
         ];
     }
 
