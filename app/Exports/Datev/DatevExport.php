@@ -27,7 +27,8 @@ class DatevExport
     ) {}
 
     /**
-     * Expenses that have at least one booking in the selected budget plan, narrowed
+     * Expenses that have at least one booking in the selected budget plan ($hhpId is a
+     * BudgetPlan id; booking.titel_id is a budget_item id), narrowed
      * to the chosen export period. Returns Expenses (not Bookings) so the export can
      * walk the full receipt/post/booking graph per expense easily
      */
@@ -35,8 +36,8 @@ class DatevExport
     {
         $query = Expense::query()
             ->whereHas(
-                'receipts.posts.bookings.budgetItem.budgetGroup',
-                fn (Builder $query) => $query->where('hhp_id', $this->hhpId),
+                'receipts.posts.bookings.budgetItem',
+                fn (Builder $query) => $query->where('budget_plan_id', $this->hhpId),
             );
 
         $start = $this->dateRangeStart->copy()->startOfDay();
@@ -123,7 +124,7 @@ class DatevExport
     public function export(): string|false
     {
         $expenses = $this->query()
-            ->with(['receipts.posts.bookings.budgetItem.budgetGroup'])
+            ->with(['receipts.posts.bookings.budgetItem'])
             ->get();
 
         $payments = $this->paymentLookup($expenses);
