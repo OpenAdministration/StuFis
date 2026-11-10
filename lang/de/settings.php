@@ -34,6 +34,10 @@ return [
     'protocol-label' => [
         'label' => 'Beschriftung des Ergänzenden-Links',
     ],
+    'receipt-max-size' => [
+        'label' => 'Maximale Größe eines Belegs in Abrechnungen (MB)',
+        'description' => 'Gilt pro Datei, höchstens :max. Liegt die PHP-Einstellung der Instanz (upload_max_filesize/post_max_size) darunter, greift diese. Große Belege verlängern die Erzeugung des Belege-PDFs.',
+    ],
     'utilization-warning' => [
         'label' => 'Warnschwelle (%)',
         'description' => 'Liegt Gebucht bzw. Beschlossen eines Titels über diesem Anteil vom Plan, wird der Wert gelb markiert. Mindestens 100.',

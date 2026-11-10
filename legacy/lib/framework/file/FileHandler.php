@@ -23,6 +23,8 @@ use App\Exceptions\LegacyDieException;
 use finfo;
 use framework\DBConnector;
 use framework\Validator;
+use Illuminate\Http\Middleware\ValidatePostSize;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -1183,6 +1185,76 @@ class FileHandler
     }
 
     /**
+     * Largest single file PHP accepts, capped by `$applicationLimit`, in bytes. An application limit
+     * can only lower what `upload_max_filesize`/`post_max_size` allow, never raise it, so hints and
+     * messages must name the smaller of the two (OP#602).
+     */
+    public static function maxFileSize(int $applicationLimit = PHP_INT_MAX): int
+    {
+        return min($applicationLimit, UploadedFile::getMaxFilesize());
+    }
+
+    /** Largest request body PHP accepts, i.e. all files of one submit together, in bytes. */
+    public static function maxRequestSize(): int
+    {
+        // same parsing as the middleware that throws PostTooLargeException, so both agree on the limit
+        $bytes = new class extends ValidatePostSize
+        {
+            public function bytes(): int
+            {
+                return (int) $this->getPostMaxSize();
+            }
+        }->bytes();
+
+        return $bytes ?: PHP_INT_MAX;
+    }
+
+    /** Names the limit that actually binds (ours or PHP's) and what to do instead (OP#602). */
+    private function fileTooLargeMessage(string $filename): string
+    {
+        return __('errors.upload.file-too-large', [
+            'name' => htmlspecialchars($filename),
+            'size' => self::formatFilesize(self::maxFileSize($this->UPLOAD_MAX_SIZE)),
+        ]);
+    }
+
+    /** The legacy forms render upload errors as HTML, so the client-chosen file name is escaped (OP#602). */
+    private function wrongTypeMessage(string $filename, string $whitelistPattern): string
+    {
+        return __('errors.upload.wrong-type', [
+            'name' => htmlspecialchars($filename),
+            'types' => strtoupper(str_replace('|', ', ', $whitelistPattern)),
+        ]);
+    }
+
+    /**
+     * Size and type errors of the files under `$base_key`, judged from `$_FILES` alone, so a caller can
+     * refuse a submit before writing anything else (OP#602). Files without errors here can still
+     * fail in {@see upload()} (mime check, storage).
+     *
+     * @return list<string> HTML-safe messages
+     */
+    public function preflightErrors(string $base_key): array
+    {
+        $errors = [];
+        $whitelistPattern = preg_replace('/\s*[,;\|#]\s*/', '|', $this->UPLOAD_WHITELIST ?? '.*');
+        foreach ($_FILES[$base_key]['name'] ?? [] as $id => $filename) {
+            $error = $_FILES[$base_key]['error'][$id] ?? UPLOAD_ERR_NO_FILE;
+            if ($error == UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            if ($error == UPLOAD_ERR_INI_SIZE
+                || ($error == UPLOAD_ERR_OK && $_FILES[$base_key]['size'][$id] > $this->UPLOAD_MAX_SIZE)) {
+                $errors[] = $this->fileTooLargeMessage($filename);
+            } elseif (! preg_match('/'.$whitelistPattern.'$/i', mb_strtolower(pathinfo($filename, PATHINFO_EXTENSION)))) {
+                $errors[] = $this->wrongTypeMessage($filename, $whitelistPattern);
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * ACTION upload / store file
      * Notice: to do permission control, check permissions on seperat controller and call this controller if all went well
      *
@@ -1231,7 +1303,7 @@ class FileHandler
                     if ($_FILES[$base_key]['error'][$id] != UPLOAD_ERR_OK) {
                         switch ($_FILES[$base_key]['error'][$id]) {
                             case UPLOAD_ERR_INI_SIZE:
-                                $result['error'][] = 'Die hochgeladene Datei überschreitet die in der Anweisung upload_max_filesize in php.ini festgelegte Größe.';
+                                $result['error'][] = $this->fileTooLargeMessage($filename);
                                 break;
                             case UPLOAD_ERR_FORM_SIZE:
                                 $result['error'][] = 'Die hochgeladene Datei überschreitet die in dem HTML Formular mittels der Anweisung MAX_FILE_SIZE angegebene maximale Dateigröße';
@@ -1267,7 +1339,7 @@ class FileHandler
                     }
                     // file size -------------------------------------------------
                     if ($_FILES[$base_key]['size'][$id] > $this->UPLOAD_MAX_SIZE) {
-                        $result['error'][] = 'Datei ist zu groß';
+                        $result['error'][] = $this->fileTooLargeMessage($filename);
 
                         continue;
                     }
@@ -1318,7 +1390,7 @@ class FileHandler
                         continue;
                     }
                     if (! preg_match('/'.$file_whitelist.'$/i', $ext1)) {
-                        $result['error'][] = 'You are not allowed to upload files with this extension';
+                        $result['error'][] = $this->wrongTypeMessage($filename, $file_whitelist);
 
                         continue;
                     }

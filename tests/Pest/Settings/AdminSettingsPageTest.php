@@ -150,3 +150,22 @@ it('rejects a warning threshold below 100 %', function (): void {
         ->call('save')
         ->assertHasErrors(['utilizationWarning' => 'min']);
 });
+
+it('persists the receipt size limit within 1 to 40 MB', function (int $megabytes, bool $valid): void {
+    $this->actingAs(adminUser());
+    $before = (int) Setting::get('expense.receipt.max_size_mb');
+
+    $page = Livewire::test('pages::settings')
+        ->assertSet('receiptMaxSizeMb', $before)
+        ->set('receiptMaxSizeMb', $megabytes)
+        ->call('save');
+
+    $valid
+        ? $page->assertHasNoErrors()
+        : $page->assertHasErrors(['receiptMaxSizeMb']);
+    expect(Setting::get('expense.receipt.max_size_mb'))->toBe($valid ? $megabytes : $before);
+})->with([
+    'raised' => [25, true],
+    'zero' => [0, false],
+    'above the legacy cap' => [41, false],
+]);

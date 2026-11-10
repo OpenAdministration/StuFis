@@ -45,6 +45,14 @@
                 wire:model="protocolLabel"
                 :label="__('settings.protocol-label.label')"
             />
+            <flux:input
+                type="number"
+                min="1"
+                :max="$this::RECEIPT_MAX_SIZE_MB_CAP"
+                wire:model="receiptMaxSizeMb"
+                :label="__('settings.receipt-max-size.label')"
+                :description="__('settings.receipt-max-size.description', ['max' => $this::RECEIPT_MAX_SIZE_MB_CAP])"
+            />
         </flux:card>
 
         {{-- Budget plan --}}

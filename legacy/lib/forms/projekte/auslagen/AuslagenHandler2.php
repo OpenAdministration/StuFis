@@ -4,6 +4,7 @@ namespace forms\projekte\auslagen;
 
 use App\Exceptions\LegacyDieException;
 use App\Models\LegalBasis;
+use App\Models\Setting;
 use Exception;
 use forms\chat\ChatHandler;
 use forms\FormTemplater;
@@ -248,6 +249,12 @@ class AuslagenHandler2 extends Renderer
      * @var bool
      */
     private $error;
+
+    /**
+     * Where to send the user after an error that came after the Abrechnung was already saved, so
+     * the page does not keep a stale etag or not-yet-saved receipts (OP#602).
+     */
+    private ?string $errorRedirect = null;
 
     /**
      * jeson result set
@@ -1036,6 +1043,10 @@ class AuslagenHandler2 extends Renderer
             'subtype' => 'server-error',
             'reload' => (strpos($this->error, 'not allowed') && strpos($this->error, 'files')) ? 3000 : false,
         ];
+        if ($this->errorRedirect !== null) {
+            $this->json_result['reload'] = 5000;
+            $this->json_result['redirect'] = $this->errorRedirect;
+        }
         $this->_renderPostResult();
     }
 
@@ -1124,6 +1135,18 @@ class AuslagenHandler2 extends Renderer
                 }
             }
         }
+        // receipt files are checked before anything is written: a refused submit leaves the
+        // Abrechnung untouched, so the user can swap the file and save again (OP#602)
+        $fh = new FileHandler($this->db, ['UPLOAD_WHITELIST' => 'pdf', 'UPLOAD_MAX_SIZE' => self::receiptMaxSize()]);
+        $uploadErrors = [];
+        foreach (array_merge(array_keys($new_belege), array_keys(array_filter($changed_belege, fn (array $b): bool => ! $b['file_id']))) as $kb) {
+            array_push($uploadErrors, ...$fh->preflightErrors('beleg_'.$kb));
+        }
+        if ($uploadErrors !== []) {
+            $this->error = '<p>'.implode('</p><p>', $uploadErrors).'</p>';
+
+            return;
+        }
         // AUSLAGEN -------------------------------------------
         $db_auslage = [
             'projekt_id' => $this->projekt_id,
@@ -1167,7 +1190,6 @@ class AuslagenHandler2 extends Renderer
         }
         // belege ==============================================
         // removed ------
-        $fh = new FileHandler($this->db, ['UPLOAD_WHITELIST' => 'pdf']);
         foreach ($removed_belege as $b) {
             // remove file
             $fh->deleteFilesByLinkId($b['id']);
@@ -1180,7 +1202,7 @@ class AuslagenHandler2 extends Renderer
         // changed ------
         foreach ($changed_belege as $kb => $b) {
             $fileIdx = 'beleg_'.$kb;
-            if (! $b['file_id'] && isset($_FILES[$fileIdx]['error'][0]) && $_FILES[$fileIdx]['error'][0] != 4) {
+            if (! $b['file_id'] && isset($_FILES[$fileIdx]['error'][0]) && $_FILES[$fileIdx]['error'][0] != UPLOAD_ERR_NO_FILE) {
                 $beleg_file_map[$kb] = [
                     'file' => $fileIdx,
                     'link' => $b['id'],
@@ -1213,7 +1235,9 @@ class AuslagenHandler2 extends Renderer
             $db_beleg['id'] = $idd;
             $map_new_beleg_beleg_idx[$kb] = $idd;
             $fileIdx = 'beleg_'.$kb;
-            if (isset($_FILES[$fileIdx]['error'][0]) && $_FILES[$fileIdx]['error'][0] === 0) {
+            // anything but "no file" goes to the FileHandler, so an oversized file is reported
+            // instead of being dropped silently (OP#602)
+            if (isset($_FILES[$fileIdx]['error'][0]) && $_FILES[$fileIdx]['error'][0] != UPLOAD_ERR_NO_FILE) {
                 $beleg_file_map[$kb] = [
                     'file' => $fileIdx,
                     'link' => $idd,
@@ -1271,16 +1295,15 @@ class AuslagenHandler2 extends Renderer
             $idd = $this->db->dbInsert('beleg_posten', $db_posten);
         }
         // new files ===============================================
+        $emsg = '';
         foreach ($beleg_file_map as $fileInfo) {
             $file_id = 0;
             // handle file upload
             $res = $fh->upload((int) $fileInfo['link'], $fileInfo['file'], $this->auslagen_data['id']);
             if (count($res['error']) > 0) {
-                $emsg = '';
                 foreach ($res['error'] as $e) {
                     $emsg .= "<p>$e</p>";
                 }
-                $this->error = $emsg;
             } else {
                 /** @var File $file */
                 foreach ($res['fileinfo'] as $file) {
@@ -1292,6 +1315,12 @@ class AuslagenHandler2 extends Renderer
             if ($file_id) {
                 $this->db->dbUpdate('belege', ['id' => $fileInfo['link']], ['file_id' => $file_id]);
             }
+        }
+        if ($emsg !== '') {
+            // the Abrechnung is saved by now; reloading its page keeps a re-save from hitting a stale
+            // etag or creating the new receipts (or a new Abrechnung) a second time (OP#602)
+            $this->error = $emsg.'<p>Die übrigen Angaben wurden gespeichert, die Seite wird neu geladen.</p>';
+            $this->errorRedirect = URIBASE.'projekt/'.$this->projekt_id.'/auslagen/'.$this->auslagen_data['id'];
         }
         $this->json_result = [
             'success' => true,
@@ -2388,6 +2417,35 @@ class AuslagenHandler2 extends Renderer
         <?php
     }
 
+    /** Max size of one receipt in bytes, per instance via the `expense.receipt.max_size_mb` setting (OP#602). */
+    public static function receiptMaxSize(): int
+    {
+        return min(UPLOAD_MAX_SIZE, (int) Setting::get('expense.receipt.max_size_mb') * 1024 * 1024);
+    }
+
+    /**
+     * The receipt file field says up front what it takes (PDF, size limit) and carries the same
+     * limits for main.js to check before anything is sent (OP#602).
+     *
+     * @return array{attributes: array<string, string|int>, hint: string}
+     */
+    public static function receiptUploadField(): array
+    {
+        $maxSize = FileHandler::maxFileSize(self::receiptMaxSize());
+        $limits = ['types' => 'PDF', 'size' => FileHandler::formatFilesize($maxSize)];
+
+        return [
+            'attributes' => [
+                'accept' => '.pdf,application/pdf',
+                'data-upload-extensions' => 'pdf',
+                'data-upload-max-size' => $maxSize,
+                'data-upload-too-large' => __('errors.upload.file-too-large', $limits),
+                'data-upload-wrong-type' => __('errors.upload.wrong-type', $limits),
+            ],
+            'hint' => __('errors.upload.hint', $limits),
+        ];
+    }
+
     /**
      * render beleg line
      *
@@ -2428,13 +2486,14 @@ class AuslagenHandler2 extends Renderer
                     0,
                     'Datei...',
                     '',
-                    []
+                    [],
+                    ...self::receiptUploadField()
                 );
             } else {
                 $file_form = '<span>Keine Datei verknüpft.</span>';
             }
         } else {
-            $file_form = $this->templater->getFileForm('', 0, 0, 'Datei...', '', []);
+            $file_form = $this->templater->getFileForm('', 0, 0, 'Datei...', '', [], ...self::receiptUploadField());
         }
 
         $desc_form = '';

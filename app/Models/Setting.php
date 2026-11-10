@@ -41,6 +41,13 @@ class Setting extends Model
                     'max_size_mb' => 5,
                 ],
             ],
+            // receipts are archived unchanged; 12 MB keeps the Belege-PDF (pdflatex, 60 s timeout,
+            // all receipts in memory) within reach on a default instance (OP#602)
+            'expense' => [
+                'receipt' => [
+                    'max_size_mb' => 12,
+                ],
+            ],
             'budget' => [
                 'utilization' => [
                     'warning_percent' => 100,

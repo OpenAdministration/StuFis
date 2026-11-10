@@ -10,6 +10,15 @@ return [
     '420.title' => 'Anforderungsfehler',
     '420.subtitle' => 'Das zugehörige Projekt hat keinen Projektposten welchem ein Haushaltstitel zugeordnet ist. Die/der Haushaltsverantwortliche*r muss ihn eintragen.',
 
+    '413.title' => 'Dateien zu groß',
+    '413.subtitle' => 'Die gesendeten Dateien sind zusammen größer, als der Server in einem Schritt annimmt. Bitte gehe zurück, lade die Dateien einzeln hoch und speichere zwischendurch.',
+
+    'upload.title' => 'Datei zu groß',
+    'upload.hint' => 'Nur :types, höchstens :size pro Datei.',
+    'upload.file-too-large' => 'Die Datei „:name“ ist zu groß, erlaubt sind höchstens :size pro Datei. Bitte teile das Dokument auf mehrere Belege auf.',
+    'upload.request-too-large' => 'Die ausgewählten Dateien sind zusammen zu groß, um sie in einem Schritt zu speichern (höchstens :size). Bitte lade die Belege einzeln hoch und speichere zwischendurch.',
+    'upload.wrong-type' => 'Die Datei „:name“ hat kein erlaubtes Format. Erlaubt ist: :types.',
+
     '500.title' => 'Serverfehler',
     '500.subtitle' => 'Es ist leider ein Serverfehler aufgetreten.',
 

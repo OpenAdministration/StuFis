@@ -22,6 +22,12 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
 
     public string $protocolLabel = '';
 
+    /** Hard upper bound for receiptMaxSizeMb: the legacy UPLOAD_MAX_SIZE (~40 MB) FileHandler enforces. */
+    public const RECEIPT_MAX_SIZE_MB_CAP = 40;
+
+    /** Max size of one receipt (Beleg) in an Abrechnung, in MB (expense.receipt.max_size_mb). */
+    public int $receiptMaxSizeMb = 12;
+
     public string $committeeMode = 'filter';
 
     /** Committee list, one entry per line (textarea-friendly view of user.committees.data). */
@@ -62,6 +68,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->descMax = (int) Setting::get('project.description.max_length');
         $this->protocolActive = (bool) Setting::get('project.protocol_url.active');
         $this->protocolLabel = (string) Setting::get('project.protocol_url.label');
+        $this->receiptMaxSizeMb = (int) Setting::get('expense.receipt.max_size_mb');
         $this->committeeMode = (string) Setting::get('user.committees.mode', 'filter');
         $this->committeesData = implode("\n", Setting::get('user.committees.data', []) ?? []);
         $this->taxActive = (bool) Setting::get('tax.active');
@@ -152,6 +159,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             }],
             'protocolActive' => ['boolean'],
             'protocolLabel' => ['nullable', 'string'],
+            'receiptMaxSizeMb' => ['required', 'integer', 'min:1', 'max:'.self::RECEIPT_MAX_SIZE_MB_CAP],
             'committeeMode' => ['required', Rule::in(['filter', 'all', 'raw'])],
             'committeesData' => ['nullable', 'string'],
             'taxActive' => ['boolean'],
@@ -190,6 +198,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         Setting::set('project.description.max_length', $this->descMax);
         Setting::set('project.protocol_url.active', $this->protocolActive);
         Setting::set('project.protocol_url.label', $this->protocolLabel);
+        Setting::set('expense.receipt.max_size_mb', $this->receiptMaxSizeMb);
         Setting::set('user.committees.mode', $this->committeeMode);
         Setting::set('user.committees.data', $this->committeeList());
         Setting::set('tax.active', $this->taxActive);
