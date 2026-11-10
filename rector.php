@@ -5,7 +5,10 @@ declare(strict_types=1);
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\CodeQuality\Rector\FuncCall\CompactToVariablesRector;
 use Rector\Config\RectorConfig;
+use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
+use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
 use Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector;
+use RectorLaravel\Rector\Class_\CollectedByPropertyToCollectedByAttributeRector;
 use RectorLaravel\Set\LaravelSetList;
 use RectorLaravel\Set\LaravelSetProvider;
 
@@ -50,4 +53,12 @@ return RectorConfig::configure()
         // declare(strict_types=1) is a behavioral change (scalar coercion -> TypeError);
         // adopt deliberately with a green test suite, not via a blanket Rector run.
         SafeDeclareStrictTypesRector::class,
+        // The adjacency-list trait's own newCollection() wins over #[CollectedBy], so the
+        // BudgetItemCollection override has to stay a method.
+        CollectedByPropertyToCollectedByAttributeRector::class => [__DIR__.'/app/Models/BudgetItem.php'],
+        // Types a closure that returns a by-reference `use` variable from its initial value
+        // (`: false`), which breaks as soon as the variable changes.
+        ClosureReturnTypeRector::class => [__DIR__.'/tests/Pest/Accounting/FintsStatementResumeTest.php'],
+        // Picks Pest\Mixins\Expectation for expect(), but Pest returns Pest\Expectation.
+        AddArrowFunctionReturnTypeRector::class => [__DIR__.'/tests/Pest/BudgetPlan/BudgetPlanEditActionsTest.php'],
     ]);

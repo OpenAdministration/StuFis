@@ -17,7 +17,6 @@ use Cknow\Money\Money;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Pest\Mixins\Expectation;
 
 uses(DatabaseTransactions::class);
 
@@ -146,7 +145,7 @@ it('mirrors a root to the opposite side with zeroed values via copy inverse', fu
 
     // source kept its value; every mirrored child is zeroed
     expect($expenseRoot->orderedChildren()->where('value', '>', 0)->count())->toBeGreaterThan(0);
-    $incomeRoot->orderedChildren->each(fn (BudgetItem $child): Expectation => expect((int) $child->value->getAmount())->toBe(0));
+    $incomeRoot->orderedChildren->each(fn (BudgetItem $child) => expect((int) $child->value->getAmount())->toBe(0));
 });
 
 it('only mirrors root items (copy inverse is a no-op for children)', function (): void {

@@ -11,7 +11,6 @@ use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Database\Factories\BudgetItemFactory;
 use Eloquent;
-use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -105,7 +104,6 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Relations\Siblings;
  * @method static \Staudenmeir\LaravelAdjacencyList\Eloquent\Builder<static>|BudgetItem withGlobalScopes(array $scopes)
  * @method static \Staudenmeir\LaravelAdjacencyList\Eloquent\Builder<static>|BudgetItem withRelationshipExpression($direction, callable $constraint, $initialDepth, $from = null, $maxDepth = null)
  */
-#[CollectedBy(BudgetItemCollection::class)]
 #[Fillable(['budget_plan_id', 'short_name', 'name', 'value', 'budget_type', 'description', 'parent_id', 'is_group', 'position', 'referenced_plan_id'])]
 #[Table(name: 'budget_item')]
 class BudgetItem extends Model
@@ -365,6 +363,18 @@ class BudgetItem extends Model
                 ->where('budget_type', $this->budget_type))
             ->orderBy('position')
             ->orderBy('id');
+    }
+
+    /**
+     * Not #[CollectedBy]: the adjacency-list trait's own newCollection() takes precedence
+     * over the attribute, so the override has to stay a method.
+     *
+     * @param  array<int, self>  $models
+     */
+    #[\Override]
+    public function newCollection(array $models = []): BudgetItemCollection
+    {
+        return new BudgetItemCollection($models);
     }
 
     public function normalizeChildPositionValues(): void
