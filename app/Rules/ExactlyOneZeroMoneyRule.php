@@ -40,7 +40,7 @@ class ExactlyOneZeroMoneyRule implements DataAwareRule, ValidationRule
         // pairs every attribute field with the other field, pair[0] has the actual field, pair[1] can have *'s
         $otherPath = Str::of($attribute)->explode('.')
             ->zip(Str::of($this->otherField)->explode('.'))
-            ->map(fn (Collection $pair) => $pair[1] === '*' ? $pair[0] : $pair[1])
+            ->map(fn (Collection $pair): mixed => $pair[1] === '*' ? $pair[0] : $pair[1])
             ->implode('.');
         $otherMoney = data_get($this->data, $otherPath);
 

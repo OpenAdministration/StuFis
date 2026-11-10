@@ -9,6 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Legacy\FileInfo;
 use forms\projekte\auslagen\AuslagenHandler2;
 use Illuminate\Contracts\Filesystem\FileNotFoundException;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -77,7 +79,7 @@ class LegacyController extends Controller
         }
     }
 
-    public function renderFile($auslagen_id, $beleg_id, $hash)
+    public function renderFile($auslagen_id, $beleg_id, $hash): Factory|View
     {
         $finfo = FileInfo::where(['hashname' => $hash, 'link' => $beleg_id])->firstOrFail();
         $name = $finfo->filename ?? 'error';

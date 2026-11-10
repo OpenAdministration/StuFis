@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Services\Auth\AuthService;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 
 class Dev extends Controller
 {
-    public function groups()
+    public function groups(): Factory|View
     {
         $groupsRaw = \App::get(AuthService::class)->userGroupsRaw();
         $groupMapping = \App::get(AuthService::class)->groupMapping();
@@ -24,12 +26,12 @@ class Dev extends Controller
         return view('debug.markdown')->layout('layout.app');
     }
 
-    public function fontWeight()
+    public function fontWeight(): Factory|View
     {
         return view('debug.font-weight', ['text' => 'Sphinx of black quartz, judge my vow.']);
     }
 
-    public function showMiddleware()
+    public function showMiddleware(): Factory|View
     {
         $route = request()->route();
         $middlewares = $route->gatherMiddleware();

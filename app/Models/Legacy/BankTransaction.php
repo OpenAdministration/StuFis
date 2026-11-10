@@ -102,7 +102,7 @@ class BankTransaction extends Model
         $account_name = $this->account->short;
         $id = $this->id;
 
-        return new Attribute(get: fn () => "$account_name$id");
+        return new Attribute(get: fn (): string => "$account_name$id");
     }
 
     public function getLabels(): array

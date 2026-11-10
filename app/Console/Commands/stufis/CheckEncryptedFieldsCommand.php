@@ -33,7 +33,7 @@ class CheckEncryptedFieldsCommand extends Command
             $needle = strtolower($this->option('model'));
             $targets = array_filter(
                 $targets,
-                fn (array $t) => str_contains(strtolower((string) $t['model']), $needle)
+                fn (array $t): bool => str_contains(strtolower((string) $t['model']), $needle)
             );
         }
 

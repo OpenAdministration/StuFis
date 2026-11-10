@@ -40,10 +40,10 @@ class LegacyBudgetExport implements FromView, WithColumnFormatting, WithColumnWi
         ];
     }
 
-    public function sum(string $column, array|Collection $rows)
+    public function sum(string $column, array|Collection $rows): string
     {
         $rows = collect($rows);
-        $fields = $rows->map(fn ($row) => "$column$row")->join(',');
+        $fields = $rows->map(fn ($row): string => "$column$row")->join(',');
 
         return '=SUM('.$fields.')';
     }

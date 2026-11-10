@@ -5,6 +5,8 @@ namespace App\Livewire\BudgetPlan;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use Flux\Flux;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -50,7 +52,7 @@ class MountPlanModal extends Component
         $this->referencedPlanId = null;
     }
 
-    public function render()
+    public function render(): Factory|View
     {
         return view('livewire.budget-plan.mount-plan-modal', [
             // null renders the skeleton while disarmed

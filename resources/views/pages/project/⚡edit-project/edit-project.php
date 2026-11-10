@@ -158,7 +158,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceId = $source->id;
         $this->sourceKind = 'copy';
 
-        $this->posts = $source->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $source->posts->map(fn (ProjectPost $post): array => [
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
             'einnahmen' => $post->einnahmen,
@@ -318,7 +318,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         $bookedExpenses = $project->expenses()->where('state', 'like', 'booked%')->get();
         $readOnlyPosts = $bookedExpenses->flatMap->posts->pluck('projekt_posten_id')->unique();
-        $this->posts = $project->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $project->posts->map(fn (ProjectPost $post): array => [
             'id' => $post->id,
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
@@ -441,7 +441,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Save the project
      */
-    public function saveAs($stateName)
+    public function saveAs(string $stateName)
     {
         // Guards the save against money leaves that never went through updated() (see there).
         $this->normalizePostMoney();
@@ -692,14 +692,14 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // never schedule the source's own attachment row for deletion.
             $this->carryAttachmentIds = array_values(array_filter(
                 $this->carryAttachmentIds,
-                fn (int $carryId) => $carryId !== $id
+                fn (int $carryId): bool => $carryId !== $id
             ));
         } else {
             $this->deletedAttachmentIds[] = $id;
         }
         $this->existingAttachments = array_filter(
             $this->existingAttachments,
-            fn ($a) => $a['id'] !== $id
+            fn (array $a): bool => $a['id'] !== $id
         );
     }
 
@@ -754,7 +754,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
         $hasTaxTitels = TaxBudget::where('plan_id', $this->budget_plan_id)->exists();
-        $canAddTaxTitles = collect($this->posts)->filter(fn ($post) => $post['bemerkung'] === 'Steuer')->isEmpty();
+        $canAddTaxTitles = collect($this->posts)->filter(fn ($post): bool => $post['bemerkung'] === 'Steuer')->isEmpty();
 
         // Backlink to the origin project: for a new copy/leftovers draft it comes
         // from the entry params; for an existing project it comes from the record.
@@ -773,7 +773,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     public function attachmentAccept(): string
     {
         return collect(ProjectAttachment::allowedExtensions())
-            ->map(fn (string $ext) => '.'.$ext)
+            ->map(fn (string $ext): string => '.'.$ext)
             ->implode(',');
     }
 

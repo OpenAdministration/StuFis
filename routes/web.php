@@ -10,7 +10,6 @@
 | contains the "web" middleware group. Now create something great!
 |
 */
-
 use App\Http\Controllers\BudgetPlanController;
 use App\Http\Controllers\BudgetPlanExportController;
 use App\Http\Controllers\DatevExportController;
@@ -18,6 +17,8 @@ use App\Http\Controllers\Legacy\TransactionView;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ViewChangelog;
 use App\Models\BudgetPlan;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function (): void {
@@ -41,7 +42,7 @@ Route::middleware(['auth'])->group(function (): void {
     Route::livewire('bank-account/import/manual', 'pages::bank.manual-import')->name('bank-account.import.manual');
     Route::get('bank-account/{account_id}/transaction/{transaction_id}', [TransactionView::class, 'view'])->name('bank-account.transaction');
 
-    Route::get('profile', static fn () => redirect(config('stufis.profile_url')))->name('profile');
+    Route::get('profile', static fn (): Redirector|RedirectResponse => redirect(config('stufis.profile_url')))->name('profile');
 
     Route::livewire('datev/export', 'pages::datev-export')->name('datev.export');
     Route::get('datev/export/download', [DatevExportController::class, 'download'])
@@ -73,9 +74,9 @@ Route::middleware(['auth'])->group(function (): void {
 
 // guest routes
 Route::get('changelog', ViewChangelog::class)->name('changelog');
-Route::get('about', static fn () => redirect(config('stufis.about_url')))->name('about');
-Route::get('privacy', static fn () => redirect(config('stufis.privacy_url')))->name('privacy');
-Route::get('terms', static fn () => redirect(config('stufis.terms_url')))->name('terms');
-Route::get('git-repo', static fn () => redirect(config('stufis.git_url')))->name('git-repo');
-Route::get('blog', static fn () => redirect(config('stufis.blog_url')))->name('blog');
-Route::get('docs', static fn () => redirect(config('stufis.docs_url')))->name('docs');
+Route::get('about', static fn (): Redirector|RedirectResponse => redirect(config('stufis.about_url')))->name('about');
+Route::get('privacy', static fn (): Redirector|RedirectResponse => redirect(config('stufis.privacy_url')))->name('privacy');
+Route::get('terms', static fn (): Redirector|RedirectResponse => redirect(config('stufis.terms_url')))->name('terms');
+Route::get('git-repo', static fn (): Redirector|RedirectResponse => redirect(config('stufis.git_url')))->name('git-repo');
+Route::get('blog', static fn (): Redirector|RedirectResponse => redirect(config('stufis.blog_url')))->name('blog');
+Route::get('docs', static fn (): Redirector|RedirectResponse => redirect(config('stufis.docs_url')))->name('docs');

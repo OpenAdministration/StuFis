@@ -55,7 +55,7 @@ class RedumpDemoData extends Command
             ->setUserName($db->getConfig('username'))
             ->setPassword($db->getConfig('password'))
             // options
-            ->excludeTables(Arr::map(self::EXCLUDED_TABLES, fn ($table) => $prefix.$table))
+            ->excludeTables(Arr::map(self::EXCLUDED_TABLES, fn ($table): string => $prefix.$table))
             ->doNotCreateTables()
             ->addExtraOption('--skip-comments --skip-add-locks --complete-insert')
             ->dumpToFile(Storage::disk('demo')->path('stufis-demo-data.sql.tmp'));

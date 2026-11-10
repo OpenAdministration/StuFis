@@ -352,7 +352,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->redirect(route('fiscal-year.create'), navigate: true);
     }
 
-    public function save()
+    public function save(): void
     {
         // check if saveable
         // $this->validate();
@@ -432,7 +432,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->addItem($parent_id, true);
     }
 
-    private function addItem(?int $parent_id, bool $is_group, $value = 0.0, ?BudgetType $budget_type = null): void
+    private function addItem(?int $parent_id, bool $is_group, BudgetType|float $value = 0.0, ?BudgetType $budget_type = null): void
     {
         $this->editablePlan();
         $parent = $parent_id !== null ? $this->editableItem($parent_id) : null;

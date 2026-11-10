@@ -282,7 +282,7 @@ class BudgetPlanConverter
     {
         $numbered = array_values(array_filter(
             $childTitelNrs,
-            static fn ($nr): bool => filled($nr) && str_contains((string) $nr, '.'),
+            static fn (?string $nr): bool => filled($nr) && str_contains($nr, '.'),
         ));
 
         if ($numbered === []) {

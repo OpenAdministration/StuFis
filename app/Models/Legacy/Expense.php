@@ -111,42 +111,42 @@ class Expense extends Model
     protected function okKv(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function okHv(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function okBelege(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function payed(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function rejected(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function state(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 

@@ -24,7 +24,7 @@ class MoneySynth extends Synth
         return [$target->format(), []];
     }
 
-    public function hydrate($value): Money
+    public function hydrate(string $value): Money
     {
         return Money::fromMoney((new DefaultMoneyFormater)->inverse($value));
     }

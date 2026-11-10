@@ -12,7 +12,7 @@ use Jumbojett\OpenIDConnectClientException;
 
 class OidcAuthService extends AuthService
 {
-    private $oidc;
+    private readonly OidcClient $oidc;
 
     // The client is injectable so tests can supply a double; the container
     // resolves this service with no arguments and gets the configured client.

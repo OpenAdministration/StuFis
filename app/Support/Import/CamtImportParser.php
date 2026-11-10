@@ -157,8 +157,8 @@ class CamtImportParser
         $types = collect($detail->getRelatedParties())
             ->map(fn ($related) => $related->getRelatedPartyType());
 
-        return $types->first(fn ($type) => $type instanceof $primary)
-            ?? $types->first(fn ($type) => $type instanceof $ultimate)
+        return $types->first(fn ($type): bool => $type instanceof $primary)
+            ?? $types->first(fn ($type): bool => $type instanceof $ultimate)
             ?? $types->first();
     }
 
@@ -171,7 +171,7 @@ class CamtImportParser
         $primary = $isCredit ? Debtor::class : Creditor::class;
 
         $account = collect($detail->getRelatedParties())
-            ->first(fn ($related) => $related->getRelatedPartyType() instanceof $primary)
+            ->first(fn ($related): bool => $related->getRelatedPartyType() instanceof $primary)
             ?->getAccount()
             ?? collect($detail->getRelatedParties())->first()?->getAccount();
 
@@ -207,7 +207,7 @@ class CamtImportParser
     private function balance(RecordWithBalances $record, string $type): ?string
     {
         $balance = collect($record->getBalances())
-            ->first(fn (Balance $balance) => $balance->getType() === $type);
+            ->first(fn (Balance $balance): bool => $balance->getType() === $type);
 
         return $balance instanceof Balance ? $this->moneyFormatter->format($balance->getAmount()) : null;
     }

@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\BudgetPlan;
 use App\Models\FiscalYear;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 
 class BudgetPlanController extends Controller
 {
-    public function index()
+    public function index(): Factory|View
     {
         Gate::authorize('viewAny', BudgetPlan::class);
 

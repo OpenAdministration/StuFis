@@ -13,7 +13,7 @@ class AuthController
 {
     public function __construct(private readonly AuthService $authService) {}
 
-    public function login()
+    public function login(): Response|RedirectResponse
     {
         return $this->authService->prepareLogin();
     }

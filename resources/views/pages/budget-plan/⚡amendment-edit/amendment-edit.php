@@ -160,7 +160,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $values = $this->computeValues($all, $changes);
 
         $roots = $all->whereNull('parent_id');
-        $rootsFor = fn (BudgetType $type) => $this->sortByEffectivePosition(
+        $rootsFor = fn (BudgetType $type): Collection => $this->sortByEffectivePosition(
             $roots->filter(fn (BudgetItem $i): bool => $i->budget_type === $type),
             $changes,
         );

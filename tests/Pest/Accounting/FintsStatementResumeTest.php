@@ -77,10 +77,10 @@ it('resumes a statement request that just got its TAN, instead of starting a new
 
     $isDone = false;
     $action = Mockery::mock(GetStatementOfAccount::class);
-    $action->shouldReceive('isDone')->andReturnUsing(function () use (&$isDone) {
+    $action->shouldReceive('isDone')->andReturnUsing(function () use (&$isDone): false {
         return $isDone;
     });
-    $action->shouldReceive('needsTan')->andReturnUsing(function () use (&$isDone) {
+    $action->shouldReceive('needsTan')->andReturnUsing(function () use (&$isDone): true {
         return ! $isDone;
     });
     $statement = new StatementOfAccount;

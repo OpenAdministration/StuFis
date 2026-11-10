@@ -69,7 +69,7 @@ class VerifyBookingMigration extends Command
         if ($this->option('all-titles')) {
             $titelIds = $titelIds->merge($old->keys())->merge($new->keys());
         }
-        $titelIds = $titelIds->filter(fn ($id) => $id !== null)->unique()->sort()->values();
+        $titelIds = $titelIds->filter(fn ($id): bool => $id !== null)->unique()->sort()->values();
 
         $rows = [];
         $report = [];
@@ -196,7 +196,7 @@ class VerifyBookingMigration extends Command
             $this->line("  {$marker} {$status}: {$count}");
         }
 
-        $bookableNew = $new->filter(fn ($r) => ! $r->is_group && $r->referenced_plan_id === null)->count();
+        $bookableNew = $new->filter(fn ($r): bool => ! $r->is_group && $r->referenced_plan_id === null)->count();
 
         $this->newLine();
         $this->line('<comment>Coverage:</comment>');

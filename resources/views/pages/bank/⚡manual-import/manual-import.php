@@ -86,7 +86,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public $csvOrderReversed = false;
 
-    public function mount()
+    public function mount(): void
     {
         $this->authorize('finance', User::class);
         $this->data = collect();
@@ -128,20 +128,20 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'upload' => 'required|file|extensions:csv|mimes:csv,txt',
             'mapping.date' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('date', fn ($col) => new DateColumnRule($col)),
+                ...$this->whenMapped('date', fn ($col): DateColumnRule => new DateColumnRule($col)),
             ],
             'mapping.valuta' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('valuta', fn ($col) => new DateColumnRule($col)),
+                ...$this->whenMapped('valuta', fn ($col): DateColumnRule => new DateColumnRule($col)),
             ],
             'mapping.type' => 'required|int',
             'mapping.value' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('value', fn ($col) => new MoneyColumnRule($col)),
+                ...$this->whenMapped('value', fn ($col): MoneyColumnRule => new MoneyColumnRule($col)),
             ],
             'mapping.saldo' => [
                 'int',
-                ...$this->whenMapped('saldo', fn ($col) => new MoneyColumnRule($col)),
+                ...$this->whenMapped('saldo', fn ($col): MoneyColumnRule => new MoneyColumnRule($col)),
                 ...($saldoMapped && $valueMapped ? [new BalanceColumnRule(
                     $this->data->pluck($this->mapping->get('value')),
                     $this->data->pluck($this->mapping->get('saldo')),
@@ -152,7 +152,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'mapping.empf_bic' => 'sometimes|int',
             'mapping.empf_iban' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('empf_iban', fn ($col) => new IbanColumnRule($col)),
+                ...$this->whenMapped('empf_iban', fn ($col): IbanColumnRule => new IbanColumnRule($col)),
             ],
             'mapping.zweck' => 'required|int',
         ];
@@ -240,7 +240,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // Keeping this outside parseCSV()'s try-catch ensures ValidationException
             // bubbles to Livewire instead of being swallowed as a parse error.
             if ($this->data->isNotEmpty()) {
-                $hasPreset = $this->mapping->reject(fn ($value) => $value === '')->count() > 0;
+                $hasPreset = $this->mapping->reject(fn ($value): bool => $value === '')->count() > 0;
                 if ($hasPreset) {
                     $this->validate();
                 }
@@ -407,7 +407,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // number with no CAMT equivalent (the account-servicer ref is alphanumeric) — leave them
         // unmapped so they are not written.
         return collect((new BankTransaction)->getFillable())
-            ->mapWithKeys(fn ($col) => [$col => in_array($col, ['saldo', 'comment', 'primanota'], true) ? '' : $col]);
+            ->mapWithKeys(fn ($col): array => [$col => in_array($col, ['saldo', 'comment', 'primanota'], true) ? '' : $col]);
     }
 
     /**

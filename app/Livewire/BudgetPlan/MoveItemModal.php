@@ -5,6 +5,8 @@ namespace App\Livewire\BudgetPlan;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use Flux\Flux;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -53,7 +55,7 @@ class MoveItemModal extends Component
         $this->target = null;
     }
 
-    public function render()
+    public function render(): Factory|View
     {
         $item = $this->itemId !== null ? BudgetItem::find($this->itemId) : null;
 

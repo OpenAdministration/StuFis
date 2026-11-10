@@ -39,6 +39,6 @@ it('honours explicit rates and normalises them (dedupe, drop non-positive, sort)
     $added = TaxBudget::addToPlan($this->plan->id, [19, 7, 7, 0]);
 
     expect($added)->toBe(2)
-        ->and(TaxBudget::where('plan_id', $this->plan->id)->orderBy('tax_percent')->pluck('tax_percent')->map(fn ($p) => (int) $p)->all())
+        ->and(TaxBudget::where('plan_id', $this->plan->id)->orderBy('tax_percent')->pluck('tax_percent')->map(fn ($p): int => (int) $p)->all())
         ->toBe([7, 19]);
 });

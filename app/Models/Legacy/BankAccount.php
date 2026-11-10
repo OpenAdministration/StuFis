@@ -74,7 +74,7 @@ class BankAccount extends Model
 
                 return json_decode($value, true);
             },
-            set: static fn (array|Collection $value) => json_encode($value),
+            set: static fn (array|Collection $value): string|false => json_encode($value),
         );
     }
 

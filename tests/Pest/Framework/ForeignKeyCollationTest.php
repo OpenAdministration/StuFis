@@ -23,7 +23,7 @@ it('has no foreign key spanning two collations', function (): void {
             AND c.COLLATION_NAME <> p.COLLATION_NAME'
     );
 
-    $describe = fn ($row) => "$row->TABLE_NAME.$row->COLUMN_NAME ($row->child) -> ".
+    $describe = fn ($row): string => "$row->TABLE_NAME.$row->COLUMN_NAME ($row->child) -> ".
         "$row->REFERENCED_TABLE_NAME.$row->REFERENCED_COLUMN_NAME ($row->parent)";
 
     expect(array_map($describe, $mismatched))->toBe([]);

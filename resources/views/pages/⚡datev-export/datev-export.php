@@ -59,7 +59,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         ];
 
         return collect($fields)
-            ->mapWithKeys(fn (DatevExportDateField $field) => [
+            ->mapWithKeys(fn (DatevExportDateField $field): array => [
                 $field->value => __("datev-export.date-field.options.{$field->value}"),
             ])
             ->all();

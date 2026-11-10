@@ -14,7 +14,7 @@ class FundingRequestForm extends Form
 
     // vorkasse?
 
-    public function store()
+    public function store(): void
     {
         $this->validate();
 

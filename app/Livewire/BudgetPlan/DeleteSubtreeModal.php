@@ -9,6 +9,8 @@ use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\TaxBudget;
 use Cknow\Money\Money;
 use Flux\Flux;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +76,7 @@ class DeleteSubtreeModal extends Component
         $this->itemId = null;
     }
 
-    public function render()
+    public function render(): Factory|View
     {
         $rows = $this->subtree();
         $values = $rows instanceof Collection ? $this->values($rows) : [];

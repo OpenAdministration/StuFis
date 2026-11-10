@@ -96,8 +96,8 @@ class ProjectAttachment extends Model
 
     protected function humanSize(): Attribute
     {
-        return Attribute::make(get: fn () => Attribute::make(
-            get: fn () => $this->attributes['size'] / 1024 .'MB',
+        return Attribute::make(get: fn (): Attribute => Attribute::make(
+            get: fn (): string => $this->attributes['size'] / 1024 .'MB',
         ));
     }
 }

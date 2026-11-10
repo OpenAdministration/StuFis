@@ -9,6 +9,8 @@ use App\States\BudgetPlan\BudgetPlanState;
 use App\States\BudgetPlan\Resolved;
 use App\Support\Budget\AmendmentConflictException;
 use Flux\Flux;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -65,7 +67,7 @@ class ChangeStateModal extends Component
         $this->reset('resolution_date', 'approval_date', 'activation_date');
     }
 
-    public function render()
+    public function render(): Factory|View
     {
         return view('livewire.budget-plan.change-state-modal', ['plan' => $this->plan()]);
     }

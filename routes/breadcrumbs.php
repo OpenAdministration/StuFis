@@ -137,7 +137,7 @@ Breadcrumbs::for('legacy.konto.credentials.import-konto', static function (Bread
 });
 
 // Home > Konto > Credentials > Sepa > Konto > Aktualisieren
-Breadcrumbs::for('legacy.konto.credentials.import-transactions', static function (BreadcrumbTrail $trail, $credential_id, $shortIban): void {
+Breadcrumbs::for('legacy.konto.credentials.import-transactions', static function (BreadcrumbTrail $trail, $credential_id, string $shortIban): void {
     $trail->parent('legacy.konto.credentials.sepa', $credential_id);
     // The TAN prompt runs under this route too, and its page says nothing about the account it
     // belongs to - so without this the person entering a TAN cannot see which account they are
@@ -282,7 +282,7 @@ Breadcrumbs::for('budget-plan.amendment.edit', static function (BreadcrumbTrail 
 });
 
 // Home > Budget-Plans > ID > [Gruppen] > Titel
-Breadcrumbs::for('budget-plan.item.view', static function (BreadcrumbTrail $trail, $plan_id, $item_id): void {
+Breadcrumbs::for('budget-plan.item.view', static function (BreadcrumbTrail $trail, $plan_id, string $item_id): void {
     $trail->parent('budget-plan.view', $plan_id);
 
     $item = BudgetItem::find($item_id);
