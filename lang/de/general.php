@@ -32,6 +32,7 @@ return [
         'project-new' => 'Neu',
         'project-edit' => 'Ändern',
         'abrechnung' => 'Abrechnung',
+        'expense-edit' => 'Bearbeiten',
         'belege-pdf' => 'Belege-PDF',
         'belege-file' => 'Beleg-Datei',
         'zahlungsanweisung-pdf' => 'Zahlungsanweisung-PDF',

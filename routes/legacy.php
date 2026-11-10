@@ -42,6 +42,7 @@ Route::middleware(['auth', VerifyLegacyNonce::class, AddCspHeaders::class.':'.Le
     Route::get('hhp/{hhp_id}/titel/{titel_id}', [LegacyController::class, 'render'])->name('hhp.titel.view');
 
     Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}', [LegacyController::class, 'render'])->name('expense-long');
+    Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}/edit', [LegacyController::class, 'render'])->name('expense.edit');
     Route::get('projekt/{projekt_id}/auslagen', [LegacyController::class, 'render'])->name('expense.create');
 
     // hashes are random alphanumeric storage names; constraining them keeps `..` and `/` out of the storage path

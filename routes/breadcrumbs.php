@@ -189,6 +189,12 @@ Breadcrumbs::for('legacy.expense-long', static function (BreadcrumbTrail $trail,
     $trail->push(__('general.breadcrumb.abrechnung').' '.$auslagen_id, route('legacy.expense', $auslagen_id));
 });
 
+// Home > project > PID > Abrechnung > AID > Bearbeiten
+Breadcrumbs::for('legacy.expense.edit', static function (BreadcrumbTrail $trail, $project_id, $auslagen_id): void {
+    $trail->parent('legacy.expense-long', $project_id, $auslagen_id);
+    $trail->push(__('general.breadcrumb.expense-edit'));
+});
+
 // Home > project > PID > Abrechnung > AID > BelegePDF
 Breadcrumbs::for('legacy.belege-pdf', static function (BreadcrumbTrail $trail, $project_id, $auslagen_id, $version): void {
     $trail->parent('legacy.expense-long', $project_id, $auslagen_id);
