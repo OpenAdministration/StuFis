@@ -6,7 +6,7 @@ use App\Models\Enums\ChatMessageType;
 use App\Models\FiscalYear;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\Legacy\ProjectAttachment;
 use App\Models\Legacy\ProjectPost;
 use App\Models\LegalBasis;

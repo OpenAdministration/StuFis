@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\LegalBasis;
 use App\Models\Setting;
 use App\Models\User;

@@ -2,6 +2,7 @@
 
 namespace App\Models\Legacy;
 
+use App\Models\Project;
 use App\States\Expense\ExpenseState;
 use Cknow\Money\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;

@@ -11,7 +11,7 @@ use App\Models\Legacy\Booking;
 use App\Models\Legacy\Expense;
 use App\Models\Legacy\ExpenseReceipt;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\BudgetPlan\Active;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;

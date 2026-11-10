@@ -7,7 +7,7 @@ use App\Models\Enums\UtilizationLevel;
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\Setting;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;

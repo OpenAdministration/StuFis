@@ -101,7 +101,7 @@
                                 {{ __('project.view.header.change_status') }}
                             </flux:menu.item>
                             <flux:menu.separator/>
-                            @can('create', \App\Models\Legacy\Project::class)
+                            @can('create', \App\Models\Project::class)
                                 <flux:menu.item icon="document-duplicate"
                                                 :href="route('project.create', ['sourceId' => $project->id, 'sourceKind' => 'copy'])">
                                     {{ __('project.view.header.copy') }}

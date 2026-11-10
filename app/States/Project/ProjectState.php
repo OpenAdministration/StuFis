@@ -4,8 +4,8 @@ namespace App\States\Project;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
-use App\Models\Legacy\Project;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use App\Models\User;
 use App\Rules\DescriptionLengthRule;
 use App\Rules\ExactlyOneZeroMoneyRule;

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Legacy\Project;
 use App\Models\Legacy\ProjectAttachment;
+use App\Models\Project;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;

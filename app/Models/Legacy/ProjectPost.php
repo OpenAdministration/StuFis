@@ -4,6 +4,7 @@ namespace App\Models\Legacy;
 
 use App\Events\UpdatingModel;
 use App\Models\BudgetItem;
+use App\Models\Project;
 use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Illuminate\Database\Eloquent\Attributes\Guarded;

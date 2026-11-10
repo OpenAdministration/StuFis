@@ -4,7 +4,7 @@ use App\Models\BudgetPlan;
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use Illuminate\Http\Testing\File;
 
 $acc = null;

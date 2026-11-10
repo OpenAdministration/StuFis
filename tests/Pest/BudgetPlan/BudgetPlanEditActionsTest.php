@@ -8,7 +8,7 @@ use App\Models\Enums\BudgetType;
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\Setting;
 use App\Models\TaxBudget;
 use App\States\BudgetPlan\Approved;

@@ -2,7 +2,7 @@
 
 use App\Models\Enums\ChatMessageType;
 use App\Models\Legacy\ChatMessage;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\Setting;
 use App\States\Project\Draft;
 use App\States\Project\ProjectState;

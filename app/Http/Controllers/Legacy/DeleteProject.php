@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Legacy;
 
 use App\Http\Controllers\Controller;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 
 class DeleteProject extends Controller

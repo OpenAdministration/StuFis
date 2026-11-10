@@ -2,7 +2,7 @@
 
 namespace App\Policies;
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 use App\States\Project\Applied;
 use App\States\Project\ApprovedByFinance;

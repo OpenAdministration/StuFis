@@ -6,7 +6,7 @@ use App\Models\Enums\BudgetType;
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;

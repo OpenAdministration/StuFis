@@ -2,7 +2,7 @@
 
 namespace Tests\Pest\Project;
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\Project\Applied;
 use App\States\Project\ApprovedByFinance;
 use App\States\Project\ApprovedByOrg;

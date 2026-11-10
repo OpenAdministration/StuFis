@@ -2,6 +2,7 @@
 
 namespace App\Models\Legacy;
 
+use App\Models\Project;
 use Database\Factories\ProjectAttachmentFactory;
 use Eloquent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;

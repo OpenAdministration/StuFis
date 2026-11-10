@@ -46,7 +46,7 @@ row has been written, usually by the legacy-config migration.
 
 | Key | Type | Default | Purpose / where used |
 | --- | --- | --- | --- |
-| `mail_domain` | string | `open-administration.de` | Domain appended to bare project mail aliases (`Legacy\Project::mail`); used by `stufis:change-project-mail-domain`. |
+| `mail_domain` | string | `open-administration.de` | Domain appended to bare project mail aliases (`Project::mail`); used by `stufis:change-project-mail-domain`. |
 | `project.description.min_length` | int | `50` | Min number of visible characters (HTML stripped) in a project description, enforced by `DescriptionLengthRule`. `0` disables the lower bound. |
 | `project.description.max_length` | int | `-1` | Max number of visible characters (HTML stripped) in a project description, enforced by `DescriptionLengthRule`. `-1` disables the upper bound (unlimited). |
 | `project.protocol_url.active` | bool | `false` | Whether the protocol-link field is shown in the project form (`show-project`, `edit-project`). |

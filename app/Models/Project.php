@@ -1,16 +1,15 @@
 <?php
 
-namespace App\Models\Legacy;
+namespace App\Models;
 
 use App\Events\UpdatingModel;
-use App\Models\BudgetPlan;
-use App\Models\LegalBasis;
-use App\Models\Setting;
-use App\Models\User;
+use App\Models\Legacy\Expense;
+use App\Models\Legacy\ProjectAttachment;
+use App\Models\Legacy\ProjectPost;
 use App\States\Project\ProjectState;
 use Carbon\Carbon;
 use Cknow\Money\Money;
-use Database\Factories\Legacy\ProjectFactory;
+use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +25,7 @@ use Illuminate\Support\Collection;
 use Spatie\ModelStates\HasStates;
 
 /**
- * App\Models\Legacy\Project
+ * App\Models\Project
  *
  * @property int $id
  * @property int $creator_id

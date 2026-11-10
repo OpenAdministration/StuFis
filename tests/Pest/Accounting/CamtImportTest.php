@@ -3,7 +3,7 @@
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Support\Import\CamtImportParser;
 use Illuminate\Http\Testing\File;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;

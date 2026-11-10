@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 use forms\projekte\auslagen\AuslagenHandler2;
 use framework\CSVBuilder;

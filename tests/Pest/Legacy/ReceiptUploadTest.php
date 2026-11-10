@@ -2,7 +2,7 @@
 
 use App\Exceptions\LegacyJsonException;
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\Setting;
 use forms\FormTemplater;
 use forms\projekte\auslagen\AuslagenHandler2;

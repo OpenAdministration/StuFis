@@ -4,7 +4,7 @@ namespace Tests\Pest\Project;
 
 use App\Models\BudgetPlan;
 use App\Models\FiscalYear;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\BudgetPlan\Active;
 use Livewire\Livewire;
 
