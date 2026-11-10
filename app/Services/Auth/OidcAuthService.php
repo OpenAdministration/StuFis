@@ -137,9 +137,7 @@ class OidcAuthService extends AuthService
             unset($_REQUEST['logout_token']);
         }
 
-        if (! $this->oidc->verifyLogoutToken()) {
-            throw new OpenIDConnectClientException('Back-channel logout token failed claim verification');
-        }
+        throw_unless($this->oidc->verifyLogoutToken(), OpenIDConnectClientException::class, 'Back-channel logout token failed claim verification');
 
         return [
             'sid' => $this->oidc->getVerifiedClaims('sid'),
