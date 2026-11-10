@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Enums\BudgetItemChangeAction;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -39,12 +41,10 @@ use Illuminate\Support\Carbon;
  * @property-read BudgetPlan $amendmentPlan
  * @property-read BudgetItem $budgetItem
  */
+#[Fillable(['budget_plan_id', 'budget_item_id', 'action', 'diff', 'reason'])]
+#[Table(name: 'budget_item_change')]
 class BudgetItemChange extends Model
 {
-    protected $table = 'budget_item_change';
-
-    protected $fillable = ['budget_plan_id', 'budget_item_id', 'action', 'diff', 'reason'];
-
     #[\Override]
     protected function casts(): array
     {

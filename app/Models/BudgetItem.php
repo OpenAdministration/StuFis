@@ -11,7 +11,10 @@ use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Database\Factories\BudgetItemFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\CollectedBy;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -102,22 +105,13 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Relations\Siblings;
  * @method static \Staudenmeir\LaravelAdjacencyList\Eloquent\Builder<static>|BudgetItem withGlobalScopes(array $scopes)
  * @method static \Staudenmeir\LaravelAdjacencyList\Eloquent\Builder<static>|BudgetItem withRelationshipExpression($direction, callable $constraint, $initialDepth, $from = null, $maxDepth = null)
  */
+#[CollectedBy(BudgetItemCollection::class)]
+#[Fillable(['budget_plan_id', 'short_name', 'name', 'value', 'budget_type', 'description', 'parent_id', 'is_group', 'position', 'referenced_plan_id'])]
+#[Table(name: 'budget_item')]
 class BudgetItem extends Model
 {
     use HasFactory;
     use HasRecursiveRelationships;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'budget_item';
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['budget_plan_id', 'short_name', 'name', 'value', 'budget_type', 'description', 'parent_id', 'is_group', 'position', 'referenced_plan_id'];
 
     /**
      * Bookings recorded against this item. Wired by titel_id == budget_item.id, which holds
@@ -353,13 +347,6 @@ class BudgetItem extends Model
                 ->where('budget_type', $this->budget_type))
             ->orderBy('position')
             ->orderBy('id');
-    }
-
-    /** @param  array<int, self>  $models */
-    #[\Override]
-    public function newCollection(array $models = []): BudgetItemCollection
-    {
-        return new BudgetItemCollection($models);
     }
 
     public function normalizeChildPositionValues(): void

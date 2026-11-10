@@ -3,6 +3,8 @@
 namespace App\Console\Commands\stufis;
 
 use Database\Seeders\DemoDataSeeder;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -19,15 +21,13 @@ use Spatie\DbDumper\Databases\MySql;
  *  - normalises the year-shifted dates back to the base years (2023-2025) that DemoDataSeeder
  *    re-shifts on load, so the committed dump is delta-independent.
  */
-class RedumpDemoData extends Command
-{
-    protected $signature = 'stufis:demo-redump
+#[Description('Regenerate the demo SQL dump (storage/demo/stufis-demo-data.sql) from the current database.')]
+#[Signature('stufis:demo-redump
         {--connection= : Connection to read from (default: the configured default connection)}
         {--output= : Target file (default: the demo disk\'s stufis-demo-data.sql)}
-        {--force : Allow running when the app environment is production}';
-
-    protected $description = 'Regenerate the demo SQL dump (storage/demo/stufis-demo-data.sql) from the current database.';
-
+        {--force : Allow running when the app environment is production}')]
+class RedumpDemoData extends Command
+{
     /**
      * Demo tables not to export, especially views and laravel framework specific tables.
      */

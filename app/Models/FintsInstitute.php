@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Legacy\BankAccountCredential;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Date;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
+#[WithoutIncrementing]
 class FintsInstitute extends Model
 {
     /**
@@ -47,8 +49,6 @@ class FintsInstitute extends Model
      * The Bankleitzahl is the key, so there is no surrogate id to auto-increment.
      */
     protected $primaryKey = 'blz';
-
-    public $incrementing = false;
 
     protected $keyType = 'string';
 

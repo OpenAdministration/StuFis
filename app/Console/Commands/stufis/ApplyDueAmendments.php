@@ -5,6 +5,8 @@ namespace App\Console\Commands\stufis;
 use App\Models\BudgetPlan;
 use App\States\BudgetPlan\Active;
 use App\Support\Budget\AmendmentConflictException;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
@@ -21,22 +23,10 @@ use Throwable;
  * visible and the schedule's failure hooks can act on it — the run is safely re-triggerable, since
  * only successfully-applied amendments leave Approved.
  */
+#[Description('Activate approved amendments whose activation_date has arrived')]
+#[Signature('stufis:apply-due-amendments')]
 class ApplyDueAmendments extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'stufis:apply-due-amendments';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Activate approved amendments whose activation_date has arrived';
-
     public function handle(): int
     {
         $due = BudgetPlan::query()->dueForActivation()->get();

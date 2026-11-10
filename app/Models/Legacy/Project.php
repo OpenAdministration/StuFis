@@ -11,6 +11,8 @@ use App\States\Project\ProjectState;
 use Carbon\Carbon;
 use Cknow\Money\Money;
 use Database\Factories\Legacy\ProjectFactory;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -79,24 +81,12 @@ use Spatie\ModelStates\HasStates;
  *
  * @property string $responsible The responsible person's email (domain will be automatically appended if missing)
  */
+#[Guarded(['id'])]
+#[Table(name: 'projekte')]
 class Project extends Model
 {
     use HasFactory;
     use HasStates;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'projekte';
-
-    /**
-     * The attributes that aren't mass-assignable.
-     *
-     * @var array<string>
-     */
-    protected $guarded = ['id'];
 
     protected function responsible(): Attribute
     {

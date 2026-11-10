@@ -15,7 +15,9 @@ use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Database\Factories\BudgetPlanFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -76,22 +78,12 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
  * @method static Builder|BudgetPlan amendment()
  * @method static Builder|BudgetPlan dueForActivation()
  */
+#[Fillable(['organization', 'name', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan_id', 'activation_date', 'justification', 'estimated_opening_balance'])]
+#[Table(name: 'budget_plan')]
 class BudgetPlan extends Model
 {
     use HasFactory;
     use HasStates;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'budget_plan';
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['organization', 'name', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan_id', 'activation_date', 'justification', 'estimated_opening_balance'];
 
     #[\Override]
     protected function casts(): array

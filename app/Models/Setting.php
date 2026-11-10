@@ -3,18 +3,18 @@
 namespace App\Models;
 
 use App\Support\SettingsBag;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
+#[Fillable(['key', 'value'])]
+#[WithoutIncrementing]
 class Setting extends Model
 {
     protected $primaryKey = 'key';
 
-    public $incrementing = false;
-
     protected $keyType = 'string';
-
-    protected $fillable = ['key', 'value'];
 
     #[\Override]
     protected function casts(): array

@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\FintsInstitute;
 use App\Support\Fints\InstituteListParser;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
@@ -12,27 +14,15 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
-class UpdateFintsInstitutesCommand extends Command
-{
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'stufis:fints-institutes-update
+#[Description('Pulls the public FinTS bank list (hbci4java blz.properties) into the fints_institutes table')]
+#[Signature('stufis:fints-institutes-update
         {--url= : Override the configured bank list source}
         {--file= : Read a local blz.properties instead of downloading}
         {--dry-run : Report what would change without writing}
         {--prune : Delete institutes that no longer exist upstream}
-        {--min-entries=1000 : Refuse lists shorter than this as implausible}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Pulls the public FinTS bank list (hbci4java blz.properties) into the fints_institutes table';
-
+        {--min-entries=1000 : Refuse lists shorter than this as implausible}')]
+class UpdateFintsInstitutesCommand extends Command
+{
     /**
      * Rows per upsert. The full list is ~4000 institutes.
      */

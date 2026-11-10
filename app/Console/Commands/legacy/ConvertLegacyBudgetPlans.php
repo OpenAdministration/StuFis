@@ -3,28 +3,18 @@
 namespace App\Console\Commands\legacy;
 
 use App\Support\Budget\BudgetPlanConverter;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
-class ConvertLegacyBudgetPlans extends Command
-{
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:convert-budget-plans
+#[Description('Convert legacy budget plans (haushaltsplan) to new budget plan structure, preserving budget item IDs')]
+#[Signature('legacy:convert-budget-plans
                             {--plan-id= : Convert only a specific plan by ID}
                             {--dry-run : Run without making changes}
-                            {--organization=default : Organization name for the new budget plans}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Convert legacy budget plans (haushaltsplan) to new budget plan structure, preserving budget item IDs';
-
+                            {--organization=default : Organization name for the new budget plans}')]
+class ConvertLegacyBudgetPlans extends Command
+{
     /**
      * Execute the console command.
      */

@@ -3,6 +3,8 @@
 namespace App\Console\Commands\legacy;
 
 use App\Models\Enums\BudgetType;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -21,14 +23,12 @@ use Illuminate\Support\Facades\Schema;
  * itself: capture it before the upgrade and after — if it changes, bookings were
  * lost or altered and you should roll back from backup.
  */
+#[Description('Cross-reference bookings against old (haushaltstitel) and new (budget_item) titles to verify the migration')]
+#[Signature('legacy:verify-booking-migration
+                            {--json= : Write the full structured report to this path}
+                            {--all-titles : Also include titles that have no bookings}')]
 class VerifyBookingMigration extends Command
 {
-    protected $signature = 'legacy:verify-booking-migration
-                            {--json= : Write the full structured report to this path}
-                            {--all-titles : Also include titles that have no bookings}';
-
-    protected $description = 'Cross-reference bookings against old (haushaltstitel) and new (budget_item) titles to verify the migration';
-
     /** Blocker statuses make the command exit non-zero (deploy gate). */
     private const array BLOCKERS = ['MISSING_NEW', 'GROUP_NOT_BOOKABLE', 'MOUNT_NOT_BOOKABLE', 'ORPHAN_BOOKING'];
 

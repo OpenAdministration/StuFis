@@ -4,6 +4,8 @@ namespace App\Console\Commands\legacy;
 
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
@@ -11,22 +13,10 @@ use Illuminate\Console\Command;
  * views over budget_plan/budget_item (migration swap_legacy_budget_tables_for_views), so this
  * command can no longer write them. Manage budget plans in the new budget plan module.
  */
+#[Description('[DEPRECATED] Deletes a given HHP - DANGER - deletes old one without looking out for foreign keys - Potentially corrupting datas ')]
+#[Signature('legacy:delete-hhp {id}')]
 class LegacyDeleteBudgetPlan extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:delete-hhp {id}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = '[DEPRECATED] Deletes a given HHP - DANGER - deletes old one without looking out for foreign keys - Potentially corrupting datas ';
-
     /**
      * Execute the console command.
      */
