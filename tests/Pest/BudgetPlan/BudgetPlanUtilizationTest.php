@@ -15,7 +15,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
 
-/** A plan with one bookable leaf of 100 € on the given side; returns [plan, leaf]. */
+/** A plan with one bookable leaf of 100 € on the given side; returns [plan, leaf].
+ * @return array<int, mixed> */
 function utilizationLeaf(BudgetType $type = BudgetType::EXPENSE): array
 {
     $plan = BudgetPlan::create(['state' => Draft::class]);

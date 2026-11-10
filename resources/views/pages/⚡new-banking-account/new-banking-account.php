@@ -60,6 +60,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         $this->authorize('create-bank-account', BankTransaction::class);
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function rules(): array
     {
         return [
@@ -72,6 +75,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         ];
     }
 
+    /**
+     * @return array<string, string|mixed[]>
+     */
     public function messages(): array
     {
         return [

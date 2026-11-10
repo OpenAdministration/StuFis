@@ -147,6 +147,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $all = $this->allItems();

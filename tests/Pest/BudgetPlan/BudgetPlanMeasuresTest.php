@@ -17,7 +17,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
 
-/** An expense group with a single leaf; returns [plan, group, leaf]. */
+/** An expense group with a single leaf; returns [plan, group, leaf].
+ * @return array<int, mixed> */
 function expenseGroupWithLeaf(int $plannedEuros = 100): array
 {
     $plan = BudgetPlan::create(['state' => Draft::class]);
@@ -36,6 +37,8 @@ function expenseGroupWithLeaf(int $plannedEuros = 100): array
 /**
  * A konto transaction, returned as ['id' => …, 'konto_id' => …]. The konto PK isn't
  * auto-increment, so we set the id explicitly and never read it back off the model.
+ *
+ * @return array<string, mixed>
  */
 function makePayment(): array
 {

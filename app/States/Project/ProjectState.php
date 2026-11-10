@@ -116,6 +116,9 @@ abstract class ProjectState extends State implements Wireable
         return $config;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function basicRules(): array
     {
         return [
@@ -159,6 +162,9 @@ abstract class ProjectState extends State implements Wireable
             ->whereNull('referenced_plan_id');
     }
 
+    /**
+     * @return array<string, Exists[]|string[]|string>
+     */
     public function approvalRules(): array
     {
         return [
@@ -199,7 +205,7 @@ abstract class ProjectState extends State implements Wireable
      * If the provided data is empty, it retrieves the model's attributes and populates additional
      * data such as related posts and attachments.
      *
-     * @param  array  $data  An optional array of data to validate. If empty, the model's attributes will be used.
+     * @param  array<string, mixed>  $data  An optional array of data to validate. If empty, the model's attributes will be used.
      * @return \Illuminate\Contracts\Validation\Validator The validator instance for the given data.
      */
     public function getValidator(array $data = [], ?User $user = null): \Illuminate\Contracts\Validation\Validator

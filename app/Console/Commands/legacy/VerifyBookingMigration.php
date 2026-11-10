@@ -187,6 +187,10 @@ class VerifyBookingMigration extends Command
         return $newRow->is_group ? 'group' : 'budget';
     }
 
+    /**
+     * @param  array<string, int>  $statusCounts
+     * @param  string[]  $fingerprintLines
+     */
     private function renderSummary(array $statusCounts, $old, $new, array $fingerprintLines): void
     {
         $this->newLine();
@@ -212,7 +216,8 @@ class VerifyBookingMigration extends Command
         $this->line('  fingerprint:          '.$this->fingerprint($fingerprintLines));
     }
 
-    /** Stable hash over per-title booking sums; identical pre/post unless bookings changed. */
+    /** Stable hash over per-title booking sums; identical pre/post unless bookings changed.
+     * @param string[] $lines */
     private function fingerprint(array $lines): string
     {
         sort($lines);

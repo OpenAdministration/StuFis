@@ -39,6 +39,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $source = $this->starting_point === 'clone' && $this->source_plan_id
@@ -53,6 +56,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         ];
     }
 
+    /**
+     * @return array<string, Closure(string $attribute, mixed $value, callable $fail): void[]|string[]|string[]>
+     */
     public function rules(): array
     {
         return [

@@ -17,7 +17,8 @@ use Livewire\Attributes\Url;
 
 uses(DatabaseTransactions::class);
 
-/** A plan with one bookable expense leaf; returns [plan, leaf]. */
+/** A plan with one bookable expense leaf; returns [plan, leaf].
+ * @return array<int, mixed> */
 function planWithLeaf(): array
 {
     $plan = BudgetPlan::create(['state' => Draft::class]);
@@ -32,6 +33,8 @@ function planWithLeaf(): array
 /**
  * A konto transaction, returned as ['id' => …, 'konto_id' => …]. The konto PK isn't
  * auto-increment, so we set the id explicitly and never read it back off the model.
+ *
+ * @return array<string, mixed>
  */
 function itemPayment(): array
 {

@@ -79,12 +79,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public int $version = 1;
 
+    /**
+     * @var array<mixed, array<string, Money|string|bool|null>>
+     */
     public array $posts;
 
     public array $existingAttachments = [];
 
     public array $newAttachments = [];
 
+    /**
+     * @var int[]
+     */
     public array $deletedAttachmentIds = [];
 
     /** Source attachment ids to physically duplicate into a copied project on save. */
@@ -750,7 +756,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // permissions
         $canUpdateBudget = Auth::user()->can('update-budget', $this->getProject());
         $canUpdateBudgetPlan = $canUpdateBudget
-            && collect($this->posts)->filter(fn ($post) => $post['readonly'])->isEmpty();
+            && collect($this->posts)->filter(fn (array $post): bool => $post['readonly'])->isEmpty();
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
         $hasTaxTitels = TaxBudget::where('plan_id', $this->budget_plan_id)->exists();

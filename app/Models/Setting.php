@@ -24,6 +24,9 @@ class Setting extends Model
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function defaults(): array
     {
         return [

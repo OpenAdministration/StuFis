@@ -117,6 +117,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         return $query->orderBy('position');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $fiscal_years = FiscalYear::all();

@@ -46,6 +46,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->authorize('view', $plan);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $plan = $this->plan();

@@ -48,6 +48,9 @@ class MigrateConfigToDatabase extends Command
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $config
+     */
     private function migrateLegalBases(array $config): void
     {
         $rechtsgrundlagen = $config['rechtsgrundlagen'] ?? [];
@@ -77,6 +80,9 @@ class MigrateConfigToDatabase extends Command
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $config
+     */
     private function migrateGremien(array $config): void
     {
         $gremien = $config['gremien'] ?? [];

@@ -14,6 +14,9 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
  */
 uses(DatabaseTransactions::class);
 
+/**
+ * @return array<int, mixed>
+ */
 function navParentAndAmendment(): array
 {
     $parent = BudgetPlan::create(['state' => Active::class, 'organization' => 'AStA']);

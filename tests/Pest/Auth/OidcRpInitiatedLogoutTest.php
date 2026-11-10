@@ -7,6 +7,8 @@ use App\Services\Auth\OidcClient;
 
 /**
  * Parse the query string of the URL afterLogout() redirects to.
+ *
+ * @return array<string, string|array<int|string, mixed[]|string>>
  */
 function logoutRedirectQuery(?string $endSessionEndpoint, array $config = []): array
 {

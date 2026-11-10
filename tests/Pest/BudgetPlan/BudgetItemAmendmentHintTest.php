@@ -18,7 +18,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
  */
 uses(DatabaseTransactions::class);
 
-/** An Active parent plan with one bookable leaf; returns [plan, leaf]. */
+/** An Active parent plan with one bookable leaf; returns [plan, leaf].
+ * @return array<int, mixed> */
 function hintParentAndLeaf(): array
 {
     $plan = BudgetPlan::factory()->create(['state' => Active::class]);

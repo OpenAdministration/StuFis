@@ -224,7 +224,7 @@ class OidcAuthService extends AuthService
             return null;
         }
 
-        if (empty($endpoint)) {
+        if (in_array($endpoint, [null, '', '0'], true)) {
             return null;
         }
 
@@ -240,6 +240,6 @@ class OidcAuthService extends AuthService
             $params['client_id'] = config('services.oidc.client_id');
         }
 
-        return $endpoint.(str_contains((string) $endpoint, '?') ? '&' : '?').http_build_query($params);
+        return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').http_build_query($params);
     }
 }

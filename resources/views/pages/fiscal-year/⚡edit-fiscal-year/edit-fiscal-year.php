@@ -95,6 +95,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         return $gaps;
     }
 
+    /**
+     * @return array<string, string[]|Closure(string $attribute, mixed $value, callable $fail): void[]|string[]>
+     */
     public function rules(): array
     {
         return [

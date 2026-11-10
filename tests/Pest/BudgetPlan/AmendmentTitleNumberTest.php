@@ -27,7 +27,8 @@ use Livewire\Livewire;
  */
 uses(DatabaseTransactions::class);
 
-/** An Active plan with one expense group A1 holding a single leaf A1.1 (100€). */
+/** An Active plan with one expense group A1 holding a single leaf A1.1 (100€).
+ * @return array<int, mixed> */
 function titleNumberBasePlan(): array
 {
     $plan = BudgetPlan::factory()->create(['state' => Active::class]);

@@ -19,6 +19,9 @@ class MoneySynth extends Synth
         return $target instanceof Money || $target instanceof \Money\Money;
     }
 
+    /**
+     * @return array<int, string|mixed[]>
+     */
     public function dehydrate(Money $target): array
     {
         return [$target->format(), []];

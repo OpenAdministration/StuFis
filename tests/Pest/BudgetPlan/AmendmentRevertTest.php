@@ -23,7 +23,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
  */
 uses(DatabaseTransactions::class);
 
-/** An Active parent plan with an expense group A1 and two leaves A1.1 (100€) / A1.2 (50€). */
+/** An Active parent plan with an expense group A1 and two leaves A1.1 (100€) / A1.2 (50€).
+ * @return array<int, mixed> */
 function nhhpRevertParent(): array
 {
     $plan = BudgetPlan::factory()->create(['state' => Active::class]);

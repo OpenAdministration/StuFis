@@ -50,6 +50,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         [$this->committedSort, $this->committedDir] = $this->nextSort($this->committedSort, $this->committedDir, $column);
     }
 
+    /**
+     * @return array<string, BudgetPlan|BudgetItem|Collection<int, stdClass>|Collection<int, array<string, mixed>>>
+     */
     public function with(): array
     {
         $plan = $this->plan();

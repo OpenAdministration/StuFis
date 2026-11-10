@@ -146,6 +146,9 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->legalBases = array_values($this->legalBases);
     }
 
+    /**
+     * @return array<string, array<mixed[], mixed>>
+     */
     protected function rules(): array
     {
         return [
@@ -179,6 +182,9 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         ];
     }
 
+    /**
+     * @return array<string, mixed[]|string>
+     */
     protected function messages(): array
     {
         return [

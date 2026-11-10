@@ -361,6 +361,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             ->with(['message' => $message]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $accounts = BankAccount::all();
@@ -383,6 +386,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      *
      * @var array<string> The given csv row numbers to prefill as string
      *
+     * @param  array<string, mixed>  $prefill
      * @return Collection<string> keys: the db column names / fillables of BankTransaction,
      *                            values: empty string or the prefills from
      */

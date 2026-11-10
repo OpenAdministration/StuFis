@@ -137,6 +137,8 @@ abstract class BudgetPlanState extends State implements Wireable
      * already-Active plan must never get stuck un-transitionable over legacy item data just
      * because it's being marked done. (Completed -> Active reactivation is a backward step and is
      * already exempt via isAdvancement() regardless of this override — see that method.)
+     *
+     * @return array<string, BudgetPlanItemRule[]|string>
      */
     public function itemRules(): array
     {

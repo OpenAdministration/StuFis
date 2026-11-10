@@ -331,6 +331,8 @@ class BudgetItem extends Model
      *
      * @see https://github.com/staudenmeir/laravel-adjacency-list#custom-paths
      * Usable to sort the whole tree by position
+     *
+     * @return array<int, array<string, string>>
      */
     public function getCustomPaths(): array
     {
