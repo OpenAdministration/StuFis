@@ -147,6 +147,49 @@ setup_profile() {
     echo "Wrote StuFis shell setup to $profile"
 }
 
+# Install bin/php.ini.example as the FastCGI php.ini of every Hostsharing domain whose
+# htdocs-ssl points at this checkout's public/. Hostsharing reads
+# ~/doms/<domain>/fastcgi-ssl/php.ini (fastcgi/ for plain http) and applies it only to newly
+# started PHP processes, so they are restarted when a file changed. An overwritten php.ini is
+# kept as php.ini.bak-<timestamp>. The doms directory can be overridden via STUFIS_DOMS_DIR.
+install_php_ini() {
+    local source; source="$(pwd)/bin/php.ini.example"
+    local public; public="$(pwd -P)/public"
+    local doms="${STUFIS_DOMS_DIR:-$HOME/doms}"
+    local found=0 changed=0 domain dir target
+
+    for domain in "$doms"/*/; do
+        [ "$(readlink -f "${domain}htdocs-ssl" 2>/dev/null)" = "$public" ] || continue
+        found=1
+        for dir in "${domain}fastcgi-ssl" "${domain}fastcgi"; do
+            [ -d "$dir" ] || continue
+            target="$dir/php.ini"
+            if [ -f "$target" ] && cmp -s "$source" "$target"; then
+                continue
+            fi
+            if [ -f "$target" ]; then
+                cp -p "$target" "$target.bak-$(date +%Y%m%d%H%M%S)"
+                diff -u "$target" "$source" >&2 || true
+            fi
+            cp "$source" "$target"
+            echo "Installed $target" >&2
+            changed=1
+        done
+    done
+
+    if [ "$found" -eq 0 ]; then
+        echo "Warning: no domain in $doms has htdocs-ssl pointing at $public; php.ini not installed." >&2
+        return 0
+    fi
+    if [ "$changed" -eq 1 ]; then
+        # Hostsharing's documented restart (killall -u $USER -r php); FastCGI starts fresh
+        # processes on the next request. Also hits a CLI php running right now (e.g. a cron
+        # schedule:run), which is why this only happens when the file actually changed.
+        pkill -u "$USER" -x 'php[0-9.]*' || true
+        echo "Restarted PHP processes so the new php.ini applies." >&2
+    fi
+}
+
 # Drop stale bootstrap caches and warm all production caches (config, events,
 # routes, views, blade-icons, …) via Laravel's optimize. Call this after the
 # code/config is in place (i.e. not during first-time setup). Frontend assets

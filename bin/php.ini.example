@@ -1,0 +1,29 @@
+; StuFiS PHP settings for web requests on Hostsharing.net (PHP via FastCGI).
+;
+; bin/stufis-php-ini installs this file as ~/doms/<domain>/fastcgi-ssl/php.ini (and
+; fastcgi/php.ini, if present); bin/stufis-setup and bin/stufis-update run it too. Change it
+; here in the repository: the installed copy is overwritten (with a backup) on the next run.
+;
+; Only differences from the distribution defaults (/etc/php/8.4/cgi/php.ini) belong here.
+; Comments must start with ';' (Hostsharing: '#' can break the file). The CLI (artisan,
+; cron, composer) does not read this file.
+
+; --- hardening ---------------------------------------------------------------------------
+allow_url_fopen = Off
+; Stops naive webshells only: proc_open stays allowed (the Belege-PDF runs pdflatex and qpdf
+; through it), so this is no containment. Every entry has no web call site or one guarded by
+; function_exists. Never add proc_open, getenv, ini_set, chmod, ignore_user_abort or curl_*:
+; each of them is called in web requests (Blade/Livewire compile, DATEV/Excel downloads, FinTS).
+disable_functions = show_source, highlight_file, system, passthru, shell_exec, exec, popen, phpinfo, dl, proc_nice, putenv, mail, symlink, link, opcache_get_status
+expose_php = Off
+display_errors = Off
+log_errors = On
+
+; --- uploads (OP#602) ----------------------------------------------------------------------
+; PHP is opened up to the application's hard cap (UPLOAD_MAX_SIZE, 40 MB); the actual
+; per-instance receipt limit is the admin setting expense.receipt.max_size_mb (default 12).
+upload_max_filesize = 40M
+; one whole save with several receipts; must stay above upload_max_filesize
+post_max_size = 100M
+; the Belege-PDF holds all receipts of an Abrechnung in memory while it is built
+memory_limit = 256M

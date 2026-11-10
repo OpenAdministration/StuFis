@@ -47,6 +47,10 @@ step "Installing dependencies"
 composer install --no-dev --optimize-autoloader
 npm ci
 
+# FastCGI php.ini from the new code (upload limits, hardening)
+step "Installing PHP configuration"
+install_php_ini
+
 step "Running database migrations"
 php artisan migrate --force
 

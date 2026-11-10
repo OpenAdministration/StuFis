@@ -91,3 +91,6 @@ exact release (detached HEAD); pass the next release tag to move it forward.
 
 Use `stufis-rebuild` to re-warm the production caches and rebuild assets without
 pulling or reinstalling dependencies (e.g. after a local config change).
+
+Use `stufis-php-ini` to (re)install `bin/php.ini.example` as the domain's FastCGI `php.ini`
+on its own; `stufis-setup` and `stufis-update` already do this.
