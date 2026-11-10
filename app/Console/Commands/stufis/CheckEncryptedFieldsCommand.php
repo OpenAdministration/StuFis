@@ -154,7 +154,10 @@ class CheckEncryptedFieldsCommand extends Command
                 continue;
             }
             $reflection = new \ReflectionClass($class);
-            if ($reflection->isAbstract() || ! $reflection->isSubclassOf(Model::class)) {
+            if ($reflection->isAbstract()) {
+                continue;
+            }
+            if (! $reflection->isSubclassOf(Model::class)) {
                 continue;
             }
             $classes[] = $class;

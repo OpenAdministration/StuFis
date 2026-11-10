@@ -154,8 +154,11 @@ class BudgetItem extends Model
      */
     public function blocksDeletion(): bool
     {
-        return ($this->bookings_count ?? $this->bookings()->count()) > 0
-            || ($this->project_posts_count ?? $this->projectPosts()->count()) > 0;
+        if (($this->bookings_count ?? $this->bookings()->count()) > 0) {
+            return true;
+        }
+
+        return ($this->project_posts_count ?? $this->projectPosts()->count()) > 0;
     }
 
     /**

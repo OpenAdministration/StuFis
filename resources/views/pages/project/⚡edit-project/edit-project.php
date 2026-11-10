@@ -571,7 +571,10 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // project's storage, leaving the source files untouched.
             foreach ($this->carryAttachmentIds as $sourceId) {
                 $source = ProjectAttachment::find($sourceId);
-                if ($source === null || ! Storage::exists($source->path)) {
+                if ($source === null) {
+                    continue;
+                }
+                if (! Storage::exists($source->path)) {
                     continue;
                 }
                 $extension = pathinfo((string) $source->path, PATHINFO_EXTENSION);

@@ -29,7 +29,10 @@ class AmendmentDeltaSummary
         $changes = $amendment->itemChanges()->with('budgetItem')->get();
         foreach ($changes as $change) {
             $item = $change->budgetItem;
-            if ($item === null || $item->is_group) {
+            if ($item === null) {
+                continue;
+            }
+            if ($item->is_group) {
                 continue;
             }
 

@@ -84,10 +84,12 @@ it('prerenders the maintenance page from every maintenance script', function ():
     foreach ($files as $file) {
         foreach (explode("\n", $file->getContents()) as $line) {
             $line = trim($line);
-
             // Only real invocations - the scripts also mention the command in comments
             // and in the fleet runner's warnings.
-            if (! str_contains($line, 'php artisan down') || str_starts_with($line, '#')) {
+            if (! str_contains($line, 'php artisan down')) {
+                continue;
+            }
+            if (str_starts_with($line, '#')) {
                 continue;
             }
 
