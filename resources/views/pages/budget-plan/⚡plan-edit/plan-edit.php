@@ -77,7 +77,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // its titles and metadata are frozen. Only the options of the Saldo tab (OP#652) stay
         // editable, so the editor still opens, but on that tab alone.
         $this->editable = $plan->isEditable();
-        $this->authorize($this->editable ? 'update' : 'updateOptions', $plan);
+        $this->authorize($this->editable ? 'update' : 'update-options', $plan);
         if (! $this->editable || ! in_array($this->tab, ['in', 'out', 'balance'], true)) {
             $this->tab = $this->editable ? 'in' : 'balance';
         }
@@ -305,7 +305,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         if ($property === 'estimated_opening_balance') {
             $plan = BudgetPlan::findOrFail($this->plan_id);
-            $this->authorize('updateOptions', $plan);
+            $this->authorize('update-options', $plan);
             $this->validate(['estimated_opening_balance' => ['nullable', 'string', new MoneyRule]]);
             $estimate = blank($this->estimated_opening_balance)
                 ? null
@@ -317,7 +317,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         if (str_starts_with($property, 'bank_account_ids')) {
             $plan = BudgetPlan::findOrFail($this->plan_id);
-            $this->authorize('updateOptions', $plan);
+            $this->authorize('update-options', $plan);
             // without a fiscal year there is no cut-off date to read the real balance at
             $ids = $plan->fiscal_year_id === null
                 ? []

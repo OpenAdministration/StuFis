@@ -62,11 +62,12 @@
                     @endif
                     @unless($plan->isAmendment())
                         {{-- OP#652: the editor's Saldo tab (Anfangsbestand, Konten/Kassen) stays editable in
-                             every state, unlike "Bearbeiten" above; an amendment reads its parent's --}}
-                        @can('updateOptions', $plan)
+                             every state, unlike "Bearbeiten" above; an amendment reads its parent's. Other finance
+                             users see it disabled, regular users not at all --}}
+                        @can('update-options', $plan)
                             <flux:menu.item icon="cog-6-tooth"
                                             :href="route('budget-plan.edit', ['plan_id' => $plan->id, 'tab' => 'balance'])" wire:navigate>{{ __('budget-plan.view.options') }}</flux:menu.item>
-                        @else
+                        @elsecan('finance', \App\Models\User::class)
                             <flux:tooltip :content="__('budget-plan.view.options-not-allowed')">
                                 <div>
                                     <flux:menu.item icon="cog-6-tooth" disabled>{{ __('budget-plan.view.options') }}</flux:menu.item>

@@ -469,14 +469,19 @@ it('offers the options in the view\'s actions, linking to the Saldo tab', functi
     'frozen' => [Active::class],
 ]);
 
-it('greys the options action out for everyone else', function (): void {
-    $this->actingAs(user());
+it('greys the options action out for other finance users and hides it from everyone else', function (string $actor, bool $shown): void {
+    $this->actingAs($actor());
     $plan = openingPlan(Active::class);
 
-    Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
-        ->assertSee(__('budget-plan.view.options-not-allowed'))
+    $view = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $plan->id])
         ->assertDontSee(route('budget-plan.edit', ['plan_id' => $plan->id, 'tab' => 'balance']), escape: false);
-});
+    $shown
+        ? $view->assertSee(__('budget-plan.view.options-not-allowed'))->assertSee(__('budget-plan.view.options'))
+        : $view->assertDontSee(__('budget-plan.view.options-not-allowed'))->assertDontSee(__('budget-plan.view.options'));
+})->with([
+    'cash officer: disabled with a reason' => ['cashOfficer', true],
+    'regular user: hidden' => ['user', false],
+]);
 
 it('prints an IBAN in groups of four', function (): void {
     expect(new BankAccount(['iban' => 'DE89370400440532013000'])->formattedIban())->toBe('DE89 3704 0044 0532 0130 00')

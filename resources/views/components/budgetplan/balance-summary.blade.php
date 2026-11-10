@@ -24,7 +24,7 @@
     $openingEstimated = $actual === null && $estimated !== null;
 
     // a plan without any Anfangsbestand: whoever may set it gets the way there
-    $optionsUrl = $opening !== null && $openingInEffect === null && auth()->user()?->can('updateOptions', $opening->plan())
+    $optionsUrl = $opening !== null && $openingInEffect === null && auth()->user()?->can('update-options', $opening->plan())
         ? route('budget-plan.edit', ['plan_id' => $opening->plan()->id, 'tab' => 'balance'])
         : null;
 
