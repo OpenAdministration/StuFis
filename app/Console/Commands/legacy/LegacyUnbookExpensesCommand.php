@@ -7,6 +7,7 @@ use App\Models\Legacy\ExpenseReceipt;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Database\Query\Builder;
 
 #[Description('Reset state of expenses that are not in the booking list to ok')]
 #[Signature('legacy:unbook-expenses')]
@@ -23,7 +24,7 @@ class LegacyUnbookExpensesCommand extends Command
 
         $unbookedReciepts = ExpenseReceipt::query()
             ->whereNotIn('id', $bookedRecieptIds)
-            ->whereHas('expense', function ($query): void {
+            ->whereHas('expense', function (Builder $query): void {
                 $query->where('state', 'like', 'booked%');
             })
             ->get();

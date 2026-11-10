@@ -39,11 +39,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[WithoutTimestamps]
 class LegacyBudgetItem extends Model
 {
+    /**
+     * @return HasMany<Booking, $this>
+     */
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'titel_id');
     }
 
+    /**
+     * @return BelongsTo<LegacyBudgetGroup, $this>
+     */
     public function budgetGroup(): BelongsTo
     {
         return $this->belongsTo(LegacyBudgetGroup::class, 'hhpgruppen_id');

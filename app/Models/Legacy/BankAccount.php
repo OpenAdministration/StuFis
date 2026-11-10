@@ -88,6 +88,9 @@ class BankAccount extends Model
         return trim(chunk_split(str_replace(' ', '', $this->iban), 4, ' '));
     }
 
+    /**
+     * @return HasMany<BankTransaction, $this>
+     */
     public function bankTransactions(): HasMany
     {
         return $this->hasMany(BankTransaction::class, 'konto_id');

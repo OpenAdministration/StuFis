@@ -46,11 +46,17 @@ class ExpenseReceipt extends Model
 {
     use HasFactory;
 
+    /**
+     * @return HasMany<ExpenseReceiptPost, $this>
+     */
     public function posts(): HasMany
     {
         return $this->hasMany(ExpenseReceiptPost::class, 'beleg_id');
     }
 
+    /**
+     * @return BelongsTo<Expense, $this>
+     */
     public function expense(): BelongsTo
     {
         return $this->belongsTo(Expense::class, 'auslagen_id');

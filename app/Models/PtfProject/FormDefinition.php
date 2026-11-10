@@ -47,6 +47,9 @@ class FormDefinition extends Model
 {
     use HasFactory;
 
+    /**
+     * @return HasMany<FormField, $this>
+     */
     public function fields(): HasMany
     {
         return $this->hasMany(FormField::class, 'form_definition_id');

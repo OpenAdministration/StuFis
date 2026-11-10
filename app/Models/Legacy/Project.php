@@ -118,16 +118,25 @@ class Project extends Model
         ];
     }
 
+    /**
+     * @return HasMany<Expense, $this>
+     */
     public function expenses(): HasMany
     {
         return $this->hasMany(Expense::class, 'projekt_id', 'id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'creator_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function stateCreator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'stateCreator_id');
@@ -135,6 +144,8 @@ class Project extends Model
 
     /**
      * The project this one was created from (via "copy" or "leftovers").
+     *
+     * @return BelongsTo<Project, $this>
      */
     public function sourceProject(): BelongsTo
     {
@@ -143,6 +154,8 @@ class Project extends Model
 
     /**
      * Projects created from this one (via "copy" or "leftovers").
+     *
+     * @return HasMany<Project, $this>
      */
     public function derivedProjects(): HasMany
     {
@@ -156,6 +169,8 @@ class Project extends Model
 
     /**
      * Get the ordered posts associated with the project.
+     *
+     * @return HasMany<ProjectPost, $this>
      */
     public function posts(): HasMany
     {
@@ -167,6 +182,9 @@ class Project extends Model
         return $this->throughPosts()->hasExpensePosts();
     }
 
+    /**
+     * @return HasMany<ProjectAttachment, $this>
+     */
     public function attachments(): HasMany
     {
         return $this->hasMany(ProjectAttachment::class, 'projekt_id', 'id');

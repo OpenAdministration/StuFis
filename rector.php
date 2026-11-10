@@ -24,6 +24,7 @@ return RectorConfig::configure()
     ->withSets([
         LaravelSetList::LARAVEL_CODE_QUALITY,
         LaravelSetList::LARAVEL_COLLECTION,
+        LaravelSetList::LARAVEL_TYPE_DECLARATIONS,
     ])
     ->withPaths([
         __DIR__.'/app',

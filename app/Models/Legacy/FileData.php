@@ -34,6 +34,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[WithoutTimestamps]
 class FileData extends Model
 {
+    /**
+     * @return HasMany<FileInfo, $this>
+     */
     public function fileInfo(): HasMany
     {
         return $this->hasMany(FileInfo::class, 'data');

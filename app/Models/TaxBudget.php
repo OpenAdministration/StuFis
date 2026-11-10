@@ -86,11 +86,17 @@ class TaxBudget extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<BudgetPlan, $this>
+     */
     public function budgetPlan(): BelongsTo
     {
         return $this->belongsTo(BudgetPlan::class, 'plan_id');
     }
 
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetTitle(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'budget_id');

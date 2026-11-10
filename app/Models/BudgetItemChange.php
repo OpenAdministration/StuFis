@@ -54,11 +54,17 @@ class BudgetItemChange extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<BudgetPlan, $this>
+     */
     public function amendmentPlan(): BelongsTo
     {
         return $this->belongsTo(BudgetPlan::class, 'budget_plan_id');
     }
 
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'budget_item_id');

@@ -12,6 +12,7 @@ use App\Models\Legacy\LegacyBudgetPlan;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\BudgetPlanState;
 use App\States\BudgetPlan\Draft;
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -72,7 +73,7 @@ class BudgetPlanConverter
         $maxId = 0;
 
         foreach ($legacyPlans as $plan) {
-            $planMaxId = LegacyBudgetItem::whereHas('budgetGroup', function ($query) use ($plan): void {
+            $planMaxId = LegacyBudgetItem::whereHas('budgetGroup', function (Builder $query) use ($plan): void {
                 $query->where('hhp_id', $plan->id);
             })->max('id');
 

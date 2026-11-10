@@ -73,6 +73,9 @@ class BankTransaction extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<BankAccount, $this>
+     */
     public function account(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class, 'konto_id');
@@ -86,6 +89,8 @@ class BankTransaction extends Model
      * Eloquent builds eager-load constraints, so BankTransaction::with('bookings') silently
      * returns empty results. Use lazy access ($transaction->bookings) until composite-key
      * relation support (e.g. awobaz/compoships) is added in the overhaul.
+     *
+     * @return HasMany<Booking, $this>
      */
     public function bookings(): HasMany
     {

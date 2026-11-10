@@ -59,19 +59,25 @@ class ProjectPost extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Project, $this>
+     */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'projekt_id', 'id');
     }
 
     /**
-     * @return HasMany all expense receipt posts for this project post
+     * @return HasMany<ExpenseReceiptPost, $this> all expense receipt posts for this project post
      */
     public function expensePosts(): HasMany
     {
         return $this->hasMany(ExpenseReceiptPost::class, 'projekt_posten_id');
     }
 
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'titel_id');

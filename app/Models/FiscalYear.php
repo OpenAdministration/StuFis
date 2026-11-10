@@ -27,7 +27,8 @@ class FiscalYear extends Model
         ];
     }
 
-    /** Original plans only — amendments are rendered nested under their parent, not as siblings. */
+    /** Original plans only — amendments are rendered nested under their parent, not as siblings.
+     * @return HasMany<BudgetPlan, $this> */
     public function budgetPlans(): HasMany
     {
         return $this->hasMany(BudgetPlan::class)->original();

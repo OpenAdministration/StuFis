@@ -41,6 +41,9 @@ class ActorSocial extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<Actor, $this>
+     */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(Actor::class);

@@ -69,6 +69,8 @@ class FintsInstitute extends Model
     /**
      * The bank accesses configured for this institute. Their existence is what keeps
      * `--prune` from dropping an institute that is actually in use.
+     *
+     * @return HasMany<BankAccountCredential, $this>
      */
     public function credentials(): HasMany
     {

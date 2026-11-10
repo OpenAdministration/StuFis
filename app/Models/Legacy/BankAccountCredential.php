@@ -46,12 +46,17 @@ class BankAccountCredential extends Model
 {
     /**
      * The bank this access belongs to, straight from the synced bank list.
+     *
+     * @return BelongsTo<FintsInstitute, $this>
      */
     public function institute(): BelongsTo
     {
         return $this->belongsTo(FintsInstitute::class, 'blz', 'blz');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');

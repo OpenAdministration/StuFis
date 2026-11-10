@@ -117,6 +117,8 @@ class BudgetItem extends Model
      * Bookings recorded against this item. Wired by titel_id == budget_item.id, which holds
      * for converted leaf items because the conversion preserves their legacy ids. Only
      * bookable (leaf) items ever carry bookings — see isBookable().
+     *
+     * @return HasMany<Booking, $this>
      */
     public function bookings(): HasMany
     {
@@ -132,6 +134,8 @@ class BudgetItem extends Model
      * Project posts planned against this item — the inverse of ProjectPost::budgetItem(). Like
      * bookings, `projektposten.titel_id` is a RESTRICT foreign key onto budget_item, so a merely
      * planned post keeps a title from being deleted just as a booking does.
+     *
+     * @return HasMany<ProjectPost, $this>
      */
     public function projectPosts(): HasMany
     {
@@ -154,6 +158,9 @@ class BudgetItem extends Model
             || ($this->project_posts_count ?? $this->projectPosts()->count()) > 0;
     }
 
+    /**
+     * @return BelongsTo<BudgetPlan, $this>
+     */
     public function budgetPlan(): BelongsTo
     {
         return $this->belongsTo(BudgetPlan::class, 'budget_plan_id');
@@ -163,13 +170,16 @@ class BudgetItem extends Model
      * The change rows amendments have drafted against this item — several amendments may touch
      * the same item at once. An `add` row only surfaces here once its amendment was applied and
      * the new item got rehomed onto this plan.
+     *
+     * @return HasMany<BudgetItemChange, $this>
      */
     public function amendmentChanges(): HasMany
     {
         return $this->hasMany(BudgetItemChange::class, 'budget_item_id');
     }
 
-    /** The plan this item "mounts" (only set for mount items). */
+    /** The plan this item "mounts" (only set for mount items).
+     * @return BelongsTo<BudgetPlan, $this> */
     public function referencedPlan(): BelongsTo
     {
         return $this->belongsTo(BudgetPlan::class, 'referenced_plan_id');
@@ -295,6 +305,9 @@ class BudgetItem extends Model
         return $this->value ?? Money::EUR(0);
     }
 
+    /**
+     * @return HasMany<BudgetItem, $this>
+     */
     public function orderedChildren(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id')->orderBy('position', 'asc')->orderBy('id');

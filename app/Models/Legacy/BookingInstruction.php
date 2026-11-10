@@ -55,11 +55,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[WithoutTimestamps]
 class BookingInstruction extends Model
 {
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'titel_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

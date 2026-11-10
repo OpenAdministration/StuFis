@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Spatie\ModelStates\HasStates;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 
@@ -98,7 +99,7 @@ class BudgetPlan extends Model
     }
 
     /**
-     * @return HasMany<BudgetItem> returns all budget items of this plan flattend
+     * @return HasMany<BudgetItem, $this> returns all budget items of this plan flattend
      */
     public function budgetItems(): HasMany
     {
@@ -137,19 +138,22 @@ class BudgetPlan extends Model
         return $this->hasMany(BudgetItem::class)->whereNull('parent_id');
     }
 
-    /** The plan this amendment supplements (null for an original plan). */
+    /** The plan this amendment supplements (null for an original plan).
+     * @return BelongsTo<BudgetPlan, $this> */
     public function parentPlan(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_plan_id');
     }
 
-    /** This plan's own amendments, if any. */
+    /** This plan's own amendments, if any.
+     * @return HasMany<BudgetPlan, $this> */
     public function amendments(): HasMany
     {
         return $this->hasMany(self::class, 'parent_plan_id');
     }
 
-    /** The delta rows drafted against this plan (only meaningful when this IS an amendment). */
+    /** The delta rows drafted against this plan (only meaningful when this IS an amendment).
+     * @return HasMany<BudgetItemChange, $this> */
     public function itemChanges(): HasMany
     {
         return $this->hasMany(BudgetItemChange::class);
@@ -387,12 +391,17 @@ class BudgetPlan extends Model
     /**
      * The Konten/Kassen whose real balance at the fiscal year's start replaces the estimated
      * Anfangsbestand once the fiscal year has begun (OP#652, see OpeningBalance).
+     *
+     * @return BelongsToMany<BankAccount, $this, Pivot>
      */
     public function bankAccounts(): BelongsToMany
     {
         return $this->belongsToMany(BankAccount::class, 'budget_plan_bank_account', 'budget_plan_id', 'konto_type_id');
     }
 
+    /**
+     * @return BelongsTo<FiscalYear, $this>
+     */
     public function fiscalYear(): BelongsTo
     {
         return $this->belongsTo(FiscalYear::class);

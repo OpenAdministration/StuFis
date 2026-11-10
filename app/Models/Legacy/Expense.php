@@ -77,11 +77,17 @@ class Expense extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<Project, $this>
+     */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'projekt_id');
     }
 
+    /**
+     * @return HasMany<ExpenseReceipt, $this>
+     */
     public function receipts(): HasMany
     {
         return $this->hasMany(ExpenseReceipt::class, 'auslagen_id');

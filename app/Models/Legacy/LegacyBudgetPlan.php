@@ -40,6 +40,9 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
 #[WithoutTimestamps]
 class LegacyBudgetPlan extends Model
 {
+    /**
+     * @return HasMany<LegacyBudgetGroup, $this>
+     */
     public function budgetGroups(): HasMany
     {
         return $this->hasMany(LegacyBudgetGroup::class, 'hhp_id');

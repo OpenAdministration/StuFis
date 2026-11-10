@@ -53,21 +53,33 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 #[WithoutTimestamps]
 class Booking extends Model
 {
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'titel_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<ExpenseReceiptPost, $this>
+     */
     public function expensesReceiptPost(): BelongsTo
     {
         return $this->belongsTo(ExpenseReceiptPost::class, 'beleg_id');
     }
 
+    /**
+     * @return HasOneThrough<ExpenseReceipt, ExpenseReceiptPost, $this>
+     */
     public function expenseReceipt(): HasOneThrough
     {
         return $this->hasOneThrough(ExpenseReceipt::class, ExpenseReceiptPost::class, 'beleg_id', 'id');
@@ -87,6 +99,8 @@ class Booking extends Model
      * when Eloquent builds eager-load constraints, so Booking::with('bankTransaction')
      * silently returns empty results. Use lazy access ($booking->bankTransaction) until
      * composite-key relation support (e.g. awobaz/compoships) is added in the overhaul.
+     *
+     * @return BelongsTo<BankTransaction, $this>
      */
     public function bankTransaction(): BelongsTo
     {

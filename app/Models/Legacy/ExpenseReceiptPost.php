@@ -41,11 +41,17 @@ class ExpenseReceiptPost extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<ExpenseReceipt, $this>
+     */
     public function expensesReceipt(): BelongsTo
     {
         return $this->belongsTo(ExpenseReceipt::class, 'beleg_id', 'id');
     }
 
+    /**
+     * @return HasMany<Booking, $this>
+     */
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'beleg_id')->where('beleg_type', 'belegposten');

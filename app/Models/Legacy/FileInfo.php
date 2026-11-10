@@ -46,6 +46,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[WithoutTimestamps]
 class FileInfo extends Model
 {
+    /**
+     * @return BelongsTo<FileData, $this>
+     */
     public function fileData(): BelongsTo
     {
         return $this->belongsTo(FileData::class, 'data');
