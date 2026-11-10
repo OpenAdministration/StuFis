@@ -28,9 +28,6 @@ class ExactlyOneZeroMoneyRule implements DataAwareRule, ValidationRule
         protected string $otherField,
     ) {}
 
-    /**
-     * @return $this
-     */
     public function setData(array $data): static
     {
         $this->data = $data;

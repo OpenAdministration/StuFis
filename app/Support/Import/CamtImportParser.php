@@ -124,7 +124,7 @@ class CamtImportParser
         $isCredit = $entry->getCreditDebitIndicator() !== 'DBIT';
         $party = $this->counterparty($detail, $isCredit);
 
-        $row = [
+        return [
             'date' => $bookingDate?->format('Y-m-d') ?? '',
             'valuta' => $valueDate?->format('Y-m-d') ?? '',
             'type' => $this->bookingCode($entry),
@@ -141,8 +141,6 @@ class CamtImportParser
             'saldo' => '', // left empty: computed row-by-row in the component's save()
             'comment' => '',
         ];
-
-        return $row;
     }
 
     private function counterparty(?EntryTransactionDetail $detail, bool $isCredit): ?RelatedPartyTypeInterface

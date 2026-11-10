@@ -42,17 +42,17 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * @var string|null IBAN the CAMT statement belongs to, for the account sanity check
      */
-    public $statementIban = null;
+    public $statementIban;
 
     /**
      * @var string|null opening balance reported by a CAMT statement, for the end-to-end check
      */
-    public $openingBalance = null;
+    public $openingBalance;
 
     /**
      * @var string|null closing balance reported by a CAMT statement, for the end-to-end check
      */
-    public $closingBalance = null;
+    public $closingBalance;
 
     /**
      * @var string which separator to use to parse the csv file

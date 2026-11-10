@@ -31,7 +31,7 @@ class ContinuityRule implements ValidationRule
             return;
         }
 
-        if (bccomp((string) $this->latestSaldo, (string) $this->openingBalance, 2) !== 0) {
+        if (bccomp($this->latestSaldo, $this->openingBalance, 2) !== 0) {
             $fail(__('konto.camt-continuity-mismatch', ['db' => Money::EUR($this->latestSaldo), 'statement' => Money::EUR($this->openingBalance)]));
         }
     }
