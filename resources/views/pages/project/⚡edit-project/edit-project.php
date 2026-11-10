@@ -3,6 +3,7 @@
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\ChatMessageType;
+use App\Models\FiscalYear;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\ExpenseReceiptPost;
 use App\Models\Legacy\Project;
@@ -731,7 +732,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // Newest plan first: the plan a user is picking is almost always the current
         // or an upcoming one, so it belongs at the top of the listbox rather than
         // behind years of finished plans.
-        $budgetPlans = BudgetPlan::orderByDesc('start_date')->get();
+        $budgetPlans = BudgetPlan::orderByDesc(
+            FiscalYear::select('start_date')->whereColumn('fiscal_year.id', 'budget_plan.fiscal_year_id')
+        )->orderByDesc('id')->get();
         // settings
         $protocolLinkSetting = Setting::get('project.protocol_url');
         // permissions
