@@ -11,8 +11,20 @@ are manual.
 3. log in via ssh
 
 ```bash
-git clone git@github.com:OpenAdministration/StuFis.git
+git clone https://github.com/OpenAdministration/StuFis.git
 cd StuFis
+```
+
+Clone over **HTTPS**, not SSH. StuFiS is a public repository, so fetching needs no
+credentials at all — which is what lets an unattended deployment work. An SSH
+remote would require either agent forwarding (impossible for an automated deploy,
+see below) or a deploy key per instance to manage. Instances only ever fetch;
+nothing deploys *from* them.
+
+Existing instances still on an SSH remote can be switched in place:
+
+```bash
+git remote set-url origin https://github.com/OpenAdministration/StuFis.git
 ```
 
 ## 2. Flux Pro credentials
@@ -20,6 +32,24 @@ cd StuFis
 StuFiS depends on the paid Flux UI components, so Composer needs your license.
 Add your `auth.json` (from https://fluxui.dev) to the project root **before**
 running setup — otherwise `composer install` fails.
+
+Add a GitHub token to the same file while you are there:
+
+```json
+{
+  "http-basic":   { "composer.fluxui.dev": { "username": "...", "password": "..." } },
+  "github-oauth": { "github.com": "<token>" }
+}
+```
+
+Composer fetches over a hundred GitHub-hosted packages, and unauthenticated
+requests are capped at 60/hour **per IP** — an IP you share with other Hostsharing
+customers. Without a token, `composer install` fails intermittently for reasons
+that have nothing to do with your instance. A classic PAT with **no scopes**
+selected is enough: the repository is public, so the token only needs to raise
+the rate limit, not grant access. `auth.json` is gitignored; never commit it, and
+do not pass the token through `stufis-fleet exec`, which would record it in the
+deploy logs.
 
 ## 3. Run the setup script
 
@@ -71,25 +101,29 @@ In hs-admin set the default PHP to `/usr/lib/cgi-bin/php8.4`, options
 
 ## 6. PHP configuration
 
-Hostsharing reads a per-domain `php.ini` from the domain's fastcgi directory, and
-only values differing from the system default belong in it. StuFiS ships a
-template with the ones it needs — room for attachment and Beleg uploads, a
-`max_input_vars` the legacy budget forms do not blow through, and an opcache
-tuned for in-place deployments:
+Hostsharing's system defaults are too tight for StuFiS — uploads cap out at 2 MB
+and there is no opcache. The per-domain override is the only php.ini an instance
+can write, and `bin/templates/php.ini` is the version StuFiS expects:
 
 ```bash
-cp ~/StuFis/bin/templates/php.ini ~/doms/<domain>/fastcgi-ssl/php.ini
-killall -u "$USER" php8.4
+artisan stufis:php-ini --restart
 ```
 
-FastCGI processes keep their configuration for their whole lifetime, so the
-`killall` is what actually applies the change — editing the file alone does
-nothing to the processes already running.
+This copies the template into `fastcgi/` and `fastcgi-ssl/` of every domain whose
+document root points at this checkout, backing up anything that was there before.
+Run it again after any update that changed the template — `--dry-run` shows what
+would change, `--domain=<domain>` targets one domain on a multi-domain webspace,
+and `--all` covers every domain regardless of what it serves.
 
-This configures the **web** requests only. `artisan`, `composer` and
-`stufis-update` run through the CLI binary, which reads its own
-`/etc/php/8.4/cli/php.ini`; use `php8.4 -d memory_limit=...` when a CLI job needs
-more than that allows.
+`--restart` is what makes the settings live: a FastCGI process keeps the
+configuration it started with for its whole lifetime, so without it nothing
+changes until the running processes are replaced (`pkill -u "$USER" '^php'`).
+In-flight requests are dropped, so do it at a quiet moment. The same is worth
+doing after a deployment, since long-lived processes also carry an opcache and a
+realpath cache filled from the previous release.
+
+Read `bin/templates/php.ini` before editing it — every value is commented with
+why it is set the way it is.
 
 ## 7. Finish
 

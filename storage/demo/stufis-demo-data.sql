@@ -1008,9 +1008,6 @@ INSERT INTO `demo__konto` (`id`, `konto_id`, `date`, `valuta`, `type`, `empf_iba
 (75,1,'2024-11-15','2024-11-15','GUTSCHR. UEBERWEISUNG','DE02500105170137075030','INGDDEFF','Hostsharing',0,-80.00,109175.00,'IP-25-26-A78 - November - Hosting','Umsatz gebucht','none');
 /*!40000 ALTER TABLE `demo__konto` ENABLE KEYS */;
 
-/*!40000 ALTER TABLE `demo__konto_bank` DISABLE KEYS */;
-/*!40000 ALTER TABLE `demo__konto_bank` ENABLE KEYS */;
-
 /*!40000 ALTER TABLE `demo__konto_credentials` DISABLE KEYS */;
 /*!40000 ALTER TABLE `demo__konto_credentials` ENABLE KEYS */;
 
