@@ -6,7 +6,6 @@ use Eloquent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -90,12 +89,5 @@ class ProjectAttachment extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'projekt_id', 'id');
-    }
-
-    protected function humanSize(): Attribute
-    {
-        return Attribute::make(get: fn (): Attribute => Attribute::make(
-            get: fn (): string => $this->attributes['size'] / 1024 .'MB',
-        ));
     }
 }
