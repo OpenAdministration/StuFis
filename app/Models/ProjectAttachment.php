@@ -1,9 +1,7 @@
 <?php
 
-namespace App\Models\Legacy;
+namespace App\Models;
 
-use App\Models\Project;
-use Database\Factories\ProjectAttachmentFactory;
 use Eloquent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -24,7 +22,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  *
- * @method static ProjectAttachmentFactory factory($count = null, $state = [])
  * @method static Builder|ProjectAttachment newModelQuery()
  * @method static Builder|ProjectAttachment newQuery()
  * @method static Builder|ProjectAttachment query()

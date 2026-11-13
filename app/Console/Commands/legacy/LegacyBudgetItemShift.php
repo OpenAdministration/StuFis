@@ -4,7 +4,7 @@ namespace App\Console\Commands\legacy;
 
 use App\Models\Legacy\Booking;
 use App\Models\Legacy\LegacyBudgetItem;
-use App\Models\Legacy\ProjectPost;
+use App\Models\ProjectPost;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;

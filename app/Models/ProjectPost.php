@@ -1,10 +1,9 @@
 <?php
 
-namespace App\Models\Legacy;
+namespace App\Models;
 
+use App\Models\Legacy\ExpenseReceiptPost;
 use App\Events\UpdatingModel;
-use App\Models\BudgetItem;
-use App\Models\Project;
 use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
@@ -16,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * App\Models\Legacy\ProjectPost
+ * App\Models\ProjectPost
  *
  * @property int $id
  * @property int $projekt_id

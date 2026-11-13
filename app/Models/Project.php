@@ -4,8 +4,6 @@ namespace App\Models;
 
 use App\Events\UpdatingModel;
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\ProjectAttachment;
-use App\Models\Legacy\ProjectPost;
 use App\States\Project\ProjectState;
 use Carbon\Carbon;
 use Cknow\Money\Money;

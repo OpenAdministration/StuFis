@@ -6,7 +6,6 @@ use App\Models\Collections\BudgetItemCollection;
 use App\Models\Enums\BudgetItemKind;
 use App\Models\Enums\BudgetType;
 use App\Models\Legacy\Booking;
-use App\Models\Legacy\ProjectPost;
 use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Database\Factories\BudgetItemFactory;
