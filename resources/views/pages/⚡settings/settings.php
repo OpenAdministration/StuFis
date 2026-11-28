@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Project;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use App\Models\Setting;
 use App\Models\User;
 use Flux\Flux;

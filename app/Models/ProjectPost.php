@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Models\Legacy\ExpenseReceiptPost;
 use App\Events\UpdatingModel;
+use App\Models\Legacy\ExpenseReceiptPost;
 use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
