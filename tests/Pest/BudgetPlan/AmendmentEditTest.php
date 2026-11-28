@@ -798,3 +798,39 @@ it('stops writing from an editor left open after the amendment left Draft', func
     expect(BudgetItemChange::where('budget_plan_id', $amendment->id)->exists())->toBeFalse()
         ->and($amendment->fresh()->justification)->toBeNull();
 })->with(['items.{leaf}.value', 'justification']);
+
+it('converts an added budget line into a group and back once it is empty (OP#596)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $lw = nhhpEditComponent($parent, $amendment)->call('addBudget', $group->id);
+    $added = BudgetItem::where('budget_plan_id', $amendment->id)->sole();
+    $added->update(['value' => Money::EUR(4200)]);
+
+    $lw->call('convertToGroup', $added->id);
+
+    // like ⚡plan-edit: the line's value moves onto an auto-added first child, drafted as an `add`
+    $child = BudgetItem::where('parent_id', $added->id)->sole();
+    expect($added->fresh()->is_group)->toBeTruthy()
+        ->and((int) $child->value->getAmount())->toBe(4200)
+        ->and($child->budget_plan_id)->toBe($amendment->id)
+        ->and(BudgetItemChange::where('budget_item_id', $child->id)->sole()->action)->toBe(BudgetItemChangeAction::Add);
+
+    $lw->call('convertToBudget', $added->id);
+    expect($added->fresh()->is_group)->toBeTruthy(); // still has a child
+
+    BudgetItemChange::where('budget_item_id', $child->id)->delete();
+    $child->delete();
+    $lw->call('convertToBudget', $added->id);
+    expect($added->fresh()->is_group)->toBeFalsy();
+});
+
+it('refuses to change the kind of a base title (OP#596)', function (string $method): void {
+    $this->actingAs(budgetManager());
+    [$parent, , $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)->call($method, $leaf->id)->assertForbidden();
+
+    expect($leaf->fresh()->is_group)->toBeFalsy();
+})->with(['convertToGroup', 'convertToBudget']);

@@ -19,12 +19,21 @@ use Livewire\Component;
  * ⚡plan-edit, opening the picker and every pick in it re-rendered the whole editor tree behind it.
  * Here the row menu arms it with a browser event and the pick is bound deferred, so the editor
  * renders exactly once — after an actual mount, when it is told to reload.
+ *
+ * ⚡amendment-edit uses it too (OP#596), passing $amendmentId: there only the amendment's own
+ * additions can become a mount, and they are written directly like any other change to them.
+ * Candidates and the cycle check still run against the parent plan, because that is where the
+ * mount ends up once the amendment is applied.
  */
 class MountPlanModal extends Component
 {
-    /** The plan being edited. */
+    /** The plan being edited (the parent plan, when this sits in ⚡amendment-edit). */
     #[Locked]
     public int $planId;
+
+    /** The amendment being drafted, when this sits in ⚡amendment-edit; null in the plan editor. */
+    #[Locked]
+    public ?int $amendmentId = null;
 
     /** The item being turned into a mount, or null while the picker is disarmed. */
     #[Locked]
@@ -124,12 +133,14 @@ class MountPlanModal extends Component
     /**
      * The item id arrives from the browser, so it is pinned to the plan this picker edits: the user
      * must be allowed to update that plan, it must still be editable, and the item must live on it.
+     * In an amendment that is the amendment itself, so a base item can never be mounted from there.
      */
     private function authorizeItem(int $itemId): void
     {
-        $plan = BudgetPlan::findOrFail($this->planId);
-        $this->authorize('update', $plan);
-        abort_unless($plan->isEditable(), 403);
-        abort_unless(BudgetItem::whereKey($itemId)->where('budget_plan_id', $this->planId)->exists(), 404);
+        $editedPlan = BudgetPlan::findOrFail($this->amendmentId ?? $this->planId);
+        $this->authorize('update', $editedPlan);
+        abort_unless($editedPlan->isEditable(), 403);
+        abort_if($this->amendmentId !== null && $editedPlan->parent_plan_id !== $this->planId, 404);
+        abort_unless(BudgetItem::whereKey($itemId)->where('budget_plan_id', $editedPlan->id)->exists(), 404);
     }
 }

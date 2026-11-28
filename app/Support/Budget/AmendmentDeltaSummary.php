@@ -36,10 +36,14 @@ class AmendmentDeltaSummary
                 continue;
             }
 
+            // a mount's figure is the referenced plan's live total — its stored `value` is a leftover
+            // from before it became a mount (OP#596: an added title can be turned into one)
+            $itemValue = $item->isMount() ? $item->effectiveValue() : ($item->value ?? Money::EUR(0));
+
             $delta = match ($change->action) {
                 BudgetItemChangeAction::Modify => $this->modifyDelta($change),
-                BudgetItemChangeAction::Add => $item->value ?? Money::EUR(0),
-                BudgetItemChangeAction::Delete => Money::EUR(0)->subtract($item->value ?? Money::EUR(0)),
+                BudgetItemChangeAction::Add => $itemValue,
+                BudgetItemChangeAction::Delete => Money::EUR(0)->subtract($itemValue),
             };
 
             if ($item->budget_type === BudgetType::INCOME) {

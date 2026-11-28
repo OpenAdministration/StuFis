@@ -5,6 +5,7 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemKind;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
+use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
@@ -254,4 +255,38 @@ it('refuses the mount picker once the plan is no longer editable, at arming and 
     Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
         ->dispatch('mount-plan', itemId: $root->id)
         ->assertForbidden();
+});
+
+it('mounts a title added in an amendment, but never a base title (OP#596)', function (): void {
+    $this->actingAs(budgetManager());
+    $parent = BudgetPlan::factory()->create(['state' => Active::class]);
+    $base = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+    $amendment = BudgetPlan::create([
+        'state' => Draft::class, 'fiscal_year_id' => $parent->fiscal_year_id, 'parent_plan_id' => $parent->id,
+    ]);
+    $added = $amendment->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 1, 'short_name' => 'E2',
+        'value' => Money::EUR(9900),
+    ]);
+    $sub = planWithIncome(500);
+    $sub->update(['fiscal_year_id' => $parent->fiscal_year_id]);
+
+    $modal = Livewire::test(MountPlanModal::class, ['planId' => $parent->id, 'amendmentId' => $amendment->id])
+        ->dispatch('mount-plan', itemId: $added->id);
+    // the parent plan is never a candidate: once applied, the mount would reference its own plan
+    expect(collect($modal->viewData('candidates'))->pluck('id'))->toContain($sub->id)->not->toContain($parent->id);
+
+    $modal->set('referencedPlanId', $sub->id)->call('convertToMount')->assertDispatched('budget-item-mounted');
+    expect($added->fresh()->referenced_plan_id)->toBe($sub->id);
+
+    // the editor shows the mount like ⚡plan-edit: linked plan label and its rolled-up total
+    Livewire::test('pages::budget-plan.amendment-edit', ['plan_id' => $parent->id, 'amendment_id' => $amendment->id])
+        ->assertSee($sub->label())
+        ->assertSee('500,00');
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id, 'amendmentId' => $amendment->id])
+        ->dispatch('mount-plan', itemId: $base->id)
+        ->assertNotFound();
 });

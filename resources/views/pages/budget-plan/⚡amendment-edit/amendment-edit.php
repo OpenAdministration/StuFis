@@ -103,6 +103,19 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         return BudgetItem::whereIn('budget_plan_id', [$this->plan_id, $this->amendment_id])->findOrFail($itemId);
     }
 
+    /**
+     * One of this amendment's own additions. Changing a title's kind (group/budget/mount) is only
+     * allowed for those (OP#596): they are written directly and cannot carry bookings, while a
+     * base item's kind is part of the agreed parent plan.
+     */
+    private function ownAddition(int $itemId): BudgetItem
+    {
+        $item = $this->overlayItem($itemId);
+        abort_unless($item->budget_plan_id === $this->amendment_id, 403);
+
+        return $item;
+    }
+
     /** This amendment's change rows, keyed by the budget_item_id they touch. */
     private function changesByItem(): Collection
     {
@@ -161,6 +174,13 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             $item->setRelation('orderedChildren', $this->sortByEffectivePosition($byParent->get($item->id, collect()), $changes));
         }
 
+        // preload referenced plans for any mount items (one query for all of them), as ⚡plan-edit does
+        $refIds = $all->pluck('referenced_plan_id')->filter()->unique();
+        $refPlans = $refIds->isNotEmpty() ? BudgetPlan::whereIn('id', $refIds)->get()->keyBy('id') : collect();
+        foreach ($all->filter->isMount() as $item) {
+            $item->setRelation('referencedPlan', $refPlans->get($item->referenced_plan_id));
+        }
+
         $values = $this->computeValues($all, $changes);
 
         $roots = $all->whereNull('parent_id');
@@ -194,6 +214,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $resolve = function (BudgetItem $item) use (&$resolve, &$map, $changes): Money {
             if (isset($map[$item->id])) {
                 return $map[$item->id];
+            }
+            if ($item->isMount()) {
+                return $map[$item->id] = $item->effectiveValue();
             }
             if ($item->is_group) {
                 $sum = Money::EUR(0);
@@ -449,7 +472,56 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->addItem($parent_id, true);
     }
 
-    private function addItem(?int $parent_id, bool $is_group, ?BudgetType $budget_type = null): ?BudgetItem
+    /**
+     * Turn one of this amendment's own budget lines into a group (OP#596). Mirrors ⚡plan-edit's
+     * convertToGroup(): the line's value moves onto an auto-added first child, so the group's sum
+     * stays the same.
+     */
+    public function convertToGroup(int $item_id): void
+    {
+        $this->editableAmendment();
+        $item = $this->ownAddition($item_id);
+        if ($item->is_group || $item->isMount()) {
+            return;
+        }
+        // a group here would force its auto-added child past MAX_DEPTH — refuse (UI also disables this)
+        if (! $item->canBecomeGroup()) {
+            Flux::toast(__('budget-plan.edit.max-depth'), variant: 'danger');
+
+            return;
+        }
+
+        $value = $item->value ?? Money::EUR(0);
+        $item->update(['is_group' => true, 'value' => Money::EUR(0)]);
+        $this->addItem($item->id, false, value: $value);
+    }
+
+    /**
+     * Turn one of this amendment's own groups (once empty) or mounts back into a plain budget line
+     * (OP#596). Mirrors ⚡plan-edit's convertToBudget().
+     */
+    public function convertToBudget(int $item_id): void
+    {
+        $this->editableAmendment();
+        $item = $this->ownAddition($item_id);
+
+        if ($item->isMount()) {
+            $item->update(['referenced_plan_id' => null]);
+        } elseif ($item->is_group && ! $item->children()->exists()) {
+            $item->update(['is_group' => false]);
+        }
+
+        $this->loadItems();
+    }
+
+    /** MountPlanModal turned one of this amendment's own additions into a mount. */
+    #[On('budget-item-mounted')]
+    public function itemMounted(): void
+    {
+        $this->loadItems();
+    }
+
+    private function addItem(?int $parent_id, bool $is_group, ?BudgetType $budget_type = null, ?Money $value = null): ?BudgetItem
     {
         $this->editableAmendment();
 
@@ -474,7 +546,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'budget_type' => $budget_type,
             'is_group' => $is_group,
             'position' => $pos + 1,
-            'value' => Money::EUR(0),
+            'value' => $value ?? Money::EUR(0),
         ]);
         $newItem->short_name = resolve(TitleNumberer::class)->next($newItem);
         $newItem->save();

@@ -272,6 +272,7 @@ return [
     'amendment.field-was' => 'Bisher: :value',
     'amendment.undo-delete' => 'Löschung rückgängig machen',
     'amendment.not-changeable-in-amendment' => 'Im Nachtrag nicht änderbar.',
+    'amendment.kind-only-for-added' => 'Im Nachtrag nur für neu angelegte Titel änderbar.',
     'amendment.create' => 'Nachtrag erstellen',
     'amendment.create-not-possible' => 'Ein Nachtrag kann nur zu einem genehmigten oder aktiven Haushaltsplan erstellt werden.',
     'amendment.open-heading' => 'Offene Nachträge',

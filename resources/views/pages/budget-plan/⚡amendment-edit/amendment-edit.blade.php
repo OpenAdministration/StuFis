@@ -117,4 +117,6 @@
     {{-- OP#638: same confirmation as the plan editor; passing the amendment id switches it to
          drafting one `delete` change row per title instead of removing anything --}}
     <livewire:budget-plan.delete-subtree-modal :plan-id="$plan_id" :amendment-id="$amendment_id"/>
+    {{-- OP#596: only this amendment's own additions can be turned into a mount --}}
+    <livewire:budget-plan.mount-plan-modal :plan-id="$plan_id" :amendment-id="$amendment_id"/>
 </div>

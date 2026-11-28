@@ -124,3 +124,19 @@ it('renders the delta summary in both the editor\'s reasons tab and the amendmen
         ->and($viewHtml)->toContain(__('budget-plan.amendment.reason-label'))
         ->and($viewHtml)->toContain('Preissteigerung');
 });
+
+it('counts an added mount with the referenced plan\'s total, not its leftover value (OP#596)', function (): void {
+    $parent = deltaSummaryParent();
+    $amendment = deltaSummaryAmendment($parent);
+    $sub = BudgetPlan::factory()->create();
+    $sub->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => 0, 'short_name' => 'A1', 'value' => Money::EUR(30000),
+    ]);
+    $mount = BudgetItem::create([
+        'budget_plan_id' => $amendment->id, 'is_group' => false, 'budget_type' => BudgetType::EXPENSE,
+        'position' => 0, 'short_name' => 'A9', 'value' => Money::EUR(1234), 'referenced_plan_id' => $sub->id,
+    ]);
+    BudgetItemChange::create(['budget_plan_id' => $amendment->id, 'budget_item_id' => $mount->id, 'action' => BudgetItemChangeAction::Add]);
+
+    expect((int) new AmendmentDeltaSummary()->compute($amendment)['expense']->getAmount())->toBe(30000);
+});

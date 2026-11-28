@@ -48,7 +48,9 @@
         ])>
         <div wire:sort:handle @class(["cursor-grab flex items-center justify-end", "my-2"])>
             <x-fas-grip-vertical class="fill-zinc-400 h-5 w-5"/>
-            @if($item->is_group)
+            @if($item->isMount())
+                <x-fas-link class="fill-indigo-500 w-5 h-5 ml-3"/>
+            @elseif($item->is_group)
                 <x-fas-wallet class="fill-zinc-600 w-5 h-5 ml-3"/>
             @else
                 <x-fas-money-bill class="fill-zinc-400 w-5 h-5 ml-3"/>
@@ -65,9 +67,18 @@
             @endif
         </div>
         <div class="col-span-3 my-2 flex items-center gap-2">
-            <flux:input class="flex-1" wire:model.live.blur="items.{{$item->id}}.name" :disabled="$isDeleted"
-                        :class:input="$nameChange !== null ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''"
-                        :title="$nameChange !== null ? __('budget-plan.amendment.field-was', ['value' => $nameChange['from']]) : null"/>
+            @if($item->isMount())
+                {{-- a mount stands in for another plan; its label links to that plan (as in ⚡plan-edit) --}}
+                <div class="flex flex-1 h-full items-center px-3 text-sm">
+                    @if($item->referencedPlan)
+                        <flux:link :href="route('budget-plan.view', $item->referencedPlan->id)">{{ $item->referencedPlan->label() }}</flux:link>
+                    @endif
+                </div>
+            @else
+                <flux:input class="flex-1" wire:model.live.blur="items.{{$item->id}}.name" :disabled="$isDeleted"
+                            :class:input="$nameChange !== null ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''"
+                            :title="$nameChange !== null ? __('budget-plan.amendment.field-was', ['value' => $nameChange['from']]) : null"/>
+            @endif
             @if($isAdded)
                 <flux:badge color="green" size="sm">{{ __('budget-plan.amendment.change.add') }}</flux:badge>
             @elseif($isDeleted)
@@ -91,7 +102,16 @@
                     <div class="h-1/2 w-4 border-b-2 border-gray-300"></div>
                 </div>
             @endif
-            @if($item->is_group)
+            @if($item->isMount())
+                {{-- mount: read-only rolled-up total of the referenced plan's side --}}
+                <flux:input.group class="my-2">
+                    <flux:input.group.prefix variant="filled">
+                        <x-fas-link class="size-3.5"/>
+                    </flux:input.group.prefix>
+                    <flux:input readonly variant="filled" value="{{ $values[$item->id]->format() }}"
+                                class:input="text-right text-black!"/>
+                </flux:input.group>
+            @elseif($item->is_group)
                 <flux:input.group class="my-2">
                     <flux:input.group.prefix variant="filled">
                         <span>Σ</span>
@@ -117,16 +137,32 @@
                                  :aria-label="__('budget-plan.edit.more-actions')"/>
                     <flux:menu>
                         <flux:menu.submenu :heading="__('budget-plan.edit.transform')" icon="arrows-right-left">
-                            <flux:tooltip :content="__('budget-plan.amendment.not-changeable-in-amendment')">
-                                <div>
-                                    <flux:menu.item disabled>{{ __('budget-plan.edit.to-group') }}</flux:menu.item>
-                                </div>
-                            </flux:tooltip>
-                            <flux:tooltip :content="__('budget-plan.amendment.not-changeable-in-amendment')">
-                                <div>
-                                    <flux:menu.item disabled>{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
-                                </div>
-                            </flux:tooltip>
+                            @if($isAdded)
+                                {{-- OP#596: this amendment's own additions convert like in ⚡plan-edit --}}
+                                @if($item->isMount())
+                                    <flux:menu.item wire:click="convertToBudget({{ $item->id }})">{{ __('budget-plan.edit.to-budget') }}</flux:menu.item>
+                                @elseif($item->is_group)
+                                    <flux:menu.item wire:click="convertToBudget({{ $item->id }})"
+                                                    :disabled="$item->orderedChildren->isNotEmpty()">{{ __('budget-plan.edit.to-budget') }}</flux:menu.item>
+                                @else
+                                    <flux:menu.item wire:click="convertToGroup({{ $item->id }})"
+                                                    :disabled="$level >= BudgetItem::MAX_DEPTH">{{ __('budget-plan.edit.to-group') }}</flux:menu.item>
+                                    {{-- arms App\Livewire\BudgetPlan\MountPlanModal --}}
+                                    <flux:menu.item x-on:click="$dispatch('mount-plan', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
+                                @endif
+                            @else
+                                {{-- a base title's kind belongs to the agreed parent plan (OP#596) --}}
+                                <flux:tooltip :content="__('budget-plan.amendment.kind-only-for-added')">
+                                    <div>
+                                        <flux:menu.item disabled>{{ __('budget-plan.edit.to-group') }}</flux:menu.item>
+                                    </div>
+                                </flux:tooltip>
+                                <flux:tooltip :content="__('budget-plan.amendment.kind-only-for-added')">
+                                    <div>
+                                        <flux:menu.item disabled>{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
+                                    </div>
+                                </flux:tooltip>
+                            @endif
                         </flux:menu.submenu>
                         <flux:menu.submenu :heading="__('budget-plan.edit.move')" icon="arrows-up-down">
                             <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
