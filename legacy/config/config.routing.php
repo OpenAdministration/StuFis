@@ -116,11 +116,6 @@ $pathConfig = [
                                     // GET renders the confirmation, POST performs the deletion.
                                     'method' => ['GET', 'POST'],
                                 ],
-                                [
-                                    'path' => 'change-password',
-                                    'type' => 'path',
-                                    'action' => 'change-password',
-                                ],
                             ],
                         ],
                     ],
