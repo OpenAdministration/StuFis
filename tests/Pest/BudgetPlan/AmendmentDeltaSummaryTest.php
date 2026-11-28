@@ -99,7 +99,7 @@ it('sums a mixed modify/add/delete scenario across both budget types into the co
         ->and((int) $summary['saldo']->getAmount())->toBe(0);
 });
 
-it('renders the delta summary in both the editor\'s reasons tab and the amendment plan-view diff', function (): void {
+it('renders the delta summary in both the editor\'s reasons step and the amendment plan-view diff', function (): void {
     $this->actingAs(budgetManager());
     $parent = deltaSummaryParent();
     $leaf = $parent->budgetItems()->create([
@@ -110,6 +110,7 @@ it('renders the delta summary in both the editor\'s reasons tab and the amendmen
 
     $editorHtml = Livewire::test('pages::budget-plan.amendment-edit', ['plan_id' => $parent->id, 'amendment_id' => $amendment->id])
         ->set('items.'.$leaf->id.'.value', Money::EUR(15000))
+        ->call('goToStep', 2)
         ->html();
     expect($editorHtml)->toContain(__('budget-plan.amendment.delta-heading'))
         ->and($editorHtml)->toContain(Money::EUR(5000)->format());

@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -45,8 +46,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public $justification;
 
-    /** @var array<int, string> budget_item_change.id => reason, bound to the "Begründungen" tab */
+    /** @var array<int, string> budget_item_change.id => reason, bound to the reasons step */
     public array $reasonInputs = [];
+
+    /**
+     * OP#586: the editor is a two-step form instead of tabs in tabs — 1 drafts the titles, 2 the
+     * reasons. Kept in the URL so a reload or a shared link lands on the same step.
+     */
+    #[Url]
+    public int $step = 1;
+
+    /** The change whose reason the reasons step currently edits; null picks the first open one. */
+    public ?int $selectedChangeId = null;
 
     /** @var array<int, ItemForm> keyed by budget_item.id (base AND own-addition items) */
     public $items = [];
@@ -73,8 +84,86 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->name = $amendment->name;
         $this->justification = $amendment->justification;
         $this->reasonInputs = $amendment->itemChanges()->pluck('reason', 'id')->all();
+        $this->step = $this->clampStep($this->step);
 
         $this->loadItems();
+    }
+
+    public function goToStep(int $step): void
+    {
+        $this->step = $this->clampStep($step);
+        if ($this->step === 2) {
+            // step 1 may have added or dropped change rows since mount()
+            $this->reasonInputs = $this->amendment()->itemChanges()->pluck('reason', 'id')->all();
+        }
+    }
+
+    private function clampStep(int $step): int
+    {
+        return max(1, min(2, $step));
+    }
+
+    public function selectChange(int $changeId): void
+    {
+        $this->selectedChangeId = $changeId;
+    }
+
+    /** Step to the neighbouring change in list order ($direction -1/+1), wrapping around. */
+    public function selectSiblingChange(int $direction): void
+    {
+        $ids = $this->orderedChanges()->pluck('id')->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+        $index = (int) $ids->search($this->selectedChange($this->orderedChanges())?->id);
+        $this->selectedChangeId = $ids[($index + $direction + $ids->count()) % $ids->count()];
+    }
+
+    /** Jump to the next change after the selected one that has no reason yet, wrapping around. */
+    public function selectNextOpenChange(): void
+    {
+        $ordered = $this->orderedChanges();
+        $index = $ordered->search(fn (BudgetItemChange $change): bool => $change->id === $this->selectedChange($ordered)?->id);
+        $index = $index === false ? -1 : $index;
+        $rotated = $ordered->slice($index + 1)->concat($ordered->take($index + 1));
+
+        $next = $rotated->first(fn (BudgetItemChange $change): bool => blank($change->reason));
+        if ($next !== null) {
+            $this->selectedChangeId = $next->id;
+        }
+    }
+
+    /**
+     * This amendment's change rows in the order the reasons step lists them: income before
+     * expense, then by Titelnummer — the same order a reader finds them in the titles step.
+     * Each row carries its item as the `budgetItem` relation.
+     *
+     * @return Collection<int, BudgetItemChange>
+     */
+    private function orderedChanges(): Collection
+    {
+        $items = $this->allItems()->keyBy('id');
+
+        return BudgetItemChange::where('budget_plan_id', $this->amendment_id)->get()
+            ->each(fn (BudgetItemChange $change) => $change->setRelation('budgetItem', $items->get($change->budget_item_id)))
+            ->filter(fn (BudgetItemChange $change): bool => $change->budgetItem !== null)
+            // INCOME is 1 and EXPENSE -1, so descending by type value puts income first
+            ->sort(fn (BudgetItemChange $a, BudgetItemChange $b): int => $b->budgetItem->budget_type->value <=> $a->budgetItem->budget_type->value
+                ?: strnatcmp((string) $a->budgetItem->short_name, (string) $b->budgetItem->short_name))
+            ->values();
+    }
+
+    /**
+     * The change being edited: the explicitly selected one if it still exists, else the first one
+     * without a reason, else the first one at all.
+     *
+     * @param  Collection<int, BudgetItemChange>  $ordered
+     */
+    private function selectedChange(Collection $ordered): ?BudgetItemChange
+    {
+        return $ordered->firstWhere('id', $this->selectedChangeId)
+            ?? $ordered->first(fn (BudgetItemChange $change): bool => blank($change->reason))
+            ?? $ordered->first();
     }
 
     private function amendment(): BudgetPlan
@@ -196,7 +285,28 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'values' => $values,
             'changes' => $changes,
             'delta_summary' => $this->amendment()->amendmentDeltaSummary(),
+            // OP#586: per-side change counts for the titles step's tabs, and the stepper's progress
+            'change_counts' => collect(BudgetType::cases())->mapWithKeys(fn (BudgetType $type): array => [
+                $type->slug() => $changes->filter(fn (BudgetItemChange $change): bool => $all->firstWhere('id', $change->budget_item_id)?->budget_type === $type)->count(),
+            ])->all(),
+            'reasoned_count' => $changes->filter(fn (BudgetItemChange $change): bool => filled($change->reason))->count(),
+            ...$this->reasonsStepData(),
         ];
+    }
+
+    /**
+     * The list and the selected change for the reasons step — only queried while it is shown.
+     *
+     * @return array{ordered_changes: Collection<int, BudgetItemChange>, selected_change: ?BudgetItemChange}
+     */
+    private function reasonsStepData(): array
+    {
+        if ($this->step !== 2) {
+            return ['ordered_changes' => collect(), 'selected_change' => null];
+        }
+        $ordered = $this->orderedChanges();
+
+        return ['ordered_changes' => $ordered, 'selected_change' => $this->selectedChange($ordered)];
     }
 
     /**

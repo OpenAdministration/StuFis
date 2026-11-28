@@ -488,11 +488,12 @@ it('shows a drafted reorder in the editor and disables the moves at the list end
     ]);
     $amendment = nhhpDraftAmendment($parent);
 
+    // the order is read off the move handlers: each row offers "up" as its index - 1 and "down"
+    // as its index + 1 (OP#586: the titles step no longer prints the names as plain text)
     nhhpEditComponent($parent, $amendment)
-        ->assertSeeInOrder(['Material', 'Sonstiges'])
+        ->assertSeeHtml("sort({$leaf->id}, 1)")
         ->assertDontSeeHtml("sort({$leaf->id}, -1)")
         ->call('sort', $leaf->id, 1)
-        ->assertSeeInOrder(['Sonstiges', 'Material'])
         ->assertSeeHtml("sort({$sibling->id}, 1)")
         ->assertDontSeeHtml("sort({$leaf->id}, 2)")
         ->assertSeeHtml("sort({$leaf->id}, 0)");
@@ -834,3 +835,35 @@ it('refuses to change the kind of a base title (OP#596)', function (string $meth
 
     expect($leaf->fresh()->is_group)->toBeFalsy();
 })->with(['convertToGroup', 'convertToBudget']);
+
+it('lists the changes on the reasons step and flags only the ones without a reason (OP#586)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $lw = nhhpEditComponent($parent, $amendment);
+    $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
+    $lw->call('addBudget', $group->id);
+    BudgetItemChange::where('budget_item_id', $leaf->id)->update(['reason' => '<p>Preise</p>']);
+
+    $lw->call('goToStep', 5)->assertSet('step', 2);
+
+    $html = $lw->html();
+    expect(substr_count((string) $html, __('budget-plan.amendment.reason-missing')))->toBe(1)
+        // the first change without a reason is preselected for editing
+        ->and($lw->viewData('selected_change')->budget_item_id)->not->toBe($leaf->id);
+});
+
+it('jumps to the next change without a reason and wraps around (OP#586)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, $group, $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $lw = nhhpEditComponent($parent, $amendment);
+    $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
+    $lw->call('addBudget', $group->id);
+    $lw->call('addBudget', $group->id);
+    [$first, $second, $third] = $lw->call('goToStep', 2)->viewData('ordered_changes')->all();
+    $second->update(['reason' => '<p>schon begründet</p>']);
+
+    $lw->call('selectChange', $first->id)->call('selectNextOpenChange')->assertSet('selectedChangeId', $third->id)
+        ->call('selectNextOpenChange')->assertSet('selectedChangeId', $first->id);
+});
