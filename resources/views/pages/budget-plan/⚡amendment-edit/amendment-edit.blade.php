@@ -66,10 +66,11 @@
                 <flux:input wire:model.live.blur="name" badge="Optional"
                             :label="__('budget-plan.amendment.name')"
                             :description="__('budget-plan.amendment.name-sub')"/>
-                <flux:textarea wire:model.live.blur="justification"
-                               :label="__('budget-plan.amendment.justification')"
-                               :description="__('budget-plan.amendment.justification-sub')"
-                               rows="4"/>
+                {{-- OP#600: rich text, same toolbar as the project description; saved on blur --}}
+                <flux:editor wire:model.live.blur="justification"
+                             :label="__('budget-plan.amendment.justification')"
+                             :description="__('budget-plan.amendment.justification-sub')"
+                             toolbar="heading | bold italic underline strike highlight subscript superscript | bullet ordered blockquote hr | link | align ~ undo redo"/>
 
                 <x-budgetplan.amendment-delta-summary :summary="$delta_summary"/>
 
@@ -99,9 +100,12 @@
                                         @endforeach
                                     </ul>
                                 @endif
-                                <flux:textarea wire:model.live.blur="reasonInputs.{{ $change->id }}"
-                                               :placeholder="__('budget-plan.amendment.reason-placeholder')"
-                                               rows="2"/>
+                                {{-- OP#600: compact toolbar and lower height, one editor per changed title --}}
+                                <flux:editor wire:model.live.blur="reasonInputs.{{ $change->id }}"
+                                             :placeholder="__('budget-plan.amendment.reason-placeholder')"
+                                             toolbar="bold italic | bullet ordered | link"
+                                             class="**:data-[slot=content]:min-h-[80px]!"/>
+                                <flux:error name="reasonInputs.{{ $change->id }}"/>
                             </div>
                         @endforeach
                     </div>

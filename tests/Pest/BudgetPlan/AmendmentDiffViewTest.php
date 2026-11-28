@@ -54,8 +54,9 @@ it('shows only changed items on the amendment plan-view, with from->to and the r
         'budget_plan_id' => $amendment->id, 'budget_item_id' => $leaf->id,
         'action' => BudgetItemChangeAction::Modify,
         'diff' => ['value' => ['from' => 10000, 'to' => 15000]],
-        'reason' => 'Preissteigerung beim Lieferanten',
+        'reason' => '<p>Preissteigerung beim <strong>Lieferanten</strong></p>',
     ]);
+    $amendment->update(['justification' => '<p>Mehrbedarf <em>Material</em></p>']);
 
     $html = Livewire::test('pages::budget-plan.plan-view', ['plan_id' => $amendment->id])->html();
 
@@ -63,7 +64,9 @@ it('shows only changed items on the amendment plan-view, with from->to and the r
         ->and($html)->toContain(__('budget-plan.amendment.change.modify'))
         ->and($html)->toContain('100,00')
         ->and($html)->toContain('150,00')
-        ->and($html)->toContain('Preissteigerung beim Lieferanten')
+        // OP#600: reason and justification are editor HTML and render as markup, not escaped
+        ->and($html)->toContain('<p>Preissteigerung beim <strong>Lieferanten</strong></p>')
+        ->and($html)->toContain('<p>Mehrbedarf <em>Material</em></p>')
         ->and($html)->toContain('A1')
         // the untouched item never appears — only the diff is rendered, not the full tree
         ->and($html)->not->toContain('Unveraendert');

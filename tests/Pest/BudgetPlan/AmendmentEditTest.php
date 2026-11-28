@@ -613,12 +613,46 @@ it('persists per-change reasons and the plan justification', function (): void {
     $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
     $change = BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $leaf->id)->sole();
 
-    $lw->set('justification', 'Mehrbedarf wegen gestiegener Materialkosten');
-    $lw->set('reasonInputs.'.$change->id, 'Preissteigerung beim Lieferanten');
+    $lw->set('justification', '<p>Mehrbedarf wegen <strong>gestiegener</strong> Materialkosten</p>');
+    $lw->set('reasonInputs.'.$change->id, '<p>Preissteigerung beim <em>Lieferanten</em></p>');
 
-    expect($amendment->fresh()->justification)->toBe('Mehrbedarf wegen gestiegener Materialkosten')
-        ->and($change->fresh()->reason)->toBe('Preissteigerung beim Lieferanten');
+    expect($amendment->fresh()->justification)->toBe('<p>Mehrbedarf wegen <strong>gestiegener</strong> Materialkosten</p>')
+        ->and($change->fresh()->reason)->toBe('<p>Preissteigerung beim <em>Lieferanten</em></p>');
 });
+
+it('rejects HTML the editor cannot produce in the justification and the reasons (OP#600)', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent, , $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $lw = nhhpEditComponent($parent, $amendment);
+    $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
+    $change = BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $leaf->id)->sole();
+
+    $lw->set('justification', '<p>ok</p><script>alert(1)</script>')
+        ->assertHasErrors('justification');
+    $lw->set('reasonInputs.'.$change->id, '<img src=x>')
+        ->assertHasErrors('reasonInputs.'.$change->id);
+
+    expect($amendment->fresh()->justification)->toBeNull()
+        ->and($change->fresh()->reason)->toBeNull();
+});
+
+it('stores a cleared editor as null instead of empty markup (OP#600)', function (string $emptyMarkup): void {
+    $this->actingAs(budgetManager());
+    [$parent, , $leaf] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+    $amendment->update(['justification' => '<p>alt</p>']);
+    $lw = nhhpEditComponent($parent, $amendment);
+    $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
+    $change = BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $leaf->id)->sole();
+    $change->update(['reason' => '<p>alt</p>']);
+
+    $lw->set('justification', $emptyMarkup);
+    $lw->set('reasonInputs.'.$change->id, $emptyMarkup);
+
+    expect($amendment->fresh()->justification)->toBeNull()
+        ->and($change->fresh()->reason)->toBeNull();
+})->with(['', '<p></p>']);
 
 it('persists the amendment\'s optional name (F3) and shows it in the editor headline', function (): void {
     $this->actingAs(budgetManager());

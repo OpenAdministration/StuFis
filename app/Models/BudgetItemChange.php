@@ -81,6 +81,23 @@ class BudgetItemChange extends Model
         return $this->diff[$field] ?? null;
     }
 
+    /**
+     * The reason as plain text, for places that cannot render the editor's HTML (OP#600), e.g.
+     * a tooltip. Block boundaries become spaces so paragraphs don't run into each other.
+     */
+    public function reasonAsPlainText(): ?string
+    {
+        if (blank($this->reason)) {
+            return null;
+        }
+
+        $text = strip_tags((string) preg_replace('#<br\s*/?>|</(p|li|h[1-6]|blockquote)>#i', ' ', $this->reason));
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $text));
+
+        return $text === '' ? null : $text;
+    }
+
     /** Whether this row currently touches any field at all (an empty `diff` should be pruned). */
     public function isEmpty(): bool
     {

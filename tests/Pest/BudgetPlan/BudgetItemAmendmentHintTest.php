@@ -61,7 +61,7 @@ it('shows a hint for a still-pending (Draft) amendment, with its label, state an
         'budget_plan_id' => $amendment->id, 'budget_item_id' => $leaf->id,
         'action' => BudgetItemChangeAction::Modify,
         'diff' => ['value' => ['from' => 10000, 'to' => 15000]],
-        'reason' => 'Preissteigerung beim Lieferanten',
+        'reason' => '<p>Preissteigerung beim <strong>Lieferanten</strong></p>',
     ]);
 
     $this->get(route('budget-plan.item.view', [$plan->id, $leaf->id]))
@@ -70,7 +70,8 @@ it('shows a hint for a still-pending (Draft) amendment, with its label, state an
         ->assertSee(__('budget-plan.amendment.change.modify'))
         ->assertSee('Nachtrag Sommerfest')
         ->assertSee(__('budget-plan.stateNames.draft'))
-        ->assertSee('Preissteigerung beim Lieferanten')
+        // OP#600: the reason is editor HTML and renders as markup
+        ->assertSee('<p>Preissteigerung beim <strong>Lieferanten</strong></p>', false)
         ->assertSee(route('budget-plan.view', $amendment->id), false);
 });
 

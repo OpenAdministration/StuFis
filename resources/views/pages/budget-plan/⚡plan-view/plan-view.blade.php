@@ -173,7 +173,8 @@
             @if(filled($plan->justification))
                 <div>
                     <flux:heading size="sm">{{ __('budget-plan.amendment.justification') }}</flux:heading>
-                    <flux:text class="mt-1 whitespace-pre-line">{{ $plan->justification }}</flux:text>
+                    {{-- OP#600: rich text, validated against FluxEditorRule's tag whitelist on save --}}
+                    <div class="mt-1 prose prose-sm max-w-none wrap-break-word prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-1">{!! $plan->justification !!}</div>
                 </div>
             @endif
 
@@ -371,10 +372,11 @@
                                 </div>
                                 <x-budgetplan.amendment-change-detail :change="$change" :item="$changedItem"/>
                                 @if(filled($change->reason))
-                                    <flux:text class="text-sm">
+                                    {{-- OP#600: rich text, validated against FluxEditorRule's tag whitelist on save --}}
+                                    <div class="text-sm">
                                         <span class="font-medium">{{ __('budget-plan.amendment.reason-label') }}:</span>
-                                        <span class="italic">{{ $change->reason }}</span>
-                                    </flux:text>
+                                        <div class="prose prose-sm max-w-none wrap-break-word prose-p:my-1 prose-ul:my-1 prose-ol:my-1">{!! $change->reason !!}</div>
+                                    </div>
                                 @endif
                             </div>
                         @endforeach

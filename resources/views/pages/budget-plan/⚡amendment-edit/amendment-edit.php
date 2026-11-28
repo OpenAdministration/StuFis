@@ -6,6 +6,7 @@ use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
+use App\Rules\FluxEditorRule;
 use App\Rules\UniqueTitleNumberRule;
 use App\Support\Budget\TitleNumberer;
 use App\Support\Money\DefaultMoneyFormater;
@@ -343,7 +344,10 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function updatedJustification(): void
     {
-        $this->editableAmendment()->update(['justification' => $this->justification ?: null]);
+        $amendment = $this->editableAmendment();
+        $this->validate(['justification' => ['nullable', 'string', new FluxEditorRule]]);
+
+        $amendment->update(['justification' => $this->richTextOrNull($this->justification)]);
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
     }
 
@@ -356,9 +360,23 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->editableAmendment();
 
         $changeId = $property;
+        $this->validate(['reasonInputs.'.$changeId => ['nullable', 'string', new FluxEditorRule]]);
+
         BudgetItemChange::whereKey($changeId)->where('budget_plan_id', $this->amendment_id)
-            ->update(['reason' => $this->reasonInputs[$changeId] ?: null]);
+            ->update(['reason' => $this->richTextOrNull($this->reasonInputs[$changeId])]);
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
+    }
+
+    /**
+     * Both justification fields are rich text from flux:editor (OP#600) and stay optional (OP#581).
+     * A cleared editor still submits markup such as "<p></p>", so anything without visible text is
+     * stored as null — otherwise `filled()` in the views would render an empty "Begründung" block.
+     */
+    private function richTextOrNull(?string $html): ?string
+    {
+        $visibleText = html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim($visibleText, " \t\n\r\0\x0B\u{00A0}") === '' ? null : $html;
     }
 
     /**

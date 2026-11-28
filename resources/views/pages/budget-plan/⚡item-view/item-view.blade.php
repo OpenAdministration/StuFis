@@ -35,10 +35,11 @@
                             {{-- what this amendment does to THIS title, field by field --}}
                             <x-budgetplan.amendment-change-detail :change="$change" :item="$item"/>
                             @if(filled($change->reason))
-                                <p class="text-sm text-gray-500">
+                                {{-- OP#600: rich text, validated against FluxEditorRule's tag whitelist on save --}}
+                                <div class="text-sm text-gray-500">
                                     <span class="font-medium">{{ __('budget-plan.amendment.reason-label') }}:</span>
-                                    <span class="italic">{{ $change->reason }}</span>
-                                </p>
+                                    <div class="prose prose-sm max-w-none wrap-break-word text-gray-500 prose-p:my-1 prose-ul:my-1 prose-ol:my-1">{!! $change->reason !!}</div>
+                                </div>
                             @endif
                         </li>
                     @endforeach

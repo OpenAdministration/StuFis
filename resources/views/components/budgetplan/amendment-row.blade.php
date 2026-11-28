@@ -93,18 +93,23 @@
                 <span class="text-xs text-gray-500 line-through">{{ $item->name_before }}</span>
             @endif
 
-            @if($isAdded)
-                <flux:badge color="green" size="sm">{{ __('budget-plan.amendment.change.add') }}</flux:badge>
-            @elseif($isDeleted)
-                <flux:badge color="red" size="sm">{{ __('budget-plan.amendment.change.delete') }}</flux:badge>
-            @elseif($isModified)
-                <flux:badge color="amber" size="sm">{{ __('budget-plan.amendment.change.modify') }}</flux:badge>
-            @endif
-
-            @if(filled($item->amendment_reason))
-                <flux:tooltip :content="$item->amendment_reason">
-                    <flux:icon.chat-bubble-bottom-center-text class="size-4 text-gray-400"/>
-                </flux:tooltip>
+            @php
+                [$changeBadgeColor, $changeBadgeLabel] = match (true) {
+                    $isAdded => ['green', __('budget-plan.amendment.change.add')],
+                    $isDeleted => ['red', __('budget-plan.amendment.change.delete')],
+                    $isModified => ['amber', __('budget-plan.amendment.change.modify')],
+                    default => [null, null],
+                };
+            @endphp
+            @if($changeBadgeLabel !== null)
+                {{-- the change's reason rides on its badge as a tooltip instead of a separate icon --}}
+                @if(filled($item->amendment_reason))
+                    <flux:tooltip :content="$item->amendment_reason">
+                        <flux:badge :color="$changeBadgeColor" size="sm" class="cursor-help">{{ $changeBadgeLabel }}</flux:badge>
+                    </flux:tooltip>
+                @else
+                    <flux:badge :color="$changeBadgeColor" size="sm">{{ $changeBadgeLabel }}</flux:badge>
+                @endif
             @endif
         </span>
     </td>

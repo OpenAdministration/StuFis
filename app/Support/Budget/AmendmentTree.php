@@ -28,7 +28,7 @@ use Illuminate\Support\Collection;
  * BudgetPlanMeasures::assign()):
  *
  *  - `amendment_action` — the BudgetItemChangeAction touching this item, or null when untouched
- *  - `amendment_reason` — the reason recorded for that change, if any
+ *  - `amendment_reason` — the reason recorded for that change as plain text (tooltip), if any
  *  - `before_value` / `after_value` — Money, or null when the item does not exist on that side
  *  - `name_after` / `name_before` — the Titelname to display, and the previous one when this
  *    amendment renames the item (null when it doesn't)
@@ -153,7 +153,7 @@ class AmendmentTree
         $nameChange = $change?->fieldChange('name');
 
         $item->amendment_action = $change?->action;
-        $item->amendment_reason = $change?->reason;
+        $item->amendment_reason = $change?->reasonAsPlainText();
         $item->before_value = $this->beforeValue($item);
         $item->after_value = $this->afterValue($item);
         // the live row still holds the OLD name until the amendment is applied (and the new one
