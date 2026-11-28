@@ -20,6 +20,15 @@
                         </flux:select.option>
                     @endforeach
                 </flux:select>
+                @php
+                    // OP#589 F2: a select option can't carry a tooltip, so the reason a backward
+                    // step is disabled is spelled out underneath instead
+                    $lockedByBookings = collect($transitions)->contains(fn ($state) => $plan->state->leavesLiveRange($state))
+                        && $plan->hasBookings();
+                @endphp
+                @if($lockedByBookings)
+                    <flux:text class="mt-2" size="sm">{{ __('budget-plan.view.state-modal.locked-by-bookings') }}</flux:text>
+                @endif
             @endif
         </div>
         @php
@@ -51,6 +60,20 @@
                             :label="__('budget-plan.amendment.activation-date')"
                             :description="__('budget-plan.amendment.activation-date-hint')"/>
             </div>
+        @endif
+        @if($targetState && $plan->state->locksPlanOnTransitionTo($targetState))
+            {{-- OP#589 F6: past this step the plan can no longer be edited or deleted. The way back
+                 stays open until something is booked (F2) — except from a terminal state like
+                 Declined, which has no way back at all, so the hint is left out there. --}}
+            <flux:callout color="amber" icon="exclamation-triangle" inline class="mt-4">
+                <flux:callout.heading>{{ __('budget-plan.view.state-modal.lock-warning-heading') }}</flux:callout.heading>
+                <flux:callout.text>
+                    {{ __('budget-plan.view.state-modal.lock-warning-text', ['state' => $targetState->label()]) }}
+                    @if($targetState->hasWayBackTo($plan->state))
+                        {{ __('budget-plan.view.state-modal.lock-warning-rollback') }}
+                    @endif
+                </flux:callout.text>
+            </flux:callout>
         @endif
         @if ($errors->has('newState'))
             {{-- looped (not a single @error), since a business-rule failure (OP#584) can name

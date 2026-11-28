@@ -61,6 +61,12 @@ class BudgetPlanPolicy
             return false;
         }
 
+        // once something has been booked on the plan, it must not fall back out of the live range
+        // (OP#589 F2) — the bookings would otherwise point at a plan that is no longer in force
+        if ($budgetPlan->state->leavesLiveRange($newState) && $budgetPlan->hasBookings()) {
+            return false;
+        }
+
         // ... and only budget officers may move a plan along its workflow
         return $user->can('budget-officer', User::class);
     }

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Coverage for the linear BudgetPlanState workflow: the full forward/backward chain must be
  * walkable, the stored column value must round-trip as 'active', and legacy readers (the
- * haushaltsplan view) must keep reporting 'final'/'draft'.
+ * haushaltsplan view) must see the real state name.
  */
 uses(DatabaseTransactions::class);
 
@@ -65,11 +65,11 @@ it('persists and rehydrates state = active', function (): void {
         ->and($fresh->state::$name)->toBe('active');
 });
 
-it('reports final for an active plan and draft for a draft plan in the legacy haushaltsplan view', function (): void {
+it('reports active for an active plan and draft for a draft plan in the legacy haushaltsplan view', function (): void {
     $fy = FiscalYear::create(['start_date' => now()->startOfYear(), 'end_date' => now()->endOfYear()]);
     $active = BudgetPlan::create(['state' => Active::class, 'fiscal_year_id' => $fy->id]);
     $draft = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => $fy->id]);
 
-    expect(DB::table('haushaltsplan')->where('id', $active->id)->value('state'))->toBe('final')
+    expect(DB::table('haushaltsplan')->where('id', $active->id)->value('state'))->toBe('active')
         ->and(DB::table('haushaltsplan')->where('id', $draft->id)->value('state'))->toBe('draft');
 });

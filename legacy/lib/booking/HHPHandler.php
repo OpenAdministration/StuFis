@@ -21,10 +21,8 @@ class HHPHandler extends Renderer
     {
 
         $this->routeInfo = $routeInfo;
-        $this->stateStrings = [
-            'draft' => 'Entwurf',
-            'final' => 'Rechtskräftig',
-        ];
+        // the haushaltsplan view exposes the plan's real BudgetPlanState name (OP#589 F1)
+        $this->stateStrings = __('budget-plan.stateNames');
         $this->hhps = DBConnector::getInstance()->dbFetchAll(
             'haushaltsplan',
             [DBConnector::FETCH_ASSOC, DBConnector::FETCH_UNIQUE_FIRST_COL_AS_KEY],

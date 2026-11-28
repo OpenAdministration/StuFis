@@ -5,7 +5,11 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\States\BudgetPlan\Active;
+use App\States\BudgetPlan\Approved;
+use App\States\BudgetPlan\Completed;
+use App\States\BudgetPlan\Declined;
 use App\States\BudgetPlan\Draft;
+use App\States\BudgetPlan\Resolved;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -89,18 +93,33 @@ it('excludes mount items from both views', function (): void {
         ->and(DB::table('haushaltsgruppen')->where('id', $groupMount->id)->exists())->toBeFalse();
 });
 
-it('flags an active plan as final and a draft plan as draft', function (): void {
+it('exposes each plan\'s real state in the haushaltsplan view', function (): void {
     $active = viewPlan(Active::class);
     $draft = viewPlan(Draft::class);
 
     $row = DB::table('haushaltsplan')->where('id', $active->id)->sole();
-    expect($row->state)->toBe('final')
+    expect($row->state)->toBe('active')
         ->and($row->von)->not->toBeNull()
         ->and($row->bis)->not->toBeNull();
 
     // a draft plan is still in the view (INNER JOIN on fiscal year is satisfied) but flagged draft
     expect(DB::table('haushaltsplan')->where('id', $draft->id)->value('state'))->toBe('draft');
 });
+
+/**
+ * OP#589 F1: legacy must be able to tell a live plan from one that is merely agreed on or
+ * archived, so no state is collapsed in the view.
+ */
+it('does not collapse non-draft states in the haushaltsplan view', function (string $state, string $expected): void {
+    $plan = viewPlan($state);
+
+    expect(DB::table('haushaltsplan')->where('id', $plan->id)->value('state'))->toBe($expected);
+})->with([
+    'resolved' => [Resolved::class, 'resolved'],
+    'approved' => [Approved::class, 'approved'],
+    'completed' => [Completed::class, 'completed'],
+    'declined' => [Declined::class, 'declined'],
+]);
 
 it('hides a plan without a fiscal year from the haushaltsplan view', function (): void {
     $plan = BudgetPlan::create(['state' => Active::class]); // no fiscal_year_id

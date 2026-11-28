@@ -58,6 +58,9 @@ abstract class BudgetPlanState extends State implements Wireable
         // of sync with the plan it was applied to. An amendment reached directly on this arc is
         // blocked at the policy layer (BudgetPlanPolicy::transitionTo) — see
         // CompleteAmendmentsTransition / ReactivateAmendmentsTransition for the cascade itself.
+        //
+        // Draft -> Declined (OP#589 F7) is a one-way side exit for a plan the committee did not
+        // adopt; Declined has no outgoing arc.
         return parent::config()
             ->default(Draft::class)
             ->allowTransition(Resolved::class, Draft::class)
@@ -67,7 +70,8 @@ abstract class BudgetPlanState extends State implements Wireable
             ->allowTransition(Active::class, Approved::class, RevertAmendmentTransition::class)
             ->allowTransition(Approved::class, Active::class, ApplyAmendmentTransition::class)
             ->allowTransition(Completed::class, Active::class, ReactivateAmendmentsTransition::class)
-            ->allowTransition(Active::class, Completed::class, CompleteAmendmentsTransition::class);
+            ->allowTransition(Active::class, Completed::class, CompleteAmendmentsTransition::class)
+            ->allowTransition(Draft::class, Declined::class);
     }
 
     /**
@@ -77,14 +81,18 @@ abstract class BudgetPlanState extends State implements Wireable
      * toward "official") from a backward one (demoting) — see isAdvancement(). Do not infer this
      * from config()'s allowTransition() calls; those describe the graph, not a direction.
      *
+     * Declined (OP#589 F7) sits off the linear chain — it is only reachable from Draft and has no
+     * way out. It is ranked last so that entering it counts as a forward step, which is all that
+     * isAdvancement() is ever asked about it.
+     *
      * @return list<class-string<BudgetPlanState>>
      */
     public static function order(): array
     {
-        return [Draft::class, Resolved::class, Approved::class, Active::class, Completed::class];
+        return [Draft::class, Resolved::class, Approved::class, Active::class, Completed::class, Declined::class];
     }
 
-    /** This state's position in order() (0 = Draft, ... 4 = Completed). */
+    /** This state's position in order() (0 = Draft, ... 4 = Completed, 5 = Declined). */
     public function rank(): int
     {
         return array_search(static::class, static::order(), true);
@@ -114,6 +122,40 @@ abstract class BudgetPlanState extends State implements Wireable
     {
         return ($this instanceof Active && $target instanceof Completed)
             || ($this instanceof Completed && $target instanceof Active);
+    }
+
+    /**
+     * Whether moving from this state to $target is a backward step that takes the plan out of the
+     * live (Active or later) range, e.g. Active -> Approved. Once something has been booked on the
+     * plan, such a step is refused (OP#589 F2) — BudgetPlanPolicy::transitionTo(). Reactivating
+     * a Completed plan stays possible: it keeps the plan bookable rather than undoing it.
+     */
+    public function leavesLiveRange(BudgetPlanState $target): bool
+    {
+        $activeRank = array_search(Active::class, static::order(), true);
+
+        return ! $this->isAdvancement($target) && $target->rank() < $activeRank;
+    }
+
+    /**
+     * Whether moving from this state to $target takes the plan out of the editable (and thereby
+     * deletable) range, e.g. Resolved -> Approved or Draft -> Declined. The state dialog warns
+     * about exactly these steps before they are taken (OP#589 F6).
+     */
+    public function locksPlanOnTransitionTo(BudgetPlanState $target): bool
+    {
+        return $this->isEditable() && ! $target->isEditable();
+    }
+
+    /**
+     * Whether the workflow has an arc from this state back to $previous. Reads the graph from
+     * config() directly, so it also works on a not-yet-applied target built via make() (which
+     * canTransitionTo() can't, lacking the model field). Lets the state dialog promise a rollback
+     * only where one exists (OP#589 F6) — never out of the terminal Declined.
+     */
+    public function hasWayBackTo(BudgetPlanState $previous): bool
+    {
+        return static::config()->isTransitionAllowed(static::getMorphClass(), $previous::getMorphClass());
     }
 
     /**

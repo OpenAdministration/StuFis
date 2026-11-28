@@ -6,6 +6,7 @@ use App\Models\User;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\Completed;
+use App\States\BudgetPlan\Declined;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\AmendmentTree;
 use App\Support\Budget\BudgetPlanMeasures;
@@ -85,10 +86,11 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                 && $plan->activation_date !== null
                 && $plan->activation_date->isPast(),
             // amendments not yet (or no longer) live-effective — parallel drafts are allowed, so
-            // there can be more than one. Only shown on an original plan's own view.
+            // there can be more than one. Only shown on an original plan's own view. A Declined
+            // amendment (OP#589 F7) is settled for good, so it is not "open" either.
             'open_amendments' => $plan->isAmendment()
                 ? collect()
-                : $plan->amendments()->whereNotIn('state', [Active::$name, Completed::$name])->get(),
+                : $plan->amendments()->whereNotIn('state', [Active::$name, Completed::$name, Declined::$name])->get(),
             // F4 (OP#589): an amendment may be drafted against an Approved plan as well as an
             // Active one — Approved is already a stable, agreed-upon document, so there's no
             // reason to force waiting for activation first. Keep this in sync with the

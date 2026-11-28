@@ -583,6 +583,12 @@ class BookingHandler extends Renderer
         $btm->render();
     }
 
+    /**
+     * There is deliberately no explicit BudgetPlanState check here ("only Active plans are
+     * bookable", OP#589 F1). The legacy budget tables are views over budget_plan/budget_item that
+     * expose each plan's real state, and the HHP selector defaults to the newest Active plan; an
+     * explicit guard belongs on the modern side once booking moves out of legacy.
+     */
     private function renderBooking(string $active): void
     {
         [$hhps, $hhp_id] = $this->renderHHPSelector($this->routeInfo, URIBASE.'booking/', '/instruct');

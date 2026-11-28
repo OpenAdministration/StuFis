@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
 use App\Models\Legacy\BankAccount;
+use App\Models\Legacy\Booking;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\BudgetPlanState;
@@ -178,6 +180,21 @@ class BudgetPlan extends Model
     public function isEditable(): bool
     {
         return $this->state->isEditable() && (! $this->isAmendment() || $this->state instanceof Draft);
+    }
+
+    /**
+     * Whether anything has been booked on this plan's titles (OP#589 F2). For an original plan
+     * that is every own item; for an amendment only the titles it added — those are the ones a
+     * revert would take out of the live plan again, while modified base titles keep their own
+     * booking history regardless of the amendment.
+     */
+    public function hasBookings(): bool
+    {
+        $itemIds = $this->isAmendment()
+            ? $this->itemChanges()->where('action', BudgetItemChangeAction::Add)->select('budget_item_id')
+            : $this->budgetItems()->select('id');
+
+        return Booking::query()->whereIn('titel_id', $itemIds)->exists();
     }
 
     /** Whether this plan is an amendment (supplements another plan) rather than an original plan. */

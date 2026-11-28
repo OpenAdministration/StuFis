@@ -71,13 +71,15 @@ return new class extends Migration
         $this->dropViews();
         $p = DB::getTablePrefix();
 
-        // Amendments never surface as their own plan — only original plans do.
+        // Amendments never surface as their own plan — only original plans do. `state` is the
+        // plan's real BudgetPlanState name (draft/resolved/approved/active/completed/declined), so
+        // legacy readers can tell a live plan from one that is merely agreed on (OP#589 F1).
         DB::statement(
             "CREATE VIEW `{$p}haushaltsplan` AS
              SELECT bp.id AS id,
                     fy.start_date AS von,
                     fy.end_date AS bis,
-                    CASE WHEN bp.state = 'draft' THEN 'draft' ELSE 'final' END AS state
+                    bp.state AS state
              FROM `{$p}budget_plan` bp
              INNER JOIN `{$p}fiscal_year` fy ON fy.id = bp.fiscal_year_id
              WHERE bp.parent_plan_id IS NULL"
@@ -124,7 +126,7 @@ return new class extends Migration
              SELECT bp.id AS id,
                     fy.start_date AS von,
                     fy.end_date AS bis,
-                    CASE WHEN bp.state = 'draft' THEN 'draft' ELSE 'final' END AS state
+                    bp.state AS state
              FROM `{$p}budget_plan` bp
              INNER JOIN `{$p}fiscal_year` fy ON fy.id = bp.fiscal_year_id"
         );
