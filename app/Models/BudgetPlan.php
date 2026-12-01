@@ -10,6 +10,7 @@ use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\BudgetPlanState;
 use App\States\BudgetPlan\Completed;
+use App\States\BudgetPlan\Declined;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\AmendmentDeltaSummary;
 use Carbon\Carbon;
@@ -60,6 +61,7 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
  * @method static Builder|BudgetPlan newQuery()
  * @method static Builder|BudgetPlan query()
  * @method static Builder|BudgetPlan original()
+ * @method static Builder|BudgetPlan assignableToProjects(?int $currentPlanId = null)
  *
  * @mixin Eloquent
  *
@@ -214,6 +216,20 @@ class BudgetPlan extends Model
         $query->whereNull('parent_plan_id');
     }
 
+    /**
+     * Plans a project may be assigned to: original plans that were not Declined (OP#589). An
+     * amendment is never a project's plan — it overlays its parent, which is. $currentPlanId keeps
+     * a project's already assigned plan selectable even if it has since been declined, so the
+     * assignment neither vanishes from the picker nor fails validation on the next save.
+     */
+    #[Scope]
+    protected function assignableToProjects(Builder $query, ?int $currentPlanId = null): void
+    {
+        $query->original()->where(fn (Builder $q) => $q
+            ->whereNotState('state', Declined::class)
+            ->when($currentPlanId !== null, fn (Builder $q) => $q->orWhere('id', $currentPlanId)));
+    }
+
     /** Amendments only — the counterpart to original(). */
     #[Scope]
     protected function amendment(Builder $query): void
@@ -330,7 +346,8 @@ class BudgetPlan extends Model
 
     /**
      * Whether $organization is already used by a plan in $fiscalYearId. A blank name never
-     * counts as taken. $ignoreId excludes a specific plan (e.g. the row being edited).
+     * counts as taken. $ignoreId excludes a specific plan (e.g. the row being edited). A Declined
+     * plan is archived (OP#589) and does not hold on to its name, so a redraft can reuse it.
      */
     public static function organizationTaken(?string $organization, ?int $fiscalYearId, ?int $ignoreId = null): bool
     {
@@ -339,6 +356,7 @@ class BudgetPlan extends Model
         }
 
         return static::query()->original()
+            ->whereNotState('state', Declined::class)
             ->where('organization', $organization)
             ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
             ->when(

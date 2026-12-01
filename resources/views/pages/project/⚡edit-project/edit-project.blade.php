@@ -178,7 +178,7 @@
                         <flux:error name="budget_plan_id" />
                     @else
                         <flux:label>{{ __('project.view.edit.project_belongs_to_budget_plan') }}</flux:label>
-                        <span class="text-gray-500">{{ $budgetPlans->find($budget_plan_id)->label() }}</span>
+                        <span class="text-gray-500">{{ $budgetPlans->find($budget_plan_id)?->label() }}</span>
                     @endif
                 </div>
             </div>

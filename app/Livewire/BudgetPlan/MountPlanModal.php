@@ -4,6 +4,7 @@ namespace App\Livewire\BudgetPlan;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
+use App\States\BudgetPlan\Declined;
 use Flux\Flux;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
@@ -94,6 +95,9 @@ class MountPlanModal extends Component
 
             return;
         }
+        // the id comes from the browser: only what the picker offers may be mounted (same fiscal
+        // year, no amendment, not Declined — OP#589), not just any plan id
+        abort_unless(in_array($referenced->id, array_column($this->candidates(), 'id'), true), 403);
 
         $item->update(['referenced_plan_id' => $referenced->id, 'is_group' => false]);
 
@@ -108,7 +112,7 @@ class MountPlanModal extends Component
     /**
      * Other plans in the SAME fiscal year (null matches null) that wouldn't create a reference
      * cycle. Amendments are not mountable — they are drafts that overlay another plan, never a
-     * stable target to mount.
+     * stable target to mount — and neither are Declined plans, which are archived (OP#589).
      *
      * @return list<array{id:int, label:string}>
      */
@@ -117,6 +121,7 @@ class MountPlanModal extends Component
         $fiscalYearId = BudgetPlan::findOrFail($this->planId)->fiscal_year_id;
 
         return BudgetPlan::original()
+            ->whereNotState('state', Declined::class)
             ->where('id', '!=', $this->planId)
             ->when(
                 $fiscalYearId === null,

@@ -198,7 +198,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceId = $source->id;
         $this->sourceKind = 'leftovers';
 
-        $targetPlanId = BudgetPlan::query()->orderByDesc('id')->first()->id;
+        $targetPlanId = BudgetPlan::assignableToProjects()->orderByDesc('id')->first()->id;
         $this->budget_plan_id = $targetPlanId;
 
         $this->posts = $source->posts
@@ -319,7 +319,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->version = $project->version ?? 1;
         // A saved project has its plan persisted; a new draft (unsaved Project) defaults to the
         // latest plan, which the user can still change in the form.
-        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::query()->orderByDesc('id')->first()?->id;
+        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::assignableToProjects()->orderByDesc('id')->first()?->id;
         $this->state_name = $project->state->getValue();
 
         $bookedExpenses = $project->expenses()->where('state', 'like', 'booked%')->get();
@@ -747,8 +747,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $budgetTitles = $this->getBudgetTitleOptions();
         // Newest plan first: the plan a user is picking is almost always the current
         // or an upcoming one, so it belongs at the top of the listbox rather than
-        // behind years of finished plans.
-        $budgetPlans = BudgetPlan::orderByDesc(
+        // behind years of finished plans. Amendments and Declined plans are not offered
+        // (OP#589), except the plan this project is already assigned to.
+        $budgetPlans = BudgetPlan::assignableToProjects($this->getProject()->budget_plan_id)->orderByDesc(
             FiscalYear::select('start_date')->whereColumn('fiscal_year.id', 'budget_plan.fiscal_year_id')
         )->orderByDesc('id')->get();
         // settings

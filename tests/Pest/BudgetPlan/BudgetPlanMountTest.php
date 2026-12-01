@@ -7,6 +7,7 @@ use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
+use App\States\BudgetPlan\Declined;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -185,6 +186,45 @@ it('rejects mounting a plan that would create a cycle', function (): void {
         ->call('convertToMount');
 
     expect($root->fresh()->isMount())->toBeFalse(); // mounting B into A would cycle -> rejected
+});
+
+it('neither offers nor mounts a Declined plan', function (): void {
+    $this->actingAs(budgetManager());
+
+    $parent = BudgetPlan::create(['state' => Draft::class]);
+    $declined = BudgetPlan::create(['state' => Declined::class, 'organization' => 'Abgelehnt']);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+
+    $component = Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id);
+    expect(collect($component->viewData('candidates'))->pluck('id'))->not->toContain($declined->id);
+
+    // OP#589: the picked id comes from the browser, so a plan outside the picker is refused
+    $component->set('referencedPlanId', $declined->id)
+        ->call('convertToMount')
+        ->assertForbidden();
+
+    expect($root->fresh()->isMount())->toBeFalse();
+});
+
+it('refuses mounting a plan from another fiscal year even when sent directly', function (): void {
+    $this->actingAs(budgetManager());
+
+    $parent = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => FiscalYear::factory()->create()->id]);
+    $other = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => FiscalYear::factory()->create()->id]);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $other->id)
+        ->call('convertToMount')
+        ->assertForbidden();
+
+    expect($root->fresh()->isMount())->toBeFalse();
 });
 
 it('detects reference cycles (self and transitive)', function (): void {

@@ -126,7 +126,8 @@ abstract class ProjectState extends State implements Wireable
             'responsible' => 'required|string|max:128|email',
             'org' => 'required|string|max:64',
             'protokoll' => 'sometimes|nullable|string|url',
-            'budget_plan_id' => ['required', 'integer', Rule::exists(BudgetPlan::class, 'id')],
+            // OP#589: only a plan the picker offers — never an amendment or a newly picked Declined plan
+            'budget_plan_id' => ['required', 'integer', Rule::in(BudgetPlan::assignableToProjects($this->getModel()->budget_plan_id)->pluck('id'))],
             'date_start' => 'required|date',
             'date_end' => 'required|date|after_or_equal:date_start',
             'beschreibung' => ['required', 'string', new FluxEditorRule, new DescriptionLengthRule],
