@@ -54,6 +54,11 @@ npm ci
 step "Installing PHP configuration"
 install_php_ini
 
+# systemd user timer for the Laravel scheduler - also brings instances set up before it
+# existed onto it. Scheduled jobs skip themselves while maintenance mode is on.
+step "Registering the scheduler"
+install_scheduler_timer
+
 step "Running database migrations"
 php artisan migrate --force
 

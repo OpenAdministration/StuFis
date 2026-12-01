@@ -18,6 +18,10 @@ setup_profile
 step "Installing PHP configuration"
 install_php_ini
 
+# systemd user timer for the Laravel scheduler (routes/console.php)
+step "Registering the scheduler"
+install_scheduler_timer
+
 # install project dependencies
 step "Installing project dependencies"
 composer install --no-dev --optimize-autoloader

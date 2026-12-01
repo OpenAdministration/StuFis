@@ -64,6 +64,8 @@ This installs and builds everything:
 - builds the frontend assets (`npm run build`),
 - writes a managed block to `~/.bash_profile`: nvm autoload, `bin/` on `PATH`,
   and the `php` → `php8.4`, `composer` and `artisan` aliases.
+- installs and enables the systemd user timer that runs the Laravel scheduler
+  (see [Scheduler](#scheduler)).
 
 Pick up the new aliases and `PATH` in your current shell:
 
@@ -196,6 +198,35 @@ Rotation caps the log directory, it does not make the entries smaller. If the
 files are still large, the cause is `LOG_LEVEL=debug` or a recurring exception —
 check the newest file before raising `LOG_DAILY_DAYS`.
 
+## Scheduler
+
+Recurring jobs (e.g. activating a Nachtragshaushaltsplan on its activation date) are
+defined in `routes/console.php` and started by Laravel's scheduler. On Hostsharing
+it runs from a **systemd user timer** (there is user-level systemd, no system-wide
+units): every minute it runs `bin/artisan schedule:run` in the checkout.
+`bin/stufis-setup` and `bin/stufis-update` install and enable it, so there is
+nothing to do by hand; instances set up before v4.5.0 get it with their next update.
+
+The units are `stufis-scheduler.service` and `stufis-scheduler.timer` in
+`~/.config/systemd/user/`, with the checkout path written into them. User units only keep running after logout with *lingering* enabled; the scripts
+enable it and warn if they cannot.
+
+Check that it runs:
+
+```bash
+systemctl --user list-timers stufis-scheduler.timer   # next/last trigger
+journalctl --user -u stufis-scheduler -n 20          # one status line per minute
+artisan schedule:list                                # what is scheduled when
+loginctl show-user "$USER" -p Linger                 # must say Linger=yes
+```
+
+The journal holds one line per run - "No scheduled commands are ready to run", or
+`Running [...] DONE`/`FAIL` for each due job - and journald rotates it by itself.
+The jobs' own output is discarded; they log failures to `storage/logs` (see
+[Logging](#logging)). If the setup warns that the timer could not be enabled, check
+`systemctl --user status`: user systemd needs a login session (`XDG_RUNTIME_DIR`),
+so run the scripts from a regular SSH login.
+
 ## Updating later
 
 From the project directory (`bin/` is on your `PATH` after step 3):
@@ -216,7 +247,7 @@ network problem only prints a warning and keeps the previously synced list
 instead of aborting the deployment. If you see that warning, re-run
 `php artisan stufis:fints-institutes-update` once the cause is fixed. Banks move
 their FinTS endpoints every few weeks, so on an instance that is deployed rarely
-it is worth running that command from cron monthly as well.
+it is worth re-running that command by hand now and then.
 
 Use `stufis-rebuild` to re-warm the production caches and rebuild assets without
 pulling or reinstalling dependencies (e.g. after a local config change).
