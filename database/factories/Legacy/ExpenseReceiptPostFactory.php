@@ -7,8 +7,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 
 class ExpenseReceiptPostFactory extends Factory
 {
-    protected $model = ExpenseReceiptPost::class;
-
     public function definition(): array
     {
         return [
