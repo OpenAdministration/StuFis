@@ -409,7 +409,7 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">
                         {{ __('project.view.details.responsible_email') }}
                     </label>
-                    @if(empty($project->responsible))
+                    @empty($project->responsible)
                         <x-no-content/>
                     @else
                         <a href="mailto:{{ $project->responsible }}"
@@ -426,13 +426,13 @@
                         {{ __('project.view.details.org') }}
                     </label>
                     <p class="text-gray-900">
-                        @if (empty($project->org))
+                        @empty($project->org)
                             <x-no-content/>
                         @elseif ($project->org === 'no-org')
                             {{ __('project.view.details.no-org-value') }}
                         @else
                             {{ $project->org }}
-                        @endif
+                        @endempty
                     </p>
                 </div>
 
@@ -449,7 +449,7 @@
                             {{ $project->date_start?->format('d.m.Y') }}
                             <span class="text-gray-500">{{ __('project.view.details.to') }}</span>
                             {{ $project->date_end?->format('d.m.Y') }}
-                        @endif
+                        @endempty
                     </p>
                 </div>
                 @if($showLink)

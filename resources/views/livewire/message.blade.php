@@ -40,7 +40,7 @@
 @endphp
 
 <div>
-    @if (session()->has('message'))
+    @session('message')
         <div class="p-4 mb-6 {{ $currentStyle['bg'] }} rounded">
             <div class="flex">
                 <div class="shrink-0">
@@ -59,5 +59,5 @@
                 </button>
             </div>
         </div>
-    @endif
+    @endsession
 </div>
