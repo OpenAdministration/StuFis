@@ -4,6 +4,8 @@ namespace App\Models\Legacy;
 
 use Database\Factories\ProjectAttachmentFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -35,14 +37,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin Eloquent
  */
+#[Table('projekt_attachments')]
+#[Fillable('name', 'path', 'mime_type', 'size')]
 class ProjectAttachment extends Model
 {
-    protected $table = 'projekt_attachments';
-
-    public $timestamps = true;
-
-    protected $fillable = ['name', 'path', 'mime_type', 'size'];
-
     /**
      * Canonical Content-Type per allowed upload extension. Attachments are
      * validated by extension on upload (see edit-project), so both the stored

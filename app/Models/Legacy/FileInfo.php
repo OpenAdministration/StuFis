@@ -2,6 +2,9 @@
 
 namespace App\Models\Legacy;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,22 +41,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin \Eloquent
  */
+#[Table('fileinfo')]
+#[WithoutTimestamps]
+#[Fillable('data', 'link', 'added_on', 'hashname', 'filename', 'size', 'fileextension', 'mime', 'encoding')]
 class FileInfo extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'fileinfo';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['data', 'link', 'added_on', 'hashname', 'filename', 'size', 'fileextension', 'mime', 'encoding'];
-
     public function fileData(): BelongsTo
     {
         return $this->belongsTo(FileData::class, 'data');

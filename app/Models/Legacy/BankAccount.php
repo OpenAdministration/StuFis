@@ -3,6 +3,9 @@
 namespace App\Models\Legacy;
 
 use Database\Factories\Legacy\BankAccountFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,23 +49,12 @@ use Illuminate\Support\Collection;
  *
  * @mixin \Eloquent
  */
+#[Table('konto_type')]
+#[WithoutTimestamps]
+#[Fillable('name', 'short', 'sync_from', 'sync_until', 'iban', 'last_sync', 'csv_import_settings', 'manually_enterable')]
 class BankAccount extends Model
 {
     use HasFactory;
-
-    public $timestamps = false;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'konto_type';
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['name', 'short', 'sync_from', 'sync_until', 'iban', 'last_sync', 'csv_import_settings', 'manually_enterable'];
 
     #[\Override]
     public function casts(): array

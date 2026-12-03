@@ -5,6 +5,9 @@ namespace App\Models\Legacy;
 use App\Events\UpdatingModel;
 use Cknow\Money\Casts\MoneyDecimalCast;
 use Cknow\Money\Money;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,22 +40,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @mixin \Eloquent
  */
+#[Table('projektposten')]
+#[WithoutTimestamps]
+#[Guarded('id', 'projekt_id')]
 class ProjectPost extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'projektposten';
-
-    public $timestamps = false;
-
     protected $dispatchesEvents = [
         'updating' => UpdatingModel::class,
     ];
-
-    protected $guarded = ['id', 'projekt_id'];
 
     #[\Override]
     protected function casts(): array

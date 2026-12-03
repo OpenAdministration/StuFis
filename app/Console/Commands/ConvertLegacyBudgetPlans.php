@@ -10,28 +10,15 @@ use App\Models\FiscalYear;
 use App\Models\Legacy\LegacyBudgetGroup;
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
+#[Signature('legacy:convert-budget-plans {--plan-id= : Convert only a specific plan by ID} {--dry-run : Run without making changes} {--organization=default : Organization name for the new budget plans}')]
+#[Description('Convert legacy budget plans (haushaltsplan) to new budget plan structure, preserving budget item IDs')]
 class ConvertLegacyBudgetPlans extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:convert-budget-plans
-                            {--plan-id= : Convert only a specific plan by ID}
-                            {--dry-run : Run without making changes}
-                            {--organization=default : Organization name for the new budget plans}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Convert legacy budget plans (haushaltsplan) to new budget plan structure, preserving budget item IDs';
-
     /**
      * Map of legacy group ID to new group item ID
      */

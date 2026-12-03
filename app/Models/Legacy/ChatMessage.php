@@ -4,6 +4,9 @@ namespace App\Models\Legacy;
 
 use App\Models\Enums\ChatMessageType;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,24 +37,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin \Eloquent
  */
+#[Table('comments')]
+#[WithoutTimestamps]
+#[Fillable('target_id', 'target', 'timestamp', 'creator', 'creator_alias', 'text', 'type', 'content')]
 class ChatMessage extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'comments';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['target_id', 'target', 'timestamp', 'creator', 'creator_alias', 'text', 'type',
-        'content',
-    ];
-
     #[\Override]
     protected function casts(): array
     {

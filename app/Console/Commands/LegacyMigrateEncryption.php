@@ -2,34 +2,24 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Str;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\Expense;
 use Defuse\Crypto\Exception\WrongKeyOrModifiedCiphertextException;
 use forms\chat\ChatHandler;
 use forms\projekte\auslagen\AuslagenHandler2;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
+#[Signature('legacy:migrate-encryption')]
+#[Description('Migrates chat encryption from legacy ssl to laravel integrated')]
 class LegacyMigrateEncryption extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:migrate-encryption';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Migrates chat encryption from legacy ssl to laravel integrated';
-
     /**
      * Execute the console command.
      */

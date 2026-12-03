@@ -2,20 +2,19 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\Schema;
 use App\Models\Legacy\LegacyBudgetGroup;
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
+#[Signature('legacy:budget-group-shift {new_group_id : The new Group ID}')]
+#[Description('Insert an new budget group with the given id in the newest BudgetPlan')]
 class LegacyBudgetGroupShift extends Command
 {
-    protected $signature = 'legacy:budget-group-shift
-        {new_group_id : The new Group ID}';
-
-    protected $description = 'Insert an new budget group with the given id in the newest BudgetPlan';
-
     public function handle(): int
     {
         return DB::transaction(function (): int {

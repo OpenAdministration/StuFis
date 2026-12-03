@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Support\FastCgiProcesses;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 
@@ -19,28 +21,10 @@ use Illuminate\Support\Facades\File;
  * (htdocs[-ssl] resolving to public/), so an unrelated domain on the same webspace is left
  * alone. Pass --all or --domain to override that.
  */
+#[Signature('stufis:php-ini {--domain=* : Only install into these domains (skips the served-by-this-instance check)} {--all : Install into every domain under the doms directory, not just those serving this instance} {--dry-run : Report what would change without writing anything} {--force : Overwrite without asking for confirmation} {--restart : Recycle this user\'s FastCGI PHP processes afterwards so the new settings take effect} {--doms-dir= : Override the Hostsharing doms directory (default: ~/doms)}')]
+#[Description('Install the StuFiS php.ini template into a Hostsharing webspace\'s FastCGI directories')]
 class InstallPhpIniCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'stufis:php-ini
-        {--domain=* : Only install into these domains (skips the served-by-this-instance check)}
-        {--all : Install into every domain under the doms directory, not just those serving this instance}
-        {--dry-run : Report what would change without writing anything}
-        {--force : Overwrite without asking for confirmation}
-        {--restart : Recycle this user\'s FastCGI PHP processes afterwards so the new settings take effect}
-        {--doms-dir= : Override the Hostsharing doms directory (default: ~/doms)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Install the StuFiS php.ini template into a Hostsharing webspace\'s FastCGI directories';
-
     /**
      * Document root names a Hostsharing domain can have, paired with the FastCGI directory
      * whose php.ini configures it.

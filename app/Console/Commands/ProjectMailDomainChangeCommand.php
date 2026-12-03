@@ -4,14 +4,14 @@ namespace App\Console\Commands;
 
 use App\Models\Legacy\Project;
 use App\Models\Setting;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('project:mail-domain-change')]
+#[Description('Update project responsible emails to match the configured mail domain')]
 class ProjectMailDomainChangeCommand extends Command
 {
-    protected $signature = 'project:mail-domain-change';
-
-    protected $description = 'Update project responsible emails to match the configured mail domain';
-
     public function handle(): void
     {
         $domain = Setting::get('mail_domain');

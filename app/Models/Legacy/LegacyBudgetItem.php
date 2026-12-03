@@ -2,6 +2,9 @@
 
 namespace App\Models\Legacy;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,22 +34,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @mixin \Eloquent
  */
+#[Table('haushaltstitel')]
+#[WithoutTimestamps]
+#[Fillable('hhpgruppen_id', 'titel_name', 'titel_nr', 'value')]
 class LegacyBudgetItem extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'haushaltstitel';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['hhpgruppen_id', 'titel_name', 'titel_nr', 'value'];
-
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'titel_id');

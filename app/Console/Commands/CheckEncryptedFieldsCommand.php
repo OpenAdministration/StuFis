@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
@@ -17,14 +19,10 @@ use Symfony\Component\Finder\Finder;
  * booking process when it decrypts Expense::zahlung_iban to build the payment order.
  * This surfaces the mismatch up front instead.
  */
+#[Signature('stufis:check-encryption {--model= : Restrict the check to a single model (FQCN or short name, e.g. Expense)} {--samples=5 : How many failing primary keys to list per field}')]
+#[Description('Check that all encrypted model fields are decryptable with the current APP_KEY')]
 class CheckEncryptedFieldsCommand extends Command
 {
-    protected $signature = 'stufis:check-encryption
-        {--model= : Restrict the check to a single model (FQCN or short name, e.g. Expense)}
-        {--samples=5 : How many failing primary keys to list per field}';
-
-    protected $description = 'Check that all encrypted model fields are decryptable with the current APP_KEY';
-
     public function handle(): int
     {
         $targets = $this->discoverEncryptedFields();

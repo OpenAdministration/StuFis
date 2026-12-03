@@ -2,25 +2,15 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\DB;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
+#[Signature('stufis:health {--json}')]
+#[Description('Gives debug info for health')]
 class StuFisHealth extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'stufis:health {--json}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Gives debug info for health';
-
     /**
      * Execute the console command.
      */

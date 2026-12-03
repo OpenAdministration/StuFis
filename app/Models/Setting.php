@@ -3,19 +3,17 @@
 namespace App\Models;
 
 use App\Support\SettingsBag;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
+#[Table(key: 'key', keyType: 'string')]
+#[WithoutIncrementing]
+#[Fillable('key', 'value')]
 class Setting extends Model
 {
-    protected $primaryKey = 'key';
-
-    public $incrementing = false;
-
-    protected $keyType = 'string';
-
-    protected $fillable = ['key', 'value'];
-
     #[\Override]
     protected function casts(): array
     {

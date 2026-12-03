@@ -4,14 +4,16 @@ namespace App\Models;
 
 use App\Models\Enums\BudgetPlanState;
 use App\Models\Enums\BudgetType;
-use Illuminate\Support\Carbon;
 use Database\Factories\BudgetPlanFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 
 /**
@@ -53,21 +55,11 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
  * @method static Builder<static>|BudgetPlan whereState($value)
  * @method static Builder<static>|BudgetPlan whereUpdatedAt($value)
  */
+#[Table('budget_plan')]
+#[Fillable('organization', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan')]
 class BudgetPlan extends Model
 {
     use HasFactory;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'budget_plan';
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['organization', 'fiscal_year_id', 'resolution_date', 'approval_date', 'state', 'parent_plan'];
 
     #[\Override]
     protected function casts(): array

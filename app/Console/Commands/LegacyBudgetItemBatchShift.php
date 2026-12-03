@@ -2,29 +2,17 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Regex\Regex;
 
+#[Signature('legacy:budget-id-batch-shift {inputs* : The pairs to shift in the form x->y or x-y} {--bypass-validation : dont check if the titels exist }')]
+#[Description('Does legacy:budget-item-shift with multiple entries')]
 class LegacyBudgetItemBatchShift extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:budget-id-batch-shift
-        {inputs* : The pairs to shift in the form x->y or x-y}
-        {--bypass-validation : dont check if the titels exist }';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Does legacy:budget-item-shift with multiple entries';
-
     /**
      * Execute the console command.
      */

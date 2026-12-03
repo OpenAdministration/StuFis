@@ -2,28 +2,18 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
+#[Signature('legacy:delete-hhp {id}')]
+#[Description('Deletes a given HHP - DANGER - deletes old one without looking out for foreign keys - Potentially corrupting datas ')]
 class LegacyDeleteBudgetPlan extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:delete-hhp {id}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Deletes a given HHP - DANGER - deletes old one without looking out for foreign keys - Potentially corrupting datas ';
-
     /**
      * Execute the console command.
      */

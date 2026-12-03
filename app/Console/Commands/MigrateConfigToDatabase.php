@@ -4,15 +4,15 @@ namespace App\Console\Commands;
 
 use App\Models\LegalBasis;
 use App\Models\Setting;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 
+#[Signature('settings:import-from-legacy-config')]
+#[Description('Migrate legacy PHP array config into the settings and legal_bases tables')]
 class MigrateConfigToDatabase extends Command
 {
-    protected $signature = 'settings:import-from-legacy-config';
-
-    protected $description = 'Migrate legacy PHP array config into the settings and legal_bases tables';
-
     public function handle(): int
     {
         $config = $this->getLegacyConfig();

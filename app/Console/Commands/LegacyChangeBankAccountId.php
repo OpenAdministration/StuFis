@@ -6,26 +6,16 @@ use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
 use App\Models\Legacy\Booking;
 use App\Models\Legacy\BookingInstruction;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+#[Signature('legacy:change-bank-account-id {old-id} {new-id}')]
+#[Description('Shifts konto_ids from one to another')]
 class LegacyChangeBankAccountId extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:change-bank-account-id {old-id} {new-id}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Shifts konto_ids from one to another';
-
     /**
      * Execute the console command.
      */

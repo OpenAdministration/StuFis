@@ -4,14 +4,14 @@ namespace App\Console\Commands;
 
 use App\Models\Legacy\LegacyBudgetPlan;
 use App\Models\TaxBudget;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('legacy:add-tax-budgets {plan_id : The LegacyBudgetPlan ID}')]
+#[Description('Add tax budgets (group and two budget items) to a given LegacyBudgetPlan')]
 class LegacyAddTaxBudgetsCommand extends Command
 {
-    protected $signature = 'legacy:add-tax-budgets {plan_id : The LegacyBudgetPlan ID}';
-
-    protected $description = 'Add tax budgets (group and two budget items) to a given LegacyBudgetPlan';
-
     public function handle(): int
     {
         $planId = (int) $this->argument('plan_id');

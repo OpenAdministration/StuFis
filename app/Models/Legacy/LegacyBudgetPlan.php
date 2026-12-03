@@ -2,13 +2,16 @@
 
 namespace App\Models\Legacy;
 
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -34,22 +37,11 @@ use Illuminate\Support\Facades\Date;
  *
  * @mixin \Eloquent
  */
+#[Table('haushaltsplan')]
+#[WithoutTimestamps]
+#[Fillable('von', 'bis', 'state')]
 class LegacyBudgetPlan extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'haushaltsplan';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['von', 'bis', 'state'];
-
     public function budgetGroups(): HasMany
     {
         return $this->hasMany(LegacyBudgetGroup::class, 'hhp_id');

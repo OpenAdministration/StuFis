@@ -3,6 +3,9 @@
 namespace App\Models\Legacy;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,22 +48,11 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
  *
  * @mixin \Eloquent
  */
+#[Table('booking')]
+#[WithoutTimestamps]
+#[Fillable('titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled')]
 class Booking extends Model
 {
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'booking';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled'];
-
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(LegacyBudgetItem::class, 'titel_id');
