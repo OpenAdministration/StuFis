@@ -4,19 +4,15 @@ namespace App\Console\Commands;
 
 use App\Models\Setting;
 use App\Support\SettingsBag;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 
+#[Signature('stufis:settings {action : One of: list, get, set, forget} {key? : The setting key (dot notation supported for nested values)} {value? : The value to set (parsed as JSON when possible, otherwise kept as a string)} {--json : Output raw JSON instead of a table}')]
+#[Description('Get, set, list or forget Settings model values')]
 class SettingsCommand extends Command
 {
-    protected $signature = 'stufis:settings
-        {action : One of: list, get, set, forget}
-        {key? : The setting key (dot notation supported for nested values)}
-        {value? : The value to set (parsed as JSON when possible, otherwise kept as a string)}
-        {--json : Output raw JSON instead of a table}';
-
-    protected $description = 'Get, set, list or forget Settings model values';
-
     public function handle(): int
     {
         return match ($this->argument('action')) {

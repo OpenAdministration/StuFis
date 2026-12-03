@@ -7,8 +7,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 
 class BankAccountFactory extends Factory
 {
-    protected $model = BankAccount::class;
-
     public function definition(): array
     {
         return [

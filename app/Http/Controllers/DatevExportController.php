@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exports\Datev\DatevExport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -19,10 +19,9 @@ class DatevExportController extends Controller
      * the file straight off disk instead. The signed URL carries the stored filename, so
      * no session state is needed to bridge the two requests.
      */
+    #[Authorize('download', DatevExport::class)]
     public function download(Request $request): BinaryFileResponse
     {
-        Gate::authorize('download', DatevExport::class);
-
         // basename() keeps the (signed) filename param confined to the export directory.
         $path = 'datev-exports/'.basename((string) $request->query('file'));
 

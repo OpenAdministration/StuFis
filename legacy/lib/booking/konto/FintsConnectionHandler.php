@@ -87,9 +87,7 @@ class FintsConnectionHandler
         // resume execution if any
         $resumableAction = $this->resumableAction();
         if ($resumableAction instanceof DialogInitialization) {
-            if (! $resumableAction->isDone()) {
-                throw new NeedsTanException($resumableAction, 'Tan wird zum Login benötigt');
-            }
+            throw_unless($resumableAction->isDone(), new NeedsTanException($resumableAction, 'Tan wird zum Login benötigt'));
             $this->setCache('logged-in', true);
             $this->saveAction();
 
@@ -203,9 +201,7 @@ class FintsConnectionHandler
         if (count($filtered) > 1) {
             HTMLPageRenderer::addFlash(BT::TYPE_WARNING, 'Es existieren mehrere Kontos mit der selben IBAN, bitte kontaktiere einen Administrator', $filtered);
         }
-        if (count($filtered) === 0) {
-            throw new InvalidArgumentException("Iban $iban nicht vorhanden");
-        }
+        throw_if(count($filtered) === 0, new InvalidArgumentException("Iban $iban nicht vorhanden"));
 
         return array_values($filtered)[0];
     }
@@ -222,9 +218,7 @@ class FintsConnectionHandler
         }
         $action = $this->resumableAction();
         if ($action instanceof GetSEPAAccounts) {
-            if (! $action->isDone()) {
-                throw new NeedsTanException($action);
-            }
+            throw_unless($action->isDone(), new NeedsTanException($action));
         } else {
             $this->logger->info('Fetch SEPA Accounts', ['credId' => $this->credentialId]);
             $action = GetSEPAAccounts::create();
@@ -390,43 +384,35 @@ class FintsConnectionHandler
             throw new LegacyDieException(500, 'found multiple DB entries');
         }
 
-        if (! self::hasPassword($credentialId)) {
-            throw new LegacyDieException(400, "Bank Passwort für Credentials $credentialId benötigt");
-        }
+        throw_unless(self::hasPassword($credentialId), new LegacyDieException(400, "Bank Passwort für Credentials $credentialId benötigt"));
         $username = $res['bank_username'];
 
         $credentials = Credentials::create($username, self::getPassword($credentialId));
 
-        if (trim((string) FINTS_REGNR) === '') {
-            // FinTsOptions::validate() would raise "Product name required!" as an
-            // uncaught InvalidArgumentException, i.e. an error page with no clue.
-            throw new LegacyDieException(
+        // FinTsOptions::validate() would raise "Product name required!" as an
+        // uncaught InvalidArgumentException, i.e. an error page with no clue.
+        throw_if(trim((string) FINTS_REGNR) === '', new LegacyDieException(
                 500,
                 'Für den Bankzugang fehlt die FinTS-Registrierungsnummer (FINTS_REG_NR in der Konfiguration). '.
                 'Bitte wende dich an die Administration.'
-            );
-        }
+            ));
 
-        if (empty($res['bank.pin_tan_address'])) {
-            throw new LegacyDieException(
+        throw_if(empty($res['bank.pin_tan_address']), new LegacyDieException(
                 500,
                 "Für die BLZ {$res['blz']} führt die Bankenliste keinen FinTS-Zugang (PIN/TAN). ".
                 'Dieses Institut unterstützt den Abruf nicht oder die Bankenliste ist veraltet.'
-            );
-        }
+            ));
 
         // Refuse before the PIN is on the wire. The synced list only ever yields HTTPS, so
         // in practice this catches an address carried over from the retired konto_bank
         // table, which nobody ever validated - until the first sync overwrites it.
-        if (! FintsInstitute::hasSecurePinTanAddress($res['bank.pin_tan_address'])) {
-            throw new LegacyDieException(
+        throw_unless(FintsInstitute::hasSecurePinTanAddress($res['bank.pin_tan_address']), new LegacyDieException(
                 500,
                 "Die hinterlegte FinTS-Adresse für die BLZ {$res['blz']} ist nicht mit https:// ".
                 'gesichert; PIN und TAN würden unverschlüsselt übertragen. Der Abruf wurde '.
                 'abgebrochen. Bitte aktualisiere die Bankenliste (php artisan '.
                 'stufis:fints-institutes-update) oder wende dich an die Administration.'
-            );
-        }
+            ));
 
         $options = new FinTsOptions;
         $options->url = $res['bank.pin_tan_address'];
@@ -461,10 +447,8 @@ class FintsConnectionHandler
         try {
             $this->finTs->execute($action);
             $this->saveAction($action);
-            if ($action->needsTan()) {
-                // TODO decoupled tan stuff here
-                throw new NeedsTanException($action);
-            }
+            // TODO decoupled tan stuff here
+            throw_if($action->needsTan(), new NeedsTanException($action));
         } catch (CurlException|ServerException|UnexpectedResponseException $e) {
             $this->logger->error('Aktion nicht ausgeführt', ['exception' => $e]);
             ErrorHandler::handleException($e, 'Verbindung zur Bank gestört - Aktion nicht ausgeführt');
@@ -645,9 +629,7 @@ class FintsConnectionHandler
     {
         try {
             $tanMode = $this->finTs->getTanModes()[$tanModeId];
-            if ($tanMediumName === null && $tanMode->needsTanMedium()) {
-                throw new InvalidArgumentException('Tan Medium wird benötigt');
-            }
+            throw_if($tanMediumName === null && $tanMode->needsTanMedium(), new InvalidArgumentException('Tan Medium wird benötigt'));
             $this->saveAction();
             $this->logger->info('Set TAN Mode', ['credId' => $this->credentialId, 'tanMode' => $tanModeId, 'tanMedium' => $tanMediumName]);
         } catch (CurlException|ServerException|UnexpectedResponseException $e) {

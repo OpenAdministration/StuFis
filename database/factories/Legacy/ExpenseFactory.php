@@ -8,8 +8,6 @@ use Illuminate\Support\Str;
 
 class ExpenseFactory extends Factory
 {
-    protected $model = Expense::class;
-
     public function definition(): array
     {
         return [

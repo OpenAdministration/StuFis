@@ -4,6 +4,7 @@ namespace App\Models\PtfProject;
 
 use Database\Factories\FormFieldOptionFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,11 +33,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin Eloquent
  */
+#[WithoutTimestamps]
 class FormFieldOption extends Model
 {
     use HasFactory;
-
-    public $timestamps = false;
 
     public function field(): BelongsTo
     {

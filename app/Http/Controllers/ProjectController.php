@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Legacy\Project;
 use App\Models\Legacy\ProjectAttachment;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,10 +22,9 @@ class ProjectController extends Controller
     /**
      * Display the specified resource.
      */
+    #[Authorize('view', 'project')]
     public function show(Project $project)
     {
-        Gate::authorize('view', $project);
-
         return view('project.show', compact('project'));
     }
 

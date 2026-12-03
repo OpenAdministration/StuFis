@@ -5,20 +5,16 @@ namespace App\Models;
 use App\Models\Legacy\LegacyBudgetGroup;
 use App\Models\Legacy\LegacyBudgetItem;
 use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 
+#[Table('tax_budget')]
+#[Fillable('hhp_id', 'titel_id', 'tax_percent')]
 class TaxBudget extends Model
 {
-    protected $table = 'tax_budget';
-
-    protected $fillable = [
-        'hhp_id',
-        'titel_id',
-        'tax_percent',
-    ];
-
     #[\Override]
     protected function casts(): array
     {

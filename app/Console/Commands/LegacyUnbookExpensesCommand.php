@@ -4,14 +4,14 @@ namespace App\Console\Commands;
 
 use App\Models\Legacy\Booking;
 use App\Models\Legacy\ExpenseReceipt;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('legacy:unbook-expenses')]
+#[Description('Reset state of expenses that are not in the booking list to ok')]
 class LegacyUnbookExpensesCommand extends Command
 {
-    protected $signature = 'legacy:unbook-expenses';
-
-    protected $description = 'Reset state of expenses that are not in the booking list to ok';
-
     public function handle(): void
     {
         $this->info('Finding booked expenses not in booking list...');

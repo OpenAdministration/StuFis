@@ -2,6 +2,7 @@
 
 namespace booking\konto;
 
+use Illuminate\Support\Facades\Auth;
 use App\Exceptions\LegacyRedirectException;
 use App\Models\FintsInstitute;
 use App\Models\Legacy\BankAccount;
@@ -252,7 +253,7 @@ class FintsController extends Renderer
                 'tan_mode_name',
                 'tan_medium_name',
             ],
-            ['owner_id' => \Auth::user()->id],
+            ['owner_id' => Auth::user()->id],
             [[
                 'type' => 'inner',
                 'table' => 'fints_institutes',
@@ -484,9 +485,7 @@ class FintsController extends Renderer
         if (FintsConnectionHandler::hasPassword($credentialId)) {
             // pw set
             $success = $this->requireFintsHandler()->login();  // throws if Tan needed
-            if ($success) {
-                throw new LegacyRedirectException(redirect()->route('legacy.konto.credentials'));
-            }
+            throw_if($success, new LegacyRedirectException(redirect()->route('legacy.konto.credentials')));
         }
         // if no pw or wrong one
         if (! FintsConnectionHandler::hasPassword($credentialId)) {
@@ -897,7 +896,7 @@ class FintsController extends Renderer
 
         DBConnector::getInstance()->dbDelete('konto_credentials', [
             'id' => $credentialId,
-            'owner_id' => \Auth::user()->id,
+            'owner_id' => Auth::user()->id,
         ]);
 
         HTMLPageRenderer::addFlash(
@@ -925,7 +924,7 @@ class FintsController extends Renderer
                 'bank_name' => 'fints_institutes.name',
             ],
             [
-                'konto_credentials.owner_id' => \Auth::user()->id,
+                'konto_credentials.owner_id' => Auth::user()->id,
                 'konto_credentials.id' => $credentialId,
             ],
             [[

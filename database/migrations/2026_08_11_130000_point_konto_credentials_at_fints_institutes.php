@@ -47,11 +47,9 @@ return new class extends Migration
         }
 
         $orphaned = DB::table('konto_credentials')->whereNull('blz')->count();
-        if ($orphaned > 0) {
-            throw new RuntimeException(
+        throw_if($orphaned > 0, new RuntimeException(
                 "$orphaned Bankzugänge verweisen auf keine Bank in konto_bank - bitte vor der Migration klären."
-            );
-        }
+            ));
 
         // The foreign key needs every referenced BLZ to exist, and the sync cannot have run
         // yet - the table it fills is created by the migration right before this one. So seed

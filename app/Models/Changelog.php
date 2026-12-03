@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\ChangelogFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,18 +36,11 @@ use Illuminate\Support\Carbon;
  *
  * @mixin Eloquent
  */
+#[Table('changelog')]
+#[Fillable('user_id', 'type', 'type_id', 'previous_data')]
 class Changelog extends Model
 {
     use HasFactory;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'changelog';
-
-    protected $fillable = ['user_id', 'type', 'type_id', 'previous_data'];
 
     /**
      * Get the attributes that should be cast.

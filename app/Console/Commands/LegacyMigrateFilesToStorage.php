@@ -4,24 +4,15 @@ namespace App\Console\Commands;
 
 use App\Models\Legacy\ExpenseReceipt;
 use App\Models\Legacy\FileInfo;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
+#[Signature('legacy:migrate-files-to-storage {--delete}')]
+#[Description('Migrates Files form DB to Storage')]
 class LegacyMigrateFilesToStorage extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:migrate-files-to-storage {--delete}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Migrates Files form DB to Storage';
-
     /**
      * Execute the console command.
      */
@@ -39,8 +30,8 @@ class LegacyMigrateFilesToStorage extends Command
                 if (empty($data->diskpath)) {
                     $data->diskpath = $path;
                 }
-                if (! \Storage::has($path)) {
-                    \Storage::put($path, $pdfData);
+                if (! Storage::has($path)) {
+                    Storage::put($path, $pdfData);
                 }
                 if ($this->option('delete') === true) {
                     $data->data = null;
