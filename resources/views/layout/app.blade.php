@@ -232,17 +232,26 @@
                         </form>-->
                     </div>
                     <div class="ml-2 flex shrink-0 items-center">
-                        <flux:button :href="route('project.create')" icon="plus" variant="primary">
-                            {{ __('general.new-project-button') }}
-                        </flux:button>
+                        {{-- OP#642: a short "+ Projekt" on compact screens, so the breadcrumb trail keeps the width --}}
+                        <span class="compact:hidden">
+                            <flux:button :href="route('project.create')" icon="plus" variant="primary">
+                                {{ __('general.new-project-button') }}
+                            </flux:button>
+                        </span>
+                        <span class="hidden compact:inline-flex">
+                            <flux:button :href="route('project.create')" icon="plus" variant="primary"
+                                         :aria-label="__('general.new-project-button')">
+                                {{ __('general.new-project-button-short') }}
+                            </flux:button>
+                        </span>
                     </div>
-                    <div class="flex shrink-0 items-center sm:space-x-6">
-                        <a href="{{ config('stufis.docs_url') }}" class="mx-3 sm:mx-5 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                    <div class="flex shrink-0 items-center sm:space-x-6 compact:space-x-0">
+                        <a href="{{ config('stufis.docs_url') }}" class="mx-3 sm:mx-5 compact:mx-2 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                            aria-label="{{ __('general.docs-button') }}">
                             <x-fas-book-open-reader class="size-5 text-indigo-500 overflow-visible"/>
                         </a>
                         @can('view-app-configuration', Auth::user())
-                            <a href="{{ route('config') }}" class="mx-3 sm:mx-5 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                            <a href="{{ route('config') }}" class="mx-3 sm:mx-5 compact:mx-2 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                                 aria-label="{{ __('general.app-config-button') }}">
                                 <x-fas-cog class="size-5 text-indigo-500"/>
                             </a>
@@ -294,7 +303,7 @@
                     {{ $slot }}
                 @else
                     <div @class([
-                        'mx-auto w-full px-4 sm:px-6 lg:px-8 py-8',
+                        'mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 compact:px-3 compact:py-4',
                         match ($size) {
                             'xs' => 'max-w-3xl',                     // 48rem — focused forms
                             'sm' => 'max-w-4xl',                     // 56rem

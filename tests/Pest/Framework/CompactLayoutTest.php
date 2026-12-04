@@ -31,6 +31,12 @@ it('switches rail, hamburger and off-canvas menu on the compact/roomy variants',
         ->toContain('class="relative z-20 roomy:hidden"')
         ->toMatch('/<button @click="mobileMenu = true"[^>]*roomy:hidden/')
         ->toContain('h-16 compact:h-12')
+        // less padding and spacing, and a short "+ Projekt" on short/narrow screens
+        ->toContain('py-8 compact:px-3 compact:py-4')
+        ->toContain('mx-3 sm:mx-5 compact:mx-2')
+        ->toContain('<span class="compact:hidden">')
+        ->toContain('<span class="hidden compact:inline-flex">')
+        ->toContain(__('general.new-project-button-short'))
         ->not->toMatch('/<button @click="mobileMenu = true"[^>]*md:hidden/');
 });
 

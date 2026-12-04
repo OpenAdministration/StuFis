@@ -2,6 +2,7 @@
 
 return [
     'new-project-button' => 'Neues Projekt',
+    'new-project-button-short' => 'Projekt',
     'breadcrumb' => [
         'todo' => 'TODO',
         'booking' => [
