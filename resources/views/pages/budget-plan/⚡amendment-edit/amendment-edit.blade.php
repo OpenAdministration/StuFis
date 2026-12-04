@@ -19,18 +19,27 @@
          optional (OP#581), so nothing ever blocks moving on. --}}
     @php
         $changeCount = $changes->count();
+        $changeCountText = trans_choice('budget-plan.amendment.step.change-count', $changeCount, ['count' => $changeCount]);
+        // label, hint, and the hint's short form for compact screens (OP#642)
         $steps = [
-            1 => [__('budget-plan.amendment.step.titles'), trans_choice('budget-plan.amendment.step.change-count', $changeCount, ['count' => $changeCount])],
-            2 => [__('budget-plan.amendment.step.reasons'), __('budget-plan.amendment.step.reasons-progress', ['done' => $reasoned_count, 'total' => $changeCount])],
+            1 => [__('budget-plan.amendment.step.titles'), $changeCountText, $changeCountText],
+            2 => [
+                __('budget-plan.amendment.step.reasons'),
+                __('budget-plan.amendment.step.reasons-progress', ['done' => $reasoned_count, 'total' => $changeCount]),
+                __('budget-plan.amendment.step.reasons-progress-short', ['done' => $reasoned_count, 'total' => $changeCount]),
+            ],
         ];
     @endphp
     <flux:card class="max-w-7xl p-3!">
-        <nav aria-label="{{ __('budget-plan.amendment.step.nav-label') }}" class="flex items-center gap-3">
-            @foreach($steps as $number => [$stepLabel, $stepHint])
+        {{-- OP#642: on compact screens the connector line goes and the steps spread across the card;
+             labels never wrap, the step-2 hint switches to its short form (full text as tooltip), and
+             only that hint may still wrap as a last resort --}}
+        <nav aria-label="{{ __('budget-plan.amendment.step.nav-label') }}" class="flex items-center gap-3 compact:justify-between compact:gap-1">
+            @foreach($steps as $number => [$stepLabel, $stepHint, $stepHintShort])
                 @if(! $loop->first)
-                    <div @class(['h-0.5 min-w-8 flex-1', 'bg-zinc-800' => $step > 1, 'bg-zinc-200' => $step === 1])></div>
+                    <div @class(['h-0.5 min-w-8 flex-1 compact:hidden', 'bg-zinc-800' => $step > 1, 'bg-zinc-200' => $step === 1])></div>
                 @endif
-                <flux:button variant="ghost" wire:click="goToStep({{ $number }})" class="h-auto! py-2!"
+                <flux:button variant="ghost" wire:click="goToStep({{ $number }})" class="h-auto! min-w-0 py-2!"
                              :aria-current="$step === $number ? 'step' : null">
                     <span class="flex items-center gap-3 text-left">
                         <span @class([
@@ -45,9 +54,10 @@
                                 {{ $number }}
                             @endif
                         </span>
-                        <span class="flex flex-col">
-                            <span class="text-sm font-medium text-zinc-800">{{ $stepLabel }}</span>
-                            <span class="text-xs font-normal text-zinc-500">{{ $stepHint }}</span>
+                        <span class="flex min-w-0 flex-col whitespace-normal">
+                            <span class="whitespace-nowrap text-sm font-medium text-zinc-800">{{ $stepLabel }}</span>
+                            <span class="text-xs font-normal text-zinc-500 compact:hidden">{{ $stepHint }}</span>
+                            <span class="hidden text-xs font-normal text-zinc-500 compact:inline" title="{{ $stepHint }}">{{ $stepHintShort }}</span>
                         </span>
                     </span>
                 </flux:button>

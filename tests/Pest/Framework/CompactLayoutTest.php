@@ -95,3 +95,20 @@ it('moves a group row\'s two "+" buttons into its "…" menu on compact screens'
         // ... and the same two actions appear in the menu there, with labels
         ->toMatch('/<div class="hidden compact:block">.*?addBudget\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-budget'), '/').'.*?addSubGroup\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-sub-group'), '/').'/s');
 });
+
+it('lets the Nachtrag editor\'s step buttons shrink and wrap instead of overflowing the card', function (): void {
+    $this->actingAs(budgetManager());
+    $parent = BudgetPlan::factory()->create(['state' => Active::class]);
+    $amendment = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => $parent->fiscal_year_id, 'parent_plan_id' => $parent->id]);
+
+    $html = $this->get(route('budget-plan.amendment.edit', ['plan_id' => $parent->id, 'amendment_id' => $amendment->id]))
+        ->assertOk()
+        ->getContent();
+
+    expect(substr_count($html, '<span class="flex min-w-0 flex-col whitespace-normal">'))->toBe(2)
+        // labels never wrap; on compact the connector goes and step 2 shows its short hint
+        ->and(substr_count($html, '<span class="whitespace-nowrap text-sm font-medium text-zinc-800">'))->toBe(2)
+        ->and($html)->toContain('h-0.5 min-w-8 flex-1 compact:hidden')
+        ->and($html)->toContain('>'.__('budget-plan.amendment.step.reasons-progress-short', ['done' => 0, 'total' => 0]).'</span>')
+        ->and($html)->toMatch('/<button[^>]*class="[^"]*min-w-0[^"]*"[^>]*wire:click="goToStep\(2\)"/');
+});

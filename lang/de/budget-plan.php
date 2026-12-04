@@ -267,6 +267,7 @@ return [
     'amendment.step.reasons' => 'Begründen',
     'amendment.step.change-count' => ':count Änderung|:count Änderungen',
     'amendment.step.reasons-progress' => 'optional · :done von :total begründet',
+    'amendment.step.reasons-progress-short' => ':done/:total begründet',
     'amendment.step.next' => 'Weiter: Begründungen',
     'amendment.step.back' => 'Zurück: Titel',
     'amendment.step.finish' => 'Fertig – zur Nachtragsansicht',
