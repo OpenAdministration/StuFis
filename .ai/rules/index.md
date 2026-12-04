@@ -7,6 +7,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/** | .ai/rules/app.md |
 | app/Http/Controllers/Legacy/** | .ai/rules/controllers-legacy.md |
 | app/Http/Controllers/** | .ai/rules/controllers.md |
+| resources/css/** | .ai/rules/css.md |
 | storage/demo/** | .ai/rules/demo.md |
 | docs/** | .ai/rules/docs.md |
 | app/Models/Legacy/** | .ai/rules/legacy.md |

@@ -214,8 +214,8 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
                     </svg>
                 </button>
-                <div class="flex-1 flex justify-between px-4 sm:px-6 ">
-                    <div class="sm:flex items-center hidden">
+                <div class="flex-1 flex justify-between min-w-0 px-4 sm:px-6">
+                    <div class="sm:flex items-center hidden min-w-0">
                         {{ Breadcrumbs::render() }}
                     </div>
                     <div class="flex-1 flex">
@@ -231,12 +231,12 @@
                             </div>
                         </form>-->
                     </div>
-                    <div class="ml-2 flex items-center">
+                    <div class="ml-2 flex shrink-0 items-center">
                         <flux:button :href="route('project.create')" icon="plus" variant="primary">
                             {{ __('general.new-project-button') }}
                         </flux:button>
                     </div>
-                    <div class="flex items-center sm:space-x-6">
+                    <div class="flex shrink-0 items-center sm:space-x-6">
                         <a href="{{ config('stufis.docs_url') }}" class="mx-3 sm:mx-5 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                            aria-label="{{ __('general.docs-button') }}">
                             <x-fas-book-open-reader class="size-5 text-indigo-500 overflow-visible"/>

@@ -28,3 +28,6 @@ Show ids with their prefix: booking `B{id}`, project `P{id}`, Abrechnung `A{id}`
 
 ## Hide advanced actions from regular users, disable for finance users
 Hide finance actions from regular users (`@can`), so they never see advanced UI. For finance users (budget/cash officers), show every action a finance role could take, and when this user can't take it right now (wrong state, the other finance role's job) render it disabled with a `flux:tooltip` giving the reason, instead of hiding it.
+
+## Phones in landscape: compact/roomy, not md:
+Phones are supported in landscape (OP#642). Layout chrome (rail, hamburger, off-canvas menu, top bar) switches on the height-aware custom variants `compact` (width < 48rem OR height < 32rem) and `roomy` (its exact complement) from resources/css/app.css, never on width-only `md:`; a landscape phone is wide but short and counts as compact. Top-bar content must stay on one line: truncate (`min-w-0` + `truncate` + `title`) instead of wrapping, and hide non-essential parts with `compact:hidden` (breadcrumbs show only Home + the last two crumbs there).

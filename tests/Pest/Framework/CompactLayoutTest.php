@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\BudgetPlan;
+use App\States\BudgetPlan\Active;
+use App\States\BudgetPlan\Draft;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -29,4 +32,26 @@ it('switches rail, hamburger and off-canvas menu on the compact/roomy variants',
         ->toMatch('/<button @click="mobileMenu = true"[^>]*roomy:hidden/')
         ->toContain('h-16 compact:h-12')
         ->not->toMatch('/<button @click="mobileMenu = true"[^>]*md:hidden/');
+});
+
+it('keeps the breadcrumb trail on one line and shows only Home and the last two crumbs on compact screens', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = BudgetPlan::factory()->create(['state' => Active::class]);
+    $amendment = BudgetPlan::create([
+        'state' => Draft::class,
+        'fiscal_year_id' => $plan->fiscal_year_id,
+        'parent_plan_id' => $plan->id,
+    ]);
+
+    $html = $this->get(route('budget-plan.amendment.edit', ['plan_id' => $plan->id, 'amendment_id' => $amendment->id]))
+        ->assertOk()
+        ->getContent();
+
+    // Home > Haushaltsplan > plan > amendment > edit: the two crumbs after Home are compact:hidden
+    preg_match_all('/data-flux-breadcrumbs-item/', $html, $items);
+    preg_match_all('/class="[^"]*compact:hidden[^"]*" data-flux-breadcrumbs-item/', $html, $hidden);
+    expect(count($items[0]))->toBe(5)
+        ->and(count($hidden[0]))->toBe(2)
+        // every text crumb is a single, truncated line with the full text as tooltip
+        ->and(substr_count($html, '<span class="block max-w-48 truncate" title="'))->toBe(4);
 });
