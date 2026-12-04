@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\BudgetPlan;
+use App\Models\Enums\BudgetType;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Draft;
 use Illuminate\Support\Facades\File;
@@ -60,4 +61,37 @@ it('keeps the breadcrumb trail on one line and shows only Home and the last two 
         ->and(count($hidden[0]))->toBe(2)
         // every text crumb is a single, truncated line with the full text as tooltip
         ->and(substr_count($html, '<span class="block max-w-48 truncate" title="'))->toBe(4);
+});
+
+it('scrolls both budget editors sideways below 48rem instead of squeezing their inputs', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = BudgetPlan::factory()->create(['state' => Draft::class]);
+    $parent = BudgetPlan::factory()->create(['state' => Active::class]);
+    $amendment = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => $parent->fiscal_year_id, 'parent_plan_id' => $parent->id]);
+
+    foreach ([
+        route('budget-plan.edit', ['plan_id' => $plan->id]),
+        route('budget-plan.amendment.edit', ['plan_id' => $parent->id, 'amendment_id' => $amendment->id]),
+    ] as $url) {
+        expect($this->get($url)->assertOk()->getContent())
+            // the fieldset must be allowed to shrink, or it grows to the grid and the page scrolls instead
+            ->toMatch('/<fieldset[^>]*class="[^"]*min-w-0[^"]*"[^>]*data-flux-fieldset>\s*(?:<!--.*?-->\s*)*<div class="overflow-x-auto">/s')
+            ->toMatch('/<div class="overflow-x-auto">\s*<div class="grid grid-cols-\[auto_repeat\(7,minmax\(0,1fr\)\)\] min-w-3xl px-4">/');
+    }
+});
+
+it('moves a group row\'s two "+" buttons into its "…" menu on compact screens', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = BudgetPlan::factory()->create(['state' => Draft::class]);
+    $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 0, 'short_name' => 'A1', 'name' => 'Gruppe',
+    ]);
+
+    $html = $this->get(route('budget-plan.edit', ['plan_id' => $plan->id]))->assertOk()->getContent();
+
+    expect($html)
+        // the buttons beside the menu are hidden on compact screens ...
+        ->toMatch('/<span class="compact:hidden">\s*<button[^>]*wire:click="addBudget\(\d+\)"/')
+        // ... and the same two actions appear in the menu there, with labels
+        ->toMatch('/<div class="hidden compact:block">.*?addBudget\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-budget'), '/').'.*?addSubGroup\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-sub-group'), '/').'/s');
 });

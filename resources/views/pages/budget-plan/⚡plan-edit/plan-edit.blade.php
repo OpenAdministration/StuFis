@@ -48,50 +48,56 @@
         {{-- a frozen plan's titles aren't rendered at all: their tabs can't be opened --}}
         @foreach($editable ? \App\Models\Enums\BudgetType::cases() : [] as $budgetType)
             <flux:tab.panel :name="$budgetType->slug()">
-                <flux:fieldset>
+                <flux:fieldset class="min-w-0">
                     {{-- first track shrinks to the drag-handle width; tracks 2-8 stay equal so all col-start/col-span/subgrid references below are unchanged --}}
-                    <div class="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] px-4">
-                        <div class="col-span-8 grid grid-cols-subgrid gap-4">
-                            <div class="col-start-2 flex items-center gap-2">
-                                {{ __('budget-plan.budget-shortname') }}
-                                <flux:tooltip toggleable>
-                                    <flux:button icon="information-circle" size="sm" variant="subtle" />
-                                    <flux:tooltip.content class="max-w-[20rem] space-y-2">
-                                        {{ __('budget-plan.edit.table.headline.shortname-hint') }}
-                                    </flux:tooltip.content>
-                                </flux:tooltip>
+                    {{-- OP#642: below ~48rem the editor scrolls sideways instead of squeezing its inputs (the
+                         fieldset needs min-w-0: browsers size a <fieldset> to its min-content, so it would grow
+                         to the grid and push the whole page wide instead); the
+                         row menus and tooltips are native popovers, so the scroll box does not clip them --}}
+                    <div class="overflow-x-auto">
+                        <div class="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] min-w-3xl px-4">
+                            <div class="col-span-8 grid grid-cols-subgrid gap-4">
+                                <div class="col-start-2 flex items-center gap-2">
+                                    {{ __('budget-plan.budget-shortname') }}
+                                    <flux:tooltip toggleable>
+                                        <flux:button icon="information-circle" size="sm" variant="subtle" />
+                                        <flux:tooltip.content class="max-w-[20rem] space-y-2">
+                                            {{ __('budget-plan.edit.table.headline.shortname-hint') }}
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                </div>
+                                <div class="col-start-4 flex items-center gap-2">
+                                    {{ __('budget-plan.budget-longname') }}
+                                    <flux:tooltip toggleable>
+                                        <flux:button icon="information-circle" size="sm" variant="subtle" />
+                                        <flux:tooltip.content class="max-w-[20rem] space-y-2">
+                                            {{ __('budget-plan.edit.table.headline.name-hint') }}
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                </div>
+                                <div class="col-start-6 col-span-2 flex justify-end items-center gap-2">
+                                    {{ __('budget-plan.budget-value') }}
+                                    <flux:tooltip toggleable>
+                                        <flux:button icon="information-circle" size="sm" variant="subtle"/>
+                                        <flux:tooltip.content class="max-w-[20rem] space-y-2">
+                                            {{ __('budget-plan.edit.table.headline.value-hint') }}
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                </div>
                             </div>
-                            <div class="col-start-4 flex items-center gap-2">
-                                {{ __('budget-plan.budget-longname') }}
-                                <flux:tooltip toggleable>
-                                    <flux:button icon="information-circle" size="sm" variant="subtle" />
-                                    <flux:tooltip.content class="max-w-[20rem] space-y-2">
-                                        {{ __('budget-plan.edit.table.headline.name-hint') }}
-                                    </flux:tooltip.content>
-                                </flux:tooltip>
+                            <div class="col-span-8 grid grid-cols-subgrid gap-x-4"
+                                 wire:sort="sort">
+                                @foreach($root_items[$budgetType->slug()] as $item)
+                                    <x-budgetplan.item-group-edit :item="$item" :values="$values" :category="$budgetType->slug()"
+                                                                  :sibling-index="$loop->index" :sibling-count="$loop->count"/>
+                                @endforeach
                             </div>
-                            <div class="col-start-6 col-span-2 flex justify-end items-center gap-2">
-                                {{ __('budget-plan.budget-value') }}
-                                <flux:tooltip toggleable>
-                                    <flux:button icon="information-circle" size="sm" variant="subtle"/>
-                                    <flux:tooltip.content class="max-w-[20rem] space-y-2">
-                                        {{ __('budget-plan.edit.table.headline.value-hint') }}
-                                    </flux:tooltip.content>
-                                </flux:tooltip>
-                            </div>
-                        </div>
-                        <div class="col-span-8 grid grid-cols-subgrid gap-x-4"
-                             wire:sort="sort">
-                            @foreach($root_items[$budgetType->slug()] as $item)
-                                <x-budgetplan.item-group-edit :item="$item" :values="$values" :category="$budgetType->slug()"
-                                                              :sibling-index="$loop->index" :sibling-count="$loop->count"/>
-                            @endforeach
-                        </div>
-                        <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
-                            {{-- span all 4 sub-columns so the button text doesn't force the auto col-1 (handle) track wider --}}
-                            <div class="col-span-4 flex gap-2 justify-self-start">
-                                <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
-                                <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                            <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
+                                {{-- span all 4 sub-columns so the button text doesn't force the auto col-1 (handle) track wider --}}
+                                <div class="col-span-4 flex gap-2 justify-self-start">
+                                    <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
+                                    <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                                </div>
                             </div>
                         </div>
                     </div>

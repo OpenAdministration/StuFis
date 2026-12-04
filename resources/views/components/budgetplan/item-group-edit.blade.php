@@ -104,6 +104,16 @@
                 <flux:button variant="ghost" icon="ellipsis-horizontal"
                              :aria-label="__('budget-plan.edit.more-actions')"/>
                 <flux:menu>
+                    @if($item->is_group)
+                        {{-- OP#642: on compact screens the two "+" buttons beside the menu move in here --}}
+                        <div class="hidden compact:block">
+                            <flux:menu.item icon="plus-money-bill" wire:click="addBudget({{ $item->id }})">{{ __('budget-plan.edit.add-budget') }}</flux:menu.item>
+                            @if($level < BudgetItem::MAX_DEPTH - 1)
+                                <flux:menu.item icon="plus-wallet" wire:click="addSubGroup({{ $item->id }})">{{ __('budget-plan.edit.add-sub-group') }}</flux:menu.item>
+                            @endif
+                            <flux:menu.separator/>
+                        </div>
+                    @endif
                     <flux:menu.submenu :heading="__('budget-plan.edit.transform')" icon="arrows-right-left">
                         @if($item->isMount())
                             <flux:menu.item
@@ -150,11 +160,13 @@
                 </flux:menu>
             </flux:dropdown>
             @if($item->is_group)
-                <flux:button icon="plus-money-bill" wire:click="addBudget({{ $item->id }})" variant="ghost"/>
-                @if($level < BudgetItem::MAX_DEPTH - 1)
-                    <flux:button icon="plus-wallet" wire:click="addSubGroup({{ $item->id }})"
-                                 variant="ghost"/> {{-- subtle or ghost --}}
-                @endif
+                <span class="compact:hidden">
+                    <flux:button icon="plus-money-bill" wire:click="addBudget({{ $item->id }})" variant="ghost"/>
+                    @if($level < BudgetItem::MAX_DEPTH - 1)
+                        <flux:button icon="plus-wallet" wire:click="addSubGroup({{ $item->id }})"
+                                     variant="ghost"/> {{-- subtle or ghost --}}
+                    @endif
+                </span>
             @endif
         </div>
     </div>

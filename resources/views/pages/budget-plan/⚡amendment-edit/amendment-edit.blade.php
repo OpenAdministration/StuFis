@@ -68,29 +68,35 @@
             </flux:tabs>
             @foreach(BudgetType::cases() as $budgetType)
                 <flux:tab.panel :name="$budgetType->slug()">
-                    <flux:fieldset>
-                        <div class="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] px-4">
-                            <div class="col-span-8 grid grid-cols-subgrid gap-4">
-                                <div class="col-start-2">{{ __('budget-plan.budget-shortname') }}</div>
-                                <div class="col-start-4">{{ __('budget-plan.budget-longname') }}</div>
-                                <div class="col-start-6 col-span-2 text-right">{{ __('budget-plan.budget-value') }}</div>
-                            </div>
-                            <div class="col-span-8 grid grid-cols-subgrid gap-x-4" wire:sort="sort">
-                                @foreach($root_items[$budgetType->slug()] as $item)
-                                    <x-budgetplan.item-group-amendment
-                                        :item="$item"
-                                        :values="$values"
-                                        :changes="$changes"
-                                        :amendment-id="$amendment->id"
-                                        :sibling-index="$loop->index"
-                                        :sibling-count="$loop->count"
-                                    />
-                                @endforeach
-                            </div>
-                            <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
-                                <div class="col-span-4 flex gap-2 justify-self-start">
-                                    <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
-                                    <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                    <flux:fieldset class="min-w-0">
+                        {{-- OP#642: below ~48rem the editor scrolls sideways instead of squeezing its inputs (the
+                             fieldset needs min-w-0: browsers size a <fieldset> to its min-content, so it would grow
+                             to the grid and push the whole page wide instead); the
+                             row menus and tooltips are native popovers, so the scroll box does not clip them --}}
+                        <div class="overflow-x-auto">
+                            <div class="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] min-w-3xl px-4">
+                                <div class="col-span-8 grid grid-cols-subgrid gap-4">
+                                    <div class="col-start-2">{{ __('budget-plan.budget-shortname') }}</div>
+                                    <div class="col-start-4">{{ __('budget-plan.budget-longname') }}</div>
+                                    <div class="col-start-6 col-span-2 text-right">{{ __('budget-plan.budget-value') }}</div>
+                                </div>
+                                <div class="col-span-8 grid grid-cols-subgrid gap-x-4" wire:sort="sort">
+                                    @foreach($root_items[$budgetType->slug()] as $item)
+                                        <x-budgetplan.item-group-amendment
+                                            :item="$item"
+                                            :values="$values"
+                                            :changes="$changes"
+                                            :amendment-id="$amendment->id"
+                                            :sibling-index="$loop->index"
+                                            :sibling-count="$loop->count"
+                                        />
+                                    @endforeach
+                                </div>
+                                <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
+                                    <div class="col-span-4 flex gap-2 justify-self-start">
+                                        <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
+                                        <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

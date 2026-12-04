@@ -31,3 +31,6 @@ Hide finance actions from regular users (`@can`), so they never see advanced UI.
 
 ## Phones in landscape: compact/roomy, not md:
 Phones are supported in landscape (OP#642). Layout chrome (rail, hamburger, off-canvas menu, top bar) switches on the height-aware custom variants `compact` (width < 48rem OR height < 32rem) and `roomy` (its exact complement) from resources/css/app.css, never on width-only `md:`; a landscape phone is wide but short and counts as compact. Top-bar content must stay on one line: truncate (`min-w-0` + `truncate` + `title`) instead of wrapping, and hide non-essential parts with `compact:hidden` (breadcrumbs show only Home + the last two crumbs there).
+
+## Scroll box inside flux:fieldset needs min-w-0
+`flux:fieldset` renders a real `<fieldset>`, which browsers size to `min-inline-size: min-content`. An `overflow-x-auto` box inside it therefore never scrolls: the fieldset grows to the content and the whole page scrolls sideways instead. Give the fieldset `class="min-w-0"` (as both budget editors do, OP#642).

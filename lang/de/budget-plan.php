@@ -73,6 +73,8 @@ return [
     'edit.no-fiscal-year' => 'Kein Haushaltsjahr',
     'edit.new-group' => 'Gruppe in oberster Ebene',
     'edit.new-budget' => 'Titel in oberster Ebene',
+    'edit.add-budget' => 'Titel hinzufügen',
+    'edit.add-sub-group' => 'Untergruppe hinzufügen',
     'edit.more-actions' => 'Weitere Aktionen',
     'edit.to-budget' => 'In Titel umwandeln',
     'edit.to-group' => 'In Gruppe umwandeln',
