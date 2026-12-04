@@ -36,7 +36,7 @@ class BankTransactionPolicy
         return $user->can('cash-officer', User::class);
     }
 
-    public function createKonto(User $user): bool
+    public function createBankAccount(User $user): bool
     {
         return $user->can('cash-officer', User::class);
     }

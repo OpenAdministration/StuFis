@@ -580,9 +580,14 @@ INSERT INTO `demo__budget_item` (`id`, `budget_plan_id`, `short_name`, `name`, `
 /*!40000 ALTER TABLE `demo__budget_item` ENABLE KEYS */;
 
 /*!40000 ALTER TABLE `demo__budget_plan` DISABLE KEYS */;
-INSERT INTO `demo__budget_plan` (`id`, `organization`, `fiscal_year_id`, `resolution_date`, `approval_date`, `state`, `parent_plan_id`, `created_at`, `updated_at`) VALUES (1,'StuRa',1,NULL,NULL,'published',NULL,'2024-07-08 14:57:58','2024-07-08 14:57:58'),
-(2,'StuRa',2,NULL,NULL,'published',NULL,'2024-07-08 14:57:59','2024-07-08 14:57:59');
+INSERT INTO `demo__budget_plan` (`id`, `organization`, `fiscal_year_id`, `resolution_date`, `approval_date`, `state`, `parent_plan_id`, `estimated_opening_balance`, `created_at`, `updated_at`) VALUES (1,'StuRa',1,NULL,NULL,'active',NULL,NULL,'2024-07-08 14:57:58','2024-07-08 14:57:58'),
+(2,'StuRa',2,NULL,NULL,'active',NULL,15000.00,'2024-07-08 14:57:59','2024-07-08 14:57:59');
 /*!40000 ALTER TABLE `demo__budget_plan` ENABLE KEYS */;
+
+/*!40000 ALTER TABLE `demo__budget_plan_bank_account` DISABLE KEYS */;
+INSERT INTO `demo__budget_plan_bank_account` (`budget_plan_id`, `konto_type_id`) VALUES (2,1),
+(2,2);
+/*!40000 ALTER TABLE `demo__budget_plan_bank_account` ENABLE KEYS */;
 
 /*!40000 ALTER TABLE `demo__changelog` DISABLE KEYS */;
 /*!40000 ALTER TABLE `demo__changelog` ENABLE KEYS */;
@@ -1008,14 +1013,11 @@ INSERT INTO `demo__konto` (`id`, `konto_id`, `date`, `valuta`, `type`, `empf_iba
 (75,1,'2024-11-15','2024-11-15','GUTSCHR. UEBERWEISUNG','DE02500105170137075030','INGDDEFF','Hostsharing',0,-80.00,109175.00,'IP-25-26-A78 - November - Hosting','Umsatz gebucht','none');
 /*!40000 ALTER TABLE `demo__konto` ENABLE KEYS */;
 
-/*!40000 ALTER TABLE `demo__konto_bank` DISABLE KEYS */;
-/*!40000 ALTER TABLE `demo__konto_bank` ENABLE KEYS */;
-
 /*!40000 ALTER TABLE `demo__konto_credentials` DISABLE KEYS */;
 /*!40000 ALTER TABLE `demo__konto_credentials` ENABLE KEYS */;
 
 /*!40000 ALTER TABLE `demo__konto_type` DISABLE KEYS */;
-INSERT INTO `demo__konto_type` (`id`, `name`, `short`, `sync_from`, `sync_until`, `iban`, `last_sync`, `csv_import_settings`, `manually_enterable`) VALUES (1,'Girokonto','Z',NULL,NULL,NULL,NULL,'{}',0),
+INSERT INTO `demo__konto_type` (`id`, `name`, `short`, `sync_from`, `sync_until`, `iban`, `last_sync`, `csv_import_settings`, `manually_enterable`) VALUES (1,'Girokonto','Z',NULL,NULL,'DE89370400440532013000',NULL,'{}',0),
 (2,'Bargeldkasse','K',NULL,NULL,NULL,NULL,'{}',1),
 (3,'Transferkonto','T',NULL,NULL,NULL,NULL,'{}',1);
 /*!40000 ALTER TABLE `demo__konto_type` ENABLE KEYS */;

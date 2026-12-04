@@ -34,8 +34,8 @@ class BalanceConsistencyRule implements ValidationRule
         }
 
         $computed = $this->values->reduce(
-            fn ($carry, $v) => bcadd((string) $carry, (string) str($v)->replace(',', '.'), 2),
-            (string) $this->openingBalance
+            fn ($carry, $v): string => bcadd((string) $carry, (string) str($v)->replace(',', '.'), 2),
+            $this->openingBalance
         );
 
         if (bccomp($computed, $this->closingBalance, 2) !== 0) {

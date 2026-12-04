@@ -3,20 +3,20 @@
 namespace App\Models;
 
 use App\Models\Enums\BudgetType;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 
+#[Fillable([
+    'plan_id',
+    'budget_id',
+    'tax_percent',
+])]
+#[Table(name: 'tax_budget')]
 class TaxBudget extends Model
 {
-    protected $table = 'tax_budget';
-
-    protected $fillable = [
-        'plan_id',
-        'budget_id',
-        'tax_percent',
-    ];
-
     #[\Override]
     protected function casts(): array
     {
@@ -86,11 +86,17 @@ class TaxBudget extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<BudgetPlan, $this>
+     */
     public function budgetPlan(): BelongsTo
     {
         return $this->belongsTo(BudgetPlan::class, 'plan_id');
     }
 
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
     public function budgetTitle(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'budget_id');

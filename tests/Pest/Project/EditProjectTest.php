@@ -7,13 +7,15 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\Project;
 use App\Models\LegalBasis;
-use App\States\BudgetPlan\Published;
+use App\Models\Project;
+use App\Models\ProjectAttachment;
+use App\States\BudgetPlan\Active;
 use Carbon\Carbon;
 use Cknow\Money\Money;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -352,13 +354,13 @@ it('rejects saving a project that violates the state rules', function (): void {
 
 /**
  * A budget plan (new structure) whose fiscal year covers the given range, projected by the
- * legacy haushaltsplan view as a "final" plan so relatedBudgetPlan() sees it.
+ * legacy haushaltsplan view as an active plan so relatedBudgetPlan() sees it.
  */
 function coveringPlan(Carbon $start, Carbon $end): BudgetPlan
 {
     $fiscalYear = FiscalYear::create(['start_date' => $start, 'end_date' => $end]);
 
-    return BudgetPlan::create(['fiscal_year_id' => $fiscalYear->id, 'state' => Published::class]);
+    return BudgetPlan::create(['fiscal_year_id' => $fiscalYear->id, 'state' => Active::class]);
 }
 
 /**
@@ -551,4 +553,159 @@ it('remaps post titel when the budget plan is changed', function (): void {
     $posts = $component->get('posts');
     expect($posts[0]['titel_id'])->toBe($matchedNew->id)
         ->and($posts[1]['titel_id'])->toBeNull();
+});
+
+/** The edit form of $project, filled so that it passes the Applied ('wip') validation rules. */
+function submittableProjectForm(Project $project)
+{
+    return Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->set('responsible', 'test@open-administration.de')
+        ->call('addEmptyPost')
+        ->set('posts.0.name', 'First Post')
+        ->set('posts.0.ausgaben', Money::EUR(10000));
+}
+
+it('lets the owner submit their own draft', function (): void {
+    $project = Project::factory()->by(user())->create(['org' => 'Other Committee']);
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'wip')
+        ->assertHasNoErrors();
+
+    expect($project->refresh()->state->getValue())->toBe('wip');
+});
+
+it('refuses to submit somebody else\'s draft without transition permission', function (): void {
+    $project = Project::factory()->by(cashOfficer())->create(['org' => 'Other Committee']);
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'wip')
+        ->assertHasErrors(['save']);
+
+    expect($project->refresh()->state->getValue())->toBe('draft');
+});
+
+it('refuses a state change on save that only a budget officer may make', function (): void {
+    $this->actingAs(cashOfficer());
+    $project = Project::factory()->by(user())->withState('wip')->create();
+
+    submittableProjectForm($project)
+        ->call('saveAs', 'done-hv')
+        ->assertHasErrors(['save']);
+
+    expect($project->refresh()->state->getValue())->toBe('wip');
+});
+
+it('locks the copy source and carried attachments against client-side tampering', function (string $property, mixed $value): void {
+    Livewire::test('pages::project.edit-project')->set($property, $value);
+})->with([
+    'sourceId' => ['sourceId', 1],
+    'sourceKind' => ['sourceKind', 'copy'],
+    'carryAttachmentIds' => ['carryAttachmentIds', [1]],
+    'project_id' => ['project_id', 1],
+])->throws(CannotUpdateLockedPropertyException::class);
+
+/**
+ * Regression guard for the "attachment cannot be deleted" bug (live in v4.4.0-v4.4.3).
+ *
+ * The delete loop in saveAs() called `ProjectAttachment::where(...)->findOrFail()`
+ * with no argument, but findOrFail()'s id parameter is required -- so every removal
+ * threw an ArgumentCountError. Because that extends Error rather than Exception, the
+ * catch in saveAs() never caught it: the request 500'd and, since the loop runs inside
+ * the open transaction, the *entire* save rolled back and the user lost their edits.
+ *
+ * So this asserts three things at once: the row goes, the file goes, and the unrelated
+ * edits made in the same save survive.
+ */
+it('deletes an attachment and keeps the rest of the save', function (): void {
+    Storage::fake('local');
+
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Attachment Project',
+        // Must resolve under the `email:rfc,dns` rule on save.
+        'responsible' => 'test@open-administration.de',
+    ]);
+    $project->posts()->create([
+        'name' => 'Existing Post',
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(5000),
+        'bemerkung' => 'This is a description that is long enough for validation.',
+    ]);
+
+    $doomedPath = 'projects/'.$project->id.'/doomed.pdf';
+    $keptPath = 'projects/'.$project->id.'/kept.pdf';
+    Storage::put($doomedPath, '%PDF-doomed');
+    Storage::put($keptPath, '%PDF-kept');
+    $doomed = $project->attachments()->create([
+        'path' => $doomedPath, 'name' => 'doomed.pdf', 'mime_type' => 'application/pdf', 'size' => 11,
+    ]);
+    $kept = $project->attachments()->create([
+        'path' => $keptPath, 'name' => 'kept.pdf', 'mime_type' => 'application/pdf', 'size' => 9,
+    ]);
+
+    Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->assertCount('existingAttachments', 2)
+        // Stored attachments carry all three affordances: preview on click,
+        // download, and the remove button whose save path is the subject below.
+        ->assertSeeHtml("kind: 'pdf'")
+        ->assertSeeHtml(route('project.attachment.download', [$doomed->id, $doomed->name]))
+        ->call('removeExistingAttachment', $doomed->id)
+        // staged only -- nothing is touched until the save goes through
+        ->assertCount('existingAttachments', 1)
+        ->tap(fn () => expect(ProjectAttachment::find($doomed->id))->not->toBeNull())
+        ->set('name', 'Attachment Project Renamed')
+        ->call('saveAs', 'draft')
+        ->assertHasNoErrors();
+
+    expect(ProjectAttachment::find($doomed->id))->toBeNull()
+        ->and(ProjectAttachment::find($kept->id))->not->toBeNull();
+    Storage::assertMissing($doomedPath);
+    Storage::assertExists($keptPath);
+
+    // The transaction committed: the edits made alongside the removal are persisted.
+    expect($project->refresh()->name)->toBe('Attachment Project Renamed')
+        ->and($project->attachments)->toHaveCount(1);
+});
+
+/**
+ * The delete is scoped by `projekt_id` as well as `id`, so a tampered
+ * `deletedAttachmentIds` payload cannot reach another project's attachment.
+ * firstOrFail() must still fail the save rather than silently skipping it.
+ */
+it('refuses to delete an attachment belonging to another project', function (): void {
+    Storage::fake('local');
+
+    $project = Project::factory()->by(user())->create([
+        'name' => 'Owner Project',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    // A valid post, so the save passes validation and actually reaches the
+    // delete loop -- otherwise this test would pass on a validation error
+    // without ever exercising the scoping.
+    $project->posts()->create([
+        'name' => 'Existing Post',
+        'einnahmen' => Money::EUR(0),
+        'ausgaben' => Money::EUR(5000),
+        'bemerkung' => 'This is a description that is long enough for validation.',
+    ]);
+    $other = Project::factory()->by(user())->create([
+        'name' => 'Other Project',
+        'responsible' => 'test@open-administration.de',
+    ]);
+    $foreignPath = 'projects/'.$other->id.'/foreign.pdf';
+    Storage::put($foreignPath, '%PDF-foreign');
+    $foreign = $other->attachments()->create([
+        'path' => $foreignPath, 'name' => 'foreign.pdf', 'mime_type' => 'application/pdf', 'size' => 12,
+    ]);
+
+    Livewire::test('pages::project.edit-project', ['project_id' => $project->id])
+        ->set('deletedAttachmentIds', [$foreign->id])
+        ->call('saveAs', 'draft')
+        // ModelNotFoundException from firstOrFail(), surfaced as a save error
+        // rather than a 500, and the whole save rolled back with it.
+        ->assertHasErrors('save');
+
+    expect(ProjectAttachment::find($foreign->id))->not->toBeNull()
+        ->and($project->refresh()->name)->toBe('Owner Project');
+    Storage::assertExists($foreignPath);
 });

@@ -14,6 +14,14 @@ setup_tooling
 step "Writing shell profile"
 setup_profile
 
+# FastCGI php.ini (upload limits, hardening) for the domain(s) serving this checkout
+step "Installing PHP configuration"
+install_php_ini
+
+# systemd user timer for the Laravel scheduler (routes/console.php)
+step "Registering the scheduler"
+install_scheduler_timer
+
 # install project dependencies
 step "Installing project dependencies"
 composer install --no-dev --optimize-autoloader

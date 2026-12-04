@@ -178,7 +178,7 @@ it('requires a source plan when cloning', function (): void {
 
     Livewire::test('pages::budget-plan.plan-create')
         ->set('starting_point', 'clone')
-        ->set('source_plan_id', null)
+        ->set('source_plan_id')
         ->call('save')
         ->assertHasErrors('source_plan_id');
 });

@@ -27,7 +27,8 @@ class DatevExport
     ) {}
 
     /**
-     * Expenses that have at least one booking in the selected budget plan, narrowed
+     * Expenses that have at least one booking in the selected budget plan ($hhpId is a
+     * BudgetPlan id; booking.titel_id is a budget_item id), narrowed
      * to the chosen export period. Returns Expenses (not Bookings) so the export can
      * walk the full receipt/post/booking graph per expense easily
      */
@@ -35,8 +36,8 @@ class DatevExport
     {
         $query = Expense::query()
             ->whereHas(
-                'receipts.posts.bookings.budgetItem.budgetGroup',
-                fn (Builder $query) => $query->where('hhp_id', $this->hhpId),
+                'receipts.posts.bookings.budgetItem',
+                fn (Builder $query) => $query->where('budget_plan_id', $this->hhpId),
             );
 
         $start = $this->dateRangeStart->copy()->startOfDay();
@@ -46,7 +47,7 @@ class DatevExport
         // (zahlung_id, zahlung_type) = (konto.id, konto.konto_id)) has a valuta date
         // matching $operator/$date. Raw whereExists because that composite relation
         // can't be traversed via whereHas. Unpaid bookings have no konto match.
-        $bookingPaidOn = fn (string $operator, Carbon $date) => fn (Builder $query) => $query
+        $bookingPaidOn = fn (string $operator, Carbon $date): \Closure => fn (Builder $query) => $query
             ->whereExists(fn ($sub) => $sub->from('konto')
                 ->whereColumn('konto.id', 'booking.zahlung_id')
                 ->whereColumn('konto.konto_id', 'booking.zahlung_type')
@@ -97,7 +98,7 @@ class DatevExport
         $payments = $this->paymentLookup($expenses);
 
         return $expenses
-            ->map(function (Expense $expense) use ($payments) {
+            ->map(function (Expense $expense) use ($payments): ?DatevExportPreviewRow {
                 $bookings = $this->ledgerBookings($expense);
                 if ($bookings->isEmpty()) {
                     return null;
@@ -123,7 +124,7 @@ class DatevExport
     public function export(): string|false
     {
         $expenses = $this->query()
-            ->with(['receipts.posts.bookings.budgetItem.budgetGroup'])
+            ->with(['receipts.posts.bookings.budgetItem'])
             ->get();
 
         $payments = $this->paymentLookup($expenses);
@@ -242,13 +243,13 @@ class DatevExport
     private function paymentLookup(Collection $expenses): Collection
     {
         $zahlungIds = $expenses
-            ->flatMap(fn (Expense $expense) => $this->ledgerBookings($expense))
+            ->flatMap(fn (Expense $expense): Collection => $this->ledgerBookings($expense))
             ->pluck('zahlung_id')
             ->filter()
             ->unique();
 
         return BankTransaction::whereIn('id', $zahlungIds)->get()
-            ->keyBy(fn (BankTransaction $transaction) => $transaction->id.'-'.$transaction->konto_id);
+            ->keyBy(fn (BankTransaction $transaction): string => $transaction->id.'-'.$transaction->konto_id);
     }
 
     /** Earliest payment value-date across the given bookings (informational paidAt). */

@@ -92,12 +92,14 @@ $pathConfig = [
                                     'path' => 'logout',
                                     'type' => 'path',
                                     'action' => 'logout',
+                                    'method' => ['POST'],
                                 ],
                                 [
                                     'path' => '([A-Z]{2}[0-9]{6})',
                                     'type' => 'pattern',
                                     'param' => 'short-iban',
                                     'action' => 'import-new-sepa-statements',
+                                    'method' => ['POST'],
                                     'children' => [
                                         [
                                             'path' => 'import',
@@ -111,11 +113,8 @@ $pathConfig = [
                                     'path' => 'delete',
                                     'type' => 'path',
                                     'action' => 'delete-credentials',
-                                ],
-                                [
-                                    'path' => 'change-password',
-                                    'type' => 'path',
-                                    'action' => 'change-password',
+                                    // GET renders the confirmation, POST performs the deletion.
+                                    'method' => ['GET', 'POST'],
                                 ],
                             ],
                         ],
@@ -464,13 +463,6 @@ $pathConfig = [
                     'action' => 'chat',
                 ],
                 [
-                    'path' => 'hibiscus',
-                    'type' => 'path',
-                    'controller' => 'rest',
-                    'groups' => 'ref-finanzen-kv',
-                    'action' => 'update-konto',
-                ],
-                [
                     'path' => 'booking',
                     'type' => 'path',
                     'controller' => 'error',
@@ -605,6 +597,8 @@ $pathConfig = [
                     'path' => 'booking',
                     'type' => 'path',
                     'controller' => 'booking',
+                    // the full booking journal (usernames, booking texts): finance only, like the booking pages
+                    'groups' => 'ref-finanzen',
                     'children' => [
                         [
                             'path' => '([0-9]*)',

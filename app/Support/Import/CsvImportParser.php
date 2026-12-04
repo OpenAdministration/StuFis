@@ -32,10 +32,10 @@ class CsvImportParser
         $header = str_getcsv((string) $lines->first(), $separator, escape: '\\');
         $data = $lines->except(0)
             // reject fully empty lines and lines with only separators inside
-            ->reject(fn ($line): bool => empty($line) || Regex::match('/^(,*|;*)\r?\n?$/', $line)->hasMatch())
+            ->reject(fn (string $line): bool => $line === '' || $line === '0' || Regex::match('/^(,*|;*)\r?\n?$/', $line)->hasMatch())
             // transform csv lines to array
-            ->map(fn ($line) => str_getcsv((string) $line, $separator, escape: ''))
-            ->map(function ($lineArray) {
+            ->map(fn ($line): array => str_getcsv((string) $line, $separator, escape: ''))
+            ->map(function (array $lineArray): array {
                 // normalize data
                 foreach ($lineArray as $key => $cell) {
                     // tests

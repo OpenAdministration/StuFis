@@ -17,6 +17,10 @@ const SETTINGS_KEYS = [
     'user.committees.data',
     'tax.active',
     'datev',
+    'budget.utilization.warning_percent',
+    'budget.utilization.critical_percent',
+    'budget.utilization.expense',
+    'budget.utilization.income',
 ];
 
 beforeEach(function (): void {
@@ -108,3 +112,60 @@ it('rejects an empty mail domain', function (): void {
         ->call('save')
         ->assertHasErrors('mailDomain');
 });
+
+it('persists the budget utilization thresholds', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSet('utilizationWarning', (int) Setting::get('budget.utilization.warning_percent'))
+        ->set('utilizationWarning', 110)
+        ->set('utilizationCritical', 120)
+        ->set('utilizationExpense', false)
+        ->set('utilizationIncome', true)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Setting::get('budget.utilization.warning_percent'))->toBe(110)
+        ->and(Setting::get('budget.utilization.critical_percent'))->toBe(120)
+        ->and(Setting::get('budget.utilization.expense'))->toBeFalse()
+        ->and(Setting::get('budget.utilization.income'))->toBeTrue();
+});
+
+it('rejects a critical threshold that does not lie above the warning threshold', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 150)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationCritical' => 'gt']);
+});
+
+it('rejects a warning threshold below 100 %', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 90)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationWarning' => 'min']);
+});
+
+it('persists the receipt size limit within 1 to 40 MB', function (int $megabytes, bool $valid): void {
+    $this->actingAs(adminUser());
+    $before = (int) Setting::get('expense.receipt.max_size_mb');
+
+    $page = Livewire::test('pages::settings')
+        ->assertSet('receiptMaxSizeMb', $before)
+        ->set('receiptMaxSizeMb', $megabytes)
+        ->call('save');
+
+    $valid
+        ? $page->assertHasNoErrors()
+        : $page->assertHasErrors(['receiptMaxSizeMb']);
+    expect(Setting::get('expense.receipt.max_size_mb'))->toBe($valid ? $megabytes : $before);
+})->with([
+    'raised' => [25, true],
+    'zero' => [0, false],
+    'above the legacy cap' => [41, false],
+]);

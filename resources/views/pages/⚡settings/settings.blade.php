@@ -45,6 +45,49 @@
                 wire:model="protocolLabel"
                 :label="__('settings.protocol-label.label')"
             />
+            <flux:input
+                type="number"
+                min="1"
+                :max="$this::RECEIPT_MAX_SIZE_MB_CAP"
+                wire:model="receiptMaxSizeMb"
+                :label="__('settings.receipt-max-size.label')"
+                :description="__('settings.receipt-max-size.description', ['max' => $this::RECEIPT_MAX_SIZE_MB_CAP])"
+            />
+        </flux:card>
+
+        {{-- Budget plan --}}
+        <flux:card class="space-y-6">
+            <flux:heading size="lg">{{ __('settings.groups.budget') }}</flux:heading>
+
+            <div class="grid sm:grid-cols-2 gap-6">
+                <flux:input
+                    type="number"
+                    min="100"
+                    wire:model="utilizationWarning"
+                    :label="__('settings.utilization-warning.label')"
+                    :description="__('settings.utilization-warning.description')"
+                />
+                <flux:input
+                    type="number"
+                    min="101"
+                    wire:model="utilizationCritical"
+                    :label="__('settings.utilization-critical.label')"
+                    :description="__('settings.utilization-critical.description')"
+                />
+            </div>
+
+            <flux:switch
+                wire:model="utilizationExpense"
+                :label="__('settings.utilization-expense.label')"
+                :description="__('settings.utilization-expense.description')"
+                align="left"
+            />
+            <flux:switch
+                wire:model="utilizationIncome"
+                :label="__('settings.utilization-income.label')"
+                :description="__('settings.utilization-income.description')"
+                align="left"
+            />
         </flux:card>
 
         {{-- Committees --}}

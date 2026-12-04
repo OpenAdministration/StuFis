@@ -9,9 +9,10 @@ set -e
 source "$(dirname -- "${BASH_SOURCE[0]}")/stufis-common"
 load_node
 
-# puts StuFiS in Maintenance Mode
+# Puts StuFiS in maintenance mode with the errors/503 view baked into the down file,
+# so it stays servable while the caches and assets are rebuilt (see stufis-update).
 step "Enabling maintenance mode"
-php artisan down --with-secret
+php artisan down --with-secret --render=errors::503 --retry=300 --refresh=15
 
 # clear stale caches and warm the production caches
 step "Rebuilding caches"

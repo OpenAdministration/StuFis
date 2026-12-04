@@ -2,6 +2,9 @@
 
 namespace App\Models\Legacy;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -32,22 +35,14 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['von', 'bis', 'state'])]
+#[Table(name: 'haushaltsplan')]
+#[WithoutTimestamps]
 class LegacyBudgetPlan extends Model
 {
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return HasMany<LegacyBudgetGroup, $this>
      */
-    protected $table = 'haushaltsplan';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['von', 'bis', 'state'];
-
     public function budgetGroups(): HasMany
     {
         return $this->hasMany(LegacyBudgetGroup::class, 'hhp_id');
@@ -68,9 +63,9 @@ class LegacyBudgetPlan extends Model
         $format = 'M y';
         if ($this->bis === null) {
             return "HPP$this->id ab {$this->von->format($format)}";
-        } else {
-            return "HHP$this->id {$this->von->format($format)} - {$this->bis->format($format)}";
         }
+
+        return "HHP$this->id {$this->von->format($format)} - {$this->bis->format($format)}";
     }
 
     #[\Override]

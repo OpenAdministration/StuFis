@@ -4,24 +4,14 @@ namespace App\Console\Commands\legacy;
 
 use App\Models\Legacy\ExpenseReceipt;
 use App\Models\Legacy\FileInfo;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Description('Migrates Files form DB to Storage')]
+#[Signature('legacy:migrate-files-to-storage {--delete}')]
 class LegacyMigrateFilesToStorage extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:migrate-files-to-storage {--delete}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Migrates Files form DB to Storage';
-
     /**
      * Execute the console command.
      */

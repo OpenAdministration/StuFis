@@ -5,9 +5,10 @@
 // Note: Laravel will automatically resolve `Breadcrumbs::` without
 // this import. This is nice for IDE syntax and refactoring.
 use App\Models\BudgetItem;
+use App\Models\BudgetPlan;
 // This import is also not required, and you could replace `BreadcrumbTrail $trail`
 //  with `$trail`. This is nice for IDE type checking and completion.
-use App\Models\BudgetPlan;
+use App\Models\Legacy\BankAccount;
 use Diglactic\Breadcrumbs\Breadcrumbs;
 use Diglactic\Breadcrumbs\Generator as BreadcrumbTrail;
 
@@ -110,16 +111,40 @@ Breadcrumbs::for('legacy.konto.credentials.tan-mode', static function (Breadcrum
     $trail->push(__('general.breadcrumb.konto.tan-mode'));
 });
 
+// Home > Konto > Credentials > TAN Mode > TAN Medium
+Breadcrumbs::for('legacy.konto.credentials.tan-medium', static function (BreadcrumbTrail $trail, $credential_id): void {
+    $trail->parent('legacy.konto.credentials');
+    $trail->push(__('general.breadcrumb.konto.tan-mode'), route('legacy.konto.credentials.tan-mode', $credential_id));
+    $trail->push(__('general.breadcrumb.konto.tan-medium'));
+});
+
+// Home > Konto > Credentials > Löschen
+Breadcrumbs::for('legacy.konto.credentials.delete', static function (BreadcrumbTrail $trail): void {
+    $trail->parent('legacy.konto.credentials');
+    $trail->push(__('general.breadcrumb.konto.credentials-delete'));
+});
+
 // Home > Konto > Credentials > Sepa
 Breadcrumbs::for('legacy.konto.credentials.sepa', static function (BreadcrumbTrail $trail, $credential_id): void {
     $trail->parent('legacy.konto.credentials');
     $trail->push(__('general.breadcrumb.konto.sepa'), route('legacy.konto.credentials.sepa', $credential_id));
 });
 
-// Home > Konto > Credentials > Sepa
+// Home > Konto > Credentials > Sepa > Neu
 Breadcrumbs::for('legacy.konto.credentials.import-konto', static function (BreadcrumbTrail $trail, $credential_id, $shortIban): void {
     $trail->parent('legacy.konto.credentials.sepa', $credential_id);
     $trail->push(__('general.breadcrumb.konto.import-konto'));
+});
+
+// Home > Konto > Credentials > Sepa > Konto > Aktualisieren
+Breadcrumbs::for('legacy.konto.credentials.import-transactions', static function (BreadcrumbTrail $trail, $credential_id, string $shortIban): void {
+    $trail->parent('legacy.konto.credentials.sepa', $credential_id);
+    // The TAN prompt runs under this route too, and its page says nothing about the account it
+    // belongs to - so without this the person entering a TAN cannot see which account they are
+    // importing. Falls back to the shortened IBAN from the URL for an account this installation
+    // has not registered.
+    $trail->push(BankAccount::findByShortIban($shortIban)?->name ?? $shortIban);
+    $trail->push(__('general.breadcrumb.konto.import-transactions'));
 });
 
 // Home > Sitzung
@@ -189,6 +214,12 @@ Breadcrumbs::for('legacy.expense-long', static function (BreadcrumbTrail $trail,
     $trail->push(__('general.breadcrumb.abrechnung').' '.$auslagen_id, route('legacy.expense', $auslagen_id));
 });
 
+// Home > project > PID > Abrechnung > AID > Bearbeiten
+Breadcrumbs::for('legacy.expense.edit', static function (BreadcrumbTrail $trail, $project_id, $auslagen_id): void {
+    $trail->parent('legacy.expense-long', $project_id, $auslagen_id);
+    $trail->push(__('general.breadcrumb.expense-edit'));
+});
+
 // Home > project > PID > Abrechnung > AID > BelegePDF
 Breadcrumbs::for('legacy.belege-pdf', static function (BreadcrumbTrail $trail, $project_id, $auslagen_id, $version): void {
     $trail->parent('legacy.expense-long', $project_id, $auslagen_id);
@@ -217,11 +248,18 @@ Breadcrumbs::for('budget-plan.index', static function (BreadcrumbTrail $trail): 
     $trail->push(__('general.breadcrumb.budget-plan'), route('budget-plan.index'));
 });
 
-// Home > Budget-Plans > ID
+// Home > Budget-Plans > ID  (an amendment's view instead nests under its PARENT plan's view —
+// Home > Budget-Plans > Parent-Plan-ID > Nachtrag-ID — so the "Nachtrag ..." crumb is reachable
+// as a step of its own rather than skipping straight from the plan index, OP#581 F4)
 Breadcrumbs::for('budget-plan.view', static function (BreadcrumbTrail $trail, $plan_id): void {
-    $trail->parent('budget-plan.index');
-
     $plan = BudgetPlan::find($plan_id);
+
+    if ($plan?->isAmendment()) {
+        $trail->parent('budget-plan.view', $plan->parent_plan_id);
+    } else {
+        $trail->parent('budget-plan.index');
+    }
+
     $label = $plan
         ? collect([$plan->label(), $plan->fiscalYear?->label()])->filter()->implode(' · ')
         : $plan_id;
@@ -235,8 +273,16 @@ Breadcrumbs::for('budget-plan.edit', static function (BreadcrumbTrail $trail, $p
     $trail->push(__('general.breadcrumb.budget-plan-edit'), route('budget-plan.edit', $plan_id));
 });
 
+// Home > Budget-Plans > Parent-Plan-ID > Nachtrag-ID > Bearbeiten — nests under the amendment's
+// OWN view crumb (not the parent plan's), so "back one step" from the editor lands on the
+// amendment's view, matching the in-page back button (OP#581 F4)
+Breadcrumbs::for('budget-plan.amendment.edit', static function (BreadcrumbTrail $trail, $plan_id, $amendment_id): void {
+    $trail->parent('budget-plan.view', $amendment_id);
+    $trail->push(__('general.breadcrumb.budget-plan-amendment-edit'), route('budget-plan.amendment.edit', [$plan_id, $amendment_id]));
+});
+
 // Home > Budget-Plans > ID > [Gruppen] > Titel
-Breadcrumbs::for('budget-plan.item.view', static function (BreadcrumbTrail $trail, $plan_id, $item_id): void {
+Breadcrumbs::for('budget-plan.item.view', static function (BreadcrumbTrail $trail, $plan_id, string $item_id): void {
     $trail->parent('budget-plan.view', $plan_id);
 
     $item = BudgetItem::find($item_id);

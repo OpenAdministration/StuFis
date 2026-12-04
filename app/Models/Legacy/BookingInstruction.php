@@ -4,6 +4,9 @@ namespace App\Models\Legacy;
 
 use App\Models\BudgetItem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,29 +50,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled'])]
+#[Table(name: 'booking_instruction', key: 'uid')]
+#[WithoutTimestamps]
 class BookingInstruction extends Model
 {
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return BelongsTo<BudgetItem, $this>
      */
-    protected $table = 'booking_instruction';
-
-    protected $primaryKey = 'uid';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled'];
-
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'titel_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -1,9 +1,13 @@
 <?php
 
+use App\Livewire\BudgetPlan\MountPlanModal;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemKind;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
+use App\States\BudgetPlan\Active;
+use App\States\BudgetPlan\Approved;
+use App\States\BudgetPlan\Declined;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -94,9 +98,9 @@ it('transforms a nested budget item into a mount via the editor', function (): v
         'position' => 0, 'short_name' => 'E1.1',
     ]);
 
-    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
-        ->set('mount_item_id', $leaf->id)
-        ->set('mount_plan_id', $sub->id)
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $leaf->id)
+        ->set('referencedPlanId', $sub->id)
         ->call('convertToMount')
         ->assertHasNoErrors();
 
@@ -113,9 +117,9 @@ it('mounts a plan via the editor and rolls the total up', function (): void {
         'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
     ]);
 
-    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
-        ->set('mount_item_id', $root->id)
-        ->set('mount_plan_id', $sub->id)
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $sub->id)
         ->call('convertToMount')
         ->assertHasNoErrors();
 
@@ -136,9 +140,9 @@ it('loads mount candidates excluding self and cycle-creating plans', function ()
         'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
     ]);
 
-    $candidates = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
-        ->call('openMountPicker', $root->id)
-        ->get('mount_candidates');
+    $candidates = Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->viewData('candidates');
     $ids = collect($candidates)->pluck('id');
 
     expect($ids)->toContain($ok->id)
@@ -159,9 +163,9 @@ it('only offers mount candidates from the same fiscal year', function (): void {
         'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
     ]);
 
-    $ids = collect(Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
-        ->call('openMountPicker', $root->id)
-        ->get('mount_candidates'))->pluck('id');
+    $ids = collect(Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->viewData('candidates'))->pluck('id');
 
     expect($ids)->toContain($same->id)->and($ids)->not->toContain($other->id);
 });
@@ -176,12 +180,51 @@ it('rejects mounting a plan that would create a cycle', function (): void {
         'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
     ]);
 
-    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $a->id])
-        ->set('mount_item_id', $root->id)
-        ->set('mount_plan_id', $b->id)
+    Livewire::test(MountPlanModal::class, ['planId' => $a->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $b->id)
         ->call('convertToMount');
 
     expect($root->fresh()->isMount())->toBeFalse(); // mounting B into A would cycle -> rejected
+});
+
+it('neither offers nor mounts a Declined plan', function (): void {
+    $this->actingAs(budgetManager());
+
+    $parent = BudgetPlan::create(['state' => Draft::class]);
+    $declined = BudgetPlan::create(['state' => Declined::class, 'organization' => 'Abgelehnt']);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+
+    $component = Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id);
+    expect(collect($component->viewData('candidates'))->pluck('id'))->not->toContain($declined->id);
+
+    // OP#589: the picked id comes from the browser, so a plan outside the picker is refused
+    $component->set('referencedPlanId', $declined->id)
+        ->call('convertToMount')
+        ->assertForbidden();
+
+    expect($root->fresh()->isMount())->toBeFalse();
+});
+
+it('refuses mounting a plan from another fiscal year even when sent directly', function (): void {
+    $this->actingAs(budgetManager());
+
+    $parent = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => FiscalYear::factory()->create()->id]);
+    $other = BudgetPlan::create(['state' => Draft::class, 'fiscal_year_id' => FiscalYear::factory()->create()->id]);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $other->id)
+        ->call('convertToMount')
+        ->assertForbidden();
+
+    expect($root->fresh()->isMount())->toBeFalse();
 });
 
 it('detects reference cycles (self and transitive)', function (): void {
@@ -192,4 +235,98 @@ it('detects reference cycles (self and transitive)', function (): void {
     expect($a->reachesPlan($a->id))->toBeTrue()   // self
         ->and($a->reachesPlan($b->id))->toBeTrue()  // A -> B
         ->and($b->reachesPlan($a->id))->toBeFalse(); // B does not reach A (yet)
+});
+
+it('arms the mount picker from the row menu event and tells the editor to reload after mounting', function (): void {
+    $this->actingAs(budgetManager());
+    $sub = planWithIncome(500);
+    $parent = BudgetPlan::create(['state' => Draft::class]);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+
+    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
+        ->assertSeeHtml("\$dispatch('mount-plan', { itemId: {$root->id} })")
+        ->assertDontSeeHtml('openMountPicker');
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->assertViewHas('candidates', null)
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $sub->id)
+        ->call('convertToMount')
+        ->assertDispatched('budget-item-mounted')
+        ->assertSet('itemId', null);
+});
+
+it('refuses to arm the mount picker for an item of another plan or for a non-officer', function (): void {
+    $parent = BudgetPlan::create(['state' => Draft::class]);
+    $other = planWithIncome(100);
+
+    $this->actingAs(budgetManager());
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $other->budgetItems()->first()->id)
+        ->assertNotFound();
+
+    $own = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+    $this->actingAs(user());
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $own->id)
+        ->assertForbidden();
+});
+
+it('refuses the mount picker once the plan is no longer editable, at arming and at write time', function (): void {
+    $this->actingAs(budgetManager());
+    $sub = planWithIncome(500);
+    $parent = BudgetPlan::create(['state' => Draft::class]);
+    $root = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+    $picker = Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->set('referencedPlanId', $sub->id);
+
+    $parent->update(['state' => Approved::class]);
+
+    $picker->call('convertToMount')->assertForbidden();
+    expect($root->fresh()->isMount())->toBeFalse();
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id])
+        ->dispatch('mount-plan', itemId: $root->id)
+        ->assertForbidden();
+});
+
+it('mounts a title added in an amendment, but never a base title (OP#596)', function (): void {
+    $this->actingAs(budgetManager());
+    $parent = BudgetPlan::factory()->create(['state' => Active::class]);
+    $base = $parent->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
+    ]);
+    $amendment = BudgetPlan::create([
+        'state' => Draft::class, 'fiscal_year_id' => $parent->fiscal_year_id, 'parent_plan_id' => $parent->id,
+    ]);
+    $added = $amendment->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 1, 'short_name' => 'E2',
+        'value' => Money::EUR(9900),
+    ]);
+    $sub = planWithIncome(500);
+    $sub->update(['fiscal_year_id' => $parent->fiscal_year_id]);
+
+    $modal = Livewire::test(MountPlanModal::class, ['planId' => $parent->id, 'amendmentId' => $amendment->id])
+        ->dispatch('mount-plan', itemId: $added->id);
+    // the parent plan is never a candidate: once applied, the mount would reference its own plan
+    expect(collect($modal->viewData('candidates'))->pluck('id'))->toContain($sub->id)->not->toContain($parent->id);
+
+    $modal->set('referencedPlanId', $sub->id)->call('convertToMount')->assertDispatched('budget-item-mounted');
+    expect($added->fresh()->referenced_plan_id)->toBe($sub->id);
+
+    // the editor shows the mount like ⚡plan-edit: linked plan label and its rolled-up total
+    Livewire::test('pages::budget-plan.amendment-edit', ['plan_id' => $parent->id, 'amendment_id' => $amendment->id])
+        ->assertSee($sub->label())
+        ->assertSee('500,00');
+
+    Livewire::test(MountPlanModal::class, ['planId' => $parent->id, 'amendmentId' => $amendment->id])
+        ->dispatch('mount-plan', itemId: $base->id)
+        ->assertNotFound();
 });

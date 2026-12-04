@@ -58,7 +58,7 @@ it('falls back to sub and clears every session of that user when no sid is given
     fakeOidcResolving(['sid' => null, 'sub' => 'ldap-uid-9']);
     seedSession('device-a', userId: $user->id);
     seedSession('device-b', userId: $user->id);
-    seedSession('other-user', userId: null);
+    seedSession('other-user');
 
     $response = $this->post(route('logout.backchannel'), ['logout_token' => 'ignored']);
 

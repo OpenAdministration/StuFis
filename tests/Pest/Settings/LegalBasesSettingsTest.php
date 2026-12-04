@@ -2,8 +2,8 @@
 
 namespace Tests\Pest\Settings;
 
-use App\Models\Legacy\Project;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use Livewire\Livewire;
 
 // All test rows use a "test-lb-" slug prefix so the shared, persisted DB can be

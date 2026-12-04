@@ -9,7 +9,7 @@ use App\Models\Legacy\Booking;
 use App\Models\Legacy\Expense;
 use App\Models\Legacy\ExpenseReceipt;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\BudgetPlanMeasures;
 use Cknow\Money\Money;
@@ -17,7 +17,8 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
 
-/** An expense group with a single leaf; returns [plan, group, leaf]. */
+/** An expense group with a single leaf; returns [plan, group, leaf].
+ * @return array<int, mixed> */
 function expenseGroupWithLeaf(int $plannedEuros = 100): array
 {
     $plan = BudgetPlan::create(['state' => Draft::class]);
@@ -36,6 +37,8 @@ function expenseGroupWithLeaf(int $plannedEuros = 100): array
 /**
  * A konto transaction, returned as ['id' => …, 'konto_id' => …]. The konto PK isn't
  * auto-increment, so we set the id explicitly and never read it back off the model.
+ *
+ * @return array<string, mixed>
  */
 function makePayment(): array
 {
@@ -180,13 +183,16 @@ it('renders the booked and committed columns with real amounts', function (): vo
     bookLeaf($leaf, '25');
     commitOpen($leaf, 30);
 
-    $this->get(route('budget-plan.view', $plan->id))
+    $html = $this->get(route('budget-plan.view', $plan->id))
         ->assertOk()
         ->assertSee(__('budget-plan.view.col.booked'))
         ->assertSee(__('budget-plan.view.col.committed'))
-        ->assertDontSee('Verfügbar') // the old "available" header is gone
         ->assertSee('25,00')
-        ->assertSee('30,00');
+        ->assertSee('30,00')
+        ->content();
+
+    // the old "available" tree header is gone; the one left is the summary card's row (OP#640)
+    expect(substr_count((string) $html, 'Verfügbar'))->toBe(1);
 });
 
 it('breaks the committed figure down per project and reconciles with the total', function (): void {

@@ -13,10 +13,21 @@
 
     // group rows render their figures in <th> (browser-default bold sets groups apart) with extra
     // vertical padding; everything else is a plain <td>. Used by the shared figure columns below.
+
+    // everything the tree search matches against, flattened into one haystack on the row itself —
+    // the filter runs client-side over the already-rendered tree (see budgetCollapse), so the row
+    // has to carry its own searchable text rather than the JS re-reading the cells
+    $searchText = trim(implode(' ', array_filter([
+        $item->short_name,
+        $item->name,
+        $item->referencedPlan?->label(),
+    ])));
 @endphp
 
 <tr
   x-show="!isHidden($el)"
+  data-item-id="{{ $item->id }}"
+  data-search="{{ $searchText }}"
   data-ancestor-ids="@json($item->ancestorIds())"
   x-transition.opacity.duration.200ms
   x-cloak
@@ -74,11 +85,26 @@
         <td @class(["text-center px-3"])><x-fas-money-bill class="size-3.5 inline text-gray-400"/></td>
     @endif
 
-    {{-- planned / booked / committed: identical layout across row kinds, so shared (mount emphasises its total) --}}
+    {{-- planned / booked / committed: identical layout across row kinds, so shared (mount emphasises its total).
+         Booked and committed are graded against the plan separately — Gebucht is the status quo,
+         Beschlossen the projection — on titles and on groups (their summed figures against their
+         summed plan); mounts aren't flagged. --}}
     @if($item->is_group)
         <th @class(["text-right px-3 sm:pl-3", "py-4"])>{{ $item->planned->format() }}</th>
-        <th @class(["text-right px-3 sm:pl-3", "py-4"])>{{ $item->booked->format() }}</th>
-        <th @class(["text-right px-3 sm:pl-3 sm:pr-6", "py-4"])>{{ $item->committed->format() }}</th>
+        <th @class(["text-right px-3 sm:pl-3", "py-4"])>
+            <x-budgetplan.utilization-figure :amount="$item->booked" :planned="$item->planned" :type="$item->budget_type"/>
+        </th>
+        <th @class(["text-right px-3 sm:pl-3 sm:pr-6", "py-4"])>
+            <x-budgetplan.utilization-figure :amount="$item->committed" :planned="$item->planned" :type="$item->budget_type"/>
+        </th>
+    @elseif($item->isBookable())
+        <td @class(["text-right px-3 sm:pl-3"])>{{ $item->planned->format() }}</td>
+        <td @class(["text-right px-3 sm:pl-3"])>
+            <x-budgetplan.utilization-figure :amount="$item->booked" :planned="$item->planned" :type="$item->budget_type"/>
+        </td>
+        <td @class(["text-right px-3 sm:pl-3 sm:pr-6"])>
+            <x-budgetplan.utilization-figure :amount="$item->committed" :planned="$item->planned" :type="$item->budget_type"/>
+        </td>
     @else
         <td @class(["text-right px-3 sm:pl-3", "font-medium" => $item->isMount()])>{{ $item->planned->format() }}</td>
         <td @class(["text-right px-3 sm:pl-3"])>{{ $item->booked->format() }}</td>

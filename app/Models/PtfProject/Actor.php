@@ -68,6 +68,9 @@ class Actor extends Model
         $builder->where('is_organisation', '=', false);
     }
 
+    /**
+     * @return HasMany<ActorMail, $this>
+     */
     public function mails(): HasMany
     {
         return $this->hasMany(ActorMail::class);
@@ -78,6 +81,9 @@ class Actor extends Model
         return $this->mails();
     }
 
+    /**
+     * @return HasMany<ActorSocial, $this>
+     */
     public function socials(): HasMany
     {
         return $this->hasMany(ActorSocial::class);
@@ -88,6 +94,9 @@ class Actor extends Model
         return $this->socials();
     }
 
+    /**
+     * @return HasMany<ActorPhone, $this>
+     */
     public function phones(): HasMany
     {
         return $this->hasMany(ActorPhone::class);

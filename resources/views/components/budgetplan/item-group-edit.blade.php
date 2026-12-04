@@ -6,11 +6,17 @@
     'values' => [],
     /* @var bool array of booleans, one for each level, indicating if the item is the last one on that level  */
     'lastItem' => [],
+    /* @var int position in the sibling list, for the move actions */
+    'siblingIndex' => 0,
+    'siblingCount' => 1,
 ])
 
+{{-- wire:key sits on the root itself: an anonymous component drops a caller's :wire:key, because
+     $attributes is never echoed. Without it morphdom patches rows by position and can leave a
+     deleted branch's rows behind (OP#638), the same defect a15ef253 fixed in the Nachtrag editor. --}}
 <div @class([
         "col-span-8 grid grid-cols-subgrid",
-    ]) wire:sort:item="{{ $item->id }}">
+    ]) wire:sort:item="{{ $item->id }}" wire:key="budget-item-{{ $item->id }}">
     <div @class(["col-span-8 grid grid-cols-subgrid",
             //"py-2" => $item->is_group,
             //"rounded" => $item->is_group,
@@ -31,6 +37,7 @@
         </div>
         <div class="col-span-1 my-2">
             <flux:input wire:model.live.blur="items.{{$item->id}}.short_name"/>
+            <flux:error name="items.{{$item->id}}.short_name"/>
         </div>
         <div class="col-span-3 my-2">
             @if($item->isMount())
@@ -108,25 +115,38 @@
                             {{-- disabled past the max nesting depth: a group here would push its child too deep --}}
                             <flux:menu.item wire:click="convertToGroup({{$item->id}})"
                                             :disabled="$level >= \App\Models\BudgetItem::MAX_DEPTH">{{ __('budget-plan.edit.to-group') }}</flux:menu.item>
-                            {{-- open the modal instantly (client-side) so the skeleton shows while candidates load --}}
-                            <flux:menu.item x-on:click="$dispatch('modal-show', { name: 'mount-plan' })"
-                                            wire:click="openMountPicker({{$item->id}})">{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
+                            {{-- arms App\Livewire\BudgetPlan\MountPlanModal --}}
+                            <flux:menu.item x-on:click="$dispatch('mount-plan', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.to-mount') }}</flux:menu.item>
                         @endif
                     </flux:menu.submenu>
+                    <flux:menu.submenu :heading="__('budget-plan.edit.move')" icon="arrows-up-down">
+                        <x-budgetplan.item-move-actions :item="$item" :sibling-index="$siblingIndex" :sibling-count="$siblingCount"/>
+                        <flux:menu.separator/>
+                        {{-- OP#637: dragging stays within one level; re-parenting goes through
+                             App\Livewire\BudgetPlan\MoveItemModal --}}
+                        <flux:menu.item icon="arrow-turn-down-right"
+                                        x-on:click="$dispatch('move-item', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.move-to') }}</flux:menu.item>
+                    </flux:menu.submenu>
+                    <flux:menu.submenu :heading="__('budget-plan.edit.copy')" icon="clipboard">
+                        <flux:menu.item wire:click="copyItem({{ $item->id }})">{{ __('budget-plan.edit.duplicate') }}</flux:menu.item>
+                        <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)">
+                            {{ __('budget-plan.edit.copy-inverse') }}
+                        </flux:menu.item>
+                    </flux:menu.submenu>
                     <flux:menu.separator/>
-                    <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position - 1 }})"
-                                    icon="arrow-up">{{ __('budget-plan.edit.move-up') }}</flux:menu.item>
-                    <flux:menu.item wire:click="sort({{$item->id}}, {{ $item->position + 1 }})"
-                                    icon="arrow-down">{{ __('budget-plan.edit.move-down') }}</flux:menu.item>
-                    <flux:menu.item wire:click="copyItem({{ $item->id }})"
-                                    icon="clipboard">{{ __('budget-plan.edit.copy') }}</flux:menu.item>
-                    <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)"
-                                    icon="clipboard">
-                        {{ __('budget-plan.edit.copy-inverse') }}
+                    {{-- OP#638: neither a group with children nor a booked title is disabled here any
+                         more — the modal lists the whole subtree and refuses, naming the titles that hold
+                         a booking or a project post. The bookings of a group sit on its leaves, so this
+                         row could never see them anyway.
+
+                         A plain browser event, not wire:click: the modal is its own Livewire component
+                         (OP#638), so arming it must not re-render this editor. It shows itself once it
+                         has the subtree — one $dispatch rather than also firing modal-show here, because
+                         the CSP Alpine build's parser has no sequence node for two statements. --}}
+                    <flux:menu.item variant="danger" icon="trash"
+                                    x-on:click="$dispatch('confirm-delete-item', { itemId: {{ $item->id }} })">
+                        {{ __('budget-plan.edit.delete') }}
                     </flux:menu.item>
-                    <flux:menu.item wire:click="delete({{ $item->id }})"
-                                    :disabled="$item->orderedChildren->isNotEmpty()" variant="danger"
-                                    icon="trash">{{ __('budget-plan.edit.delete') }}</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
             @if($item->is_group)
@@ -151,9 +171,10 @@
                 <x-budgetplan.item-group-edit
                     :item="$child"
                     :values="$values"
-                    :wire:key="$child->id"
                     :level="$level +1"
                     :last-item="[...$lastItem, $loop->last]"
+                    :sibling-index="$loop->index"
+                    :sibling-count="$loop->count"
                 />
             @endforeach
         </div>

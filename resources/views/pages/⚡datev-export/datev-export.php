@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -59,7 +60,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         ];
 
         return collect($fields)
-            ->mapWithKeys(fn (DatevExportDateField $field) => [
+            ->mapWithKeys(fn (DatevExportDateField $field): array => [
                 $field->value => __("datev-export.date-field.options.{$field->value}"),
             ])
             ->all();
@@ -126,6 +127,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         );
     }
 
+    /**
+     * @return array<string, Exists[]|string[]|In[]|string>
+     */
     protected function rules(): array
     {
         return [

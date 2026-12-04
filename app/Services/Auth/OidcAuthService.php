@@ -12,7 +12,7 @@ use Jumbojett\OpenIDConnectClientException;
 
 class OidcAuthService extends AuthService
 {
-    private $oidc;
+    private readonly OidcClient $oidc;
 
     // The client is injectable so tests can supply a double; the container
     // resolves this service with no arguments and gets the configured client.
@@ -137,9 +137,7 @@ class OidcAuthService extends AuthService
             unset($_REQUEST['logout_token']);
         }
 
-        if (! $this->oidc->verifyLogoutToken()) {
-            throw new OpenIDConnectClientException('Back-channel logout token failed claim verification');
-        }
+        throw_unless($this->oidc->verifyLogoutToken(), OpenIDConnectClientException::class, 'Back-channel logout token failed claim verification');
 
         return [
             'sid' => $this->oidc->getVerifiedClaims('sid'),
@@ -226,7 +224,7 @@ class OidcAuthService extends AuthService
             return null;
         }
 
-        if (empty($endpoint)) {
+        if (in_array($endpoint, [null, '', '0'], true)) {
             return null;
         }
 
@@ -242,6 +240,6 @@ class OidcAuthService extends AuthService
             $params['client_id'] = config('services.oidc.client_id');
         }
 
-        return $endpoint.(str_contains((string) $endpoint, '?') ? '&' : '?').http_build_query($params);
+        return $endpoint.(str_contains($endpoint, '?') ? '&' : '?').http_build_query($params);
     }
 }

@@ -4,8 +4,8 @@ namespace App\States\Project;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
-use App\Models\Legacy\Project;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use App\Models\User;
 use App\Rules\DescriptionLengthRule;
 use App\Rules\ExactlyOneZeroMoneyRule;
@@ -116,6 +116,9 @@ abstract class ProjectState extends State implements Wireable
         return $config;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function basicRules(): array
     {
         return [
@@ -123,7 +126,8 @@ abstract class ProjectState extends State implements Wireable
             'responsible' => 'required|string|max:128|email',
             'org' => 'required|string|max:64',
             'protokoll' => 'sometimes|nullable|string|url',
-            'budget_plan_id' => ['required', 'integer', Rule::exists(BudgetPlan::class, 'id')],
+            // OP#589: only a plan the picker offers — never an amendment or a newly picked Declined plan
+            'budget_plan_id' => ['required', 'integer', Rule::in(BudgetPlan::assignableToProjects($this->getModel()->budget_plan_id)->pluck('id'))],
             'date_start' => 'required|date',
             'date_end' => 'required|date|after_or_equal:date_start',
             'beschreibung' => ['required', 'string', new FluxEditorRule, new DescriptionLengthRule],
@@ -159,11 +163,14 @@ abstract class ProjectState extends State implements Wireable
             ->whereNull('referenced_plan_id');
     }
 
+    /**
+     * @return array<string, Exists[]|string[]|string>
+     */
     public function approvalRules(): array
     {
         return [
             'recht' => ['sometimes', 'nullable', 'string', Rule::exists(LegalBasis::class, 'slug')],
-            'recht_additional' => 'sometimes|nullable|string',
+            'recht_additional' => 'sometimes|nullable|string|max:512',
         ];
     }
 
@@ -199,7 +206,7 @@ abstract class ProjectState extends State implements Wireable
      * If the provided data is empty, it retrieves the model's attributes and populates additional
      * data such as related posts and attachments.
      *
-     * @param  array  $data  An optional array of data to validate. If empty, the model's attributes will be used.
+     * @param  array<string, mixed>  $data  An optional array of data to validate. If empty, the model's attributes will be used.
      * @return \Illuminate\Contracts\Validation\Validator The validator instance for the given data.
      */
     public function getValidator(array $data = [], ?User $user = null): \Illuminate\Contracts\Validation\Validator

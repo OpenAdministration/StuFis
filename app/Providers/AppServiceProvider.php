@@ -79,7 +79,7 @@ class AppServiceProvider extends ServiceProvider
         // Carbon::setLocale(config('app.locale'));
     }
 
-    public function bootRoute()
+    public function bootRoute(): void
     {
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
 

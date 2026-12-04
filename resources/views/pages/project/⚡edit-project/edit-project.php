@@ -3,12 +3,13 @@
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\ChatMessageType;
+use App\Models\FiscalYear;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\Project;
-use App\Models\Legacy\ProjectAttachment;
-use App\Models\Legacy\ProjectPost;
 use App\Models\LegalBasis;
+use App\Models\Project;
+use App\Models\ProjectAttachment;
+use App\Models\ProjectPost;
 use App\Models\Setting;
 use App\Models\TaxBudget;
 use App\Rules\ContentMatchesExtension;
@@ -36,13 +37,16 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     #[Url]
     public ?int $project_id = null;
 
     /** Source project + kind ('copy' | 'leftovers'): entry params and persisted backlink. */
+    #[Locked]
     #[Url]
     public ?int $sourceId = null;
 
+    #[Locked]
     #[Url]
     public ?string $sourceKind = null;
 
@@ -75,15 +79,22 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public int $version = 1;
 
+    /**
+     * @var array<mixed, array<string, Money|string|bool|null>>
+     */
     public array $posts;
 
     public array $existingAttachments = [];
 
     public array $newAttachments = [];
 
+    /**
+     * @var int[]
+     */
     public array $deletedAttachmentIds = [];
 
     /** Source attachment ids to physically duplicate into a copied project on save. */
+    #[Locked]
     public array $carryAttachmentIds = [];
 
     public function mount(): void
@@ -153,7 +164,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceId = $source->id;
         $this->sourceKind = 'copy';
 
-        $this->posts = $source->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $source->posts->map(fn (ProjectPost $post): array => [
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
             'einnahmen' => $post->einnahmen,
@@ -187,7 +198,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceId = $source->id;
         $this->sourceKind = 'leftovers';
 
-        $targetPlanId = BudgetPlan::query()->orderByDesc('id')->first()->id;
+        $targetPlanId = BudgetPlan::assignableToProjects()->orderByDesc('id')->first()->id;
         $this->budget_plan_id = $targetPlanId;
 
         $this->posts = $source->posts
@@ -308,12 +319,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->version = $project->version ?? 1;
         // A saved project has its plan persisted; a new draft (unsaved Project) defaults to the
         // latest plan, which the user can still change in the form.
-        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::query()->orderByDesc('id')->first()?->id;
+        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::assignableToProjects()->orderByDesc('id')->first()?->id;
         $this->state_name = $project->state->getValue();
 
         $bookedExpenses = $project->expenses()->where('state', 'like', 'booked%')->get();
         $readOnlyPosts = $bookedExpenses->flatMap->posts->pluck('projekt_posten_id')->unique();
-        $this->posts = $project->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $project->posts->map(fn (ProjectPost $post): array => [
             'id' => $post->id,
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
@@ -436,7 +447,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Save the project
      */
-    public function saveAs($stateName)
+    public function saveAs(string $stateName)
     {
         // Guards the save against money leaves that never went through updated() (see there).
         $this->normalizePostMoney();
@@ -514,6 +525,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                     'creator_alias' => \Auth::user()->name,
                     'timestamp' => now(),
                 ]);
+                // saving with a new state is a state change: it needs the same permission as
+                // show-project's changeState, not just `update` on the current state
+                $this->authorize('transition-to', [$project, $state]);
                 $project->state->transitionTo($state);
             }
 
@@ -563,7 +577,10 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // project's storage, leaving the source files untouched.
             foreach ($this->carryAttachmentIds as $sourceId) {
                 $source = ProjectAttachment::find($sourceId);
-                if ($source === null || ! Storage::exists($source->path)) {
+                if ($source === null) {
+                    continue;
+                }
+                if (! Storage::exists($source->path)) {
                     continue;
                 }
                 $extension = pathinfo((string) $source->path, PATHINFO_EXTENSION);
@@ -579,7 +596,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             }
 
             foreach ($deletedAttachmentIds as $id) {
-                $pa = ProjectAttachment::where('id', $id)->where('projekt_id', $this->project_id)->findOrFail();
+                // firstOrFail(), not findOrFail(): the id is already in the where
+                // clause. findOrFail() takes a *required* id argument, so calling it
+                // bare threw an ArgumentCountError -- which extends Error, not
+                // Exception, so the catch below never saw it and the whole save
+                // (not just the deletion) blew up with a 500. See the regression test.
+                $pa = ProjectAttachment::where('id', $id)->where('projekt_id', $this->project_id)->firstOrFail();
                 Storage::delete($pa->path);
                 $pa->delete();
             }
@@ -676,14 +698,14 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // never schedule the source's own attachment row for deletion.
             $this->carryAttachmentIds = array_values(array_filter(
                 $this->carryAttachmentIds,
-                fn (int $carryId) => $carryId !== $id
+                fn (int $carryId): bool => $carryId !== $id
             ));
         } else {
             $this->deletedAttachmentIds[] = $id;
         }
         $this->existingAttachments = array_filter(
             $this->existingAttachments,
-            fn ($a) => $a['id'] !== $id
+            fn (array $a): bool => $a['id'] !== $id
         );
     }
 
@@ -723,17 +745,23 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $rechtsgrundlagen = $this->getRechtsgrundlagenOptions();
         $state = $this->getState();
         $budgetTitles = $this->getBudgetTitleOptions();
-        $budgetPlans = BudgetPlan::orderByDesc('id')->get();
+        // Newest plan first: the plan a user is picking is almost always the current
+        // or an upcoming one, so it belongs at the top of the listbox rather than
+        // behind years of finished plans. Amendments and Declined plans are not offered
+        // (OP#589), except the plan this project is already assigned to.
+        $budgetPlans = BudgetPlan::assignableToProjects($this->getProject()->budget_plan_id)->orderByDesc(
+            FiscalYear::select('start_date')->whereColumn('fiscal_year.id', 'budget_plan.fiscal_year_id')
+        )->orderByDesc('id')->get();
         // settings
         $protocolLinkSetting = Setting::get('project.protocol_url');
         // permissions
         $canUpdateBudget = Auth::user()->can('update-budget', $this->getProject());
         $canUpdateBudgetPlan = $canUpdateBudget
-            && collect($this->posts)->filter(fn ($post) => $post['readonly'])->isEmpty();
+            && collect($this->posts)->filter(fn (array $post): bool => $post['readonly'])->isEmpty();
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
         $hasTaxTitels = TaxBudget::where('plan_id', $this->budget_plan_id)->exists();
-        $canAddTaxTitles = collect($this->posts)->filter(fn ($post) => $post['bemerkung'] === 'Steuer')->isEmpty();
+        $canAddTaxTitles = collect($this->posts)->filter(fn ($post): bool => $post['bemerkung'] === 'Steuer')->isEmpty();
 
         // Backlink to the origin project: for a new copy/leftovers draft it comes
         // from the entry params; for an existing project it comes from the record.
@@ -752,7 +780,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     public function attachmentAccept(): string
     {
         return collect(ProjectAttachment::allowedExtensions())
-            ->map(fn (string $ext) => '.'.$ext)
+            ->map(fn (string $ext): string => '.'.$ext)
             ->implode(',');
     }
 

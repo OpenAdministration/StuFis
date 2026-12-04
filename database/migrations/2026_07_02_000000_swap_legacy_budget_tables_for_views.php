@@ -166,7 +166,7 @@ return new class extends Migration
              SELECT bp.id AS id,
                     fy.start_date AS von,
                     fy.end_date AS bis,
-                    CASE WHEN bp.state = 'draft' THEN 'draft' ELSE 'final' END AS state
+                    bp.state AS state
              FROM `{$p}budget_plan` bp
              INNER JOIN `{$p}fiscal_year` fy ON fy.id = bp.fiscal_year_id"
         );

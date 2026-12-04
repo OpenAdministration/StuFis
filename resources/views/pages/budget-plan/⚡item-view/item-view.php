@@ -50,19 +50,23 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         [$this->committedSort, $this->committedDir] = $this->nextSort($this->committedSort, $this->committedDir, $column);
     }
 
+    /**
+     * @return array<string, BudgetPlan|BudgetItem|Collection<int, stdClass>|Collection<int, array<string, mixed>>>
+     */
     public function with(): array
     {
         $plan = $this->plan();
         $item = $this->item();
         $measures = new BudgetPlanMeasures($plan, $item->budget_type);
-        $measure = $measures->forItem($item);
+        // sets $item->planned / ->booked / ->committed, which the consumption meter reads
+        $measures->forItem($item);
 
         return [
             'plan' => $plan,
             'item' => $item,
-            'planned' => $measure['planned'],
-            'booked' => $measure['booked'],
-            'committed' => $measure['committed'],
+            // parallel amendments are allowed (OP#581), so this can hold more than one row —
+            // ordered by id so the list renders in a stable, creation order
+            'amendment_changes' => $item->amendmentChanges()->with('amendmentPlan')->orderBy('id')->get(),
             'rows' => $this->sort($this->rows($item), $this->bookingSort, $this->bookingDir, [
                 'id' => static fn (array $r): int => $r['id'],
                 'date' => static fn (array $r): int => $r['date']?->getTimestamp() ?? 0,

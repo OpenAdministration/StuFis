@@ -1,9 +1,110 @@
 # v4.5.0
-* Anmeldung über StuMV: StuFis folgt nun der reorganisierten StuMV-API. Die OAuth-geschützten Endpunkte für Nutzerprofil, Gremien und Gruppen liegen jetzt unter `/api-legacy/*` (der Präfix `/api/*` beherbergt bei StuMV nun eine separate Directory-API). Ohne diese Anpassung schlug die Anmeldung fehl und Gremien-/Gruppenrechte wurden nicht mehr geladen. Der Präfix ist über die neue Variable `STUMV_API_PATH` (Standard: `api-legacy`) konfigurierbar.
-* Interne Aufräumarbeiten: Die nirgends genutzte Funktion „alle verfügbaren Gremien" (`allCommittees`) wurde aus allen Auth-Providern entfernt. Für OIDC entfallen dadurch der Scope-Bestandteil `all-committees` sowie die Variable `OIDC_ATTRIBUTE_ALL_COMMITTEES`.
-* Sicherheit: StuFis erzwingt nun eine strikte Content-Security-Policy (CSP). Dies erschwert Cross-Site-Scripting (XSS) Angriffe deutlich.
+**Anmeldung und Sicherheit:**
+* StuFis folgt nun der reorganisierten StuMV-API. Die OAuth-geschützten Endpunkte für Nutzerprofil, Gremien und Gruppen liegen jetzt unter `/api-legacy/*` (der Präfix `/api/*` beherbergt bei StuMV nun eine separate Directory-API). Ohne diese Anpassung schlug die Anmeldung fehl und Gremien-/Gruppenrechte wurden nicht mehr geladen.
 * Einheitliche Abmeldung (Single Logout): Ab- und Anmeldung sind nun zwischen StuFis und dem zentralen Login-Dienst (StuMV) gekoppelt. Meldest du dich beim zentralen Dienst ab, wirst du automatisch auch aus StuFis abgemeldet – und meldest du dich in StuFis ab, wirst du auch aus dem zentralen Login-Dienst abgemeldet.
-* DATEV-Export: Die Auswahlliste der Haushaltspläne zeigt nun HHP-Nummer, Organisation und Haushaltsjahr, sodass Pläne derselben Organisation eindeutig unterscheidbar sind.
+* StuFis erzwingt nun eine strikte Content-Security-Policy (CSP). Dies erschwert Cross-Site-Scripting (XSS) Angriffe deutlich.
+
+**Haushaltsplan:**
+* Über der Titelübersicht steht nun eine Suche nach Titelnummer und Titelname. Sie filtert die Anzeige unmittelbar beim Tippen, zeigt zu jedem Treffer die übergeordneten Titelgruppen mit an und findet auch Titel, die gerade eingeklappt sind. Die Suche steht in beiden Reitern („Einnahmen“ und „Ausgaben“) sowie in der Gesamtplan-Ansicht eines Nachtrags zur Verfügung; dort wird ein umbenannter Titel zusätzlich unter seinem bisherigen Namen gefunden.
+* Eine Titelgruppe lässt sich jetzt samt allen darunterliegenden Titeln in einem Schritt löschen, statt jeden Titel einzeln von unten nach oben entfernen zu müssen. Vor dem Löschen zeigt ein Dialog alle betroffenen Titel mit Titelnummer, Name und Betrag in ihrer Gliederung sowie die Summe der Planwerte. Wurde auf einen Titel im Zweig bereits gebucht oder ist er in einem Projektposten eingeplant, wird das Löschen abgelehnt und diese Titel werden benannt. In einem Nachtrag wird für jeden Titel des Zweigs eine eigene Streichung angelegt, die sich auch einzeln wieder zurücknehmen lässt.
+* Titel und Titelgruppen lassen sich im Plan-Editor jetzt über „Verschieben“ › „Verschieben nach …“ samt allem, was darunter liegt, in eine andere Titelgruppe oder auf die oberste Ebene verschieben. Zur Auswahl stehen nur Gruppen derselben Seite (Einnahmen bzw. Ausgaben), in denen die maximale Verschachtelungstiefe eingehalten bleibt. Die Summen der bisherigen und der neuen Gruppen werden automatisch angepasst; die Titelnummer bleibt unverändert. Das Menü einer Zeile ist dazu neu gegliedert in „Umwandeln“, „Verschieben“, „Kopieren“ und „Löschen“. Ziehen mit der Maus sortiert weiterhin nur innerhalb einer Ebene. Im Nachtrag ist das Verschieben in eine andere Gruppe noch nicht möglich.
+* Im Bearbeiten-Menü einer Zeile heißen die Sortier-Aktionen jetzt „Eine Position nach oben“ und „Eine Position nach unten“, damit klar ist, dass sie die Reihenfolge innerhalb derselben Ebene ändern und nicht die Gliederung. Am Anfang bzw. Ende einer Ebene sind sie ausgegraut und nennen beim Überfahren den Grund. Das gilt im Haushaltsplan wie im Nachtrag; dort wird eine geänderte Reihenfolge jetzt auch sofort im Editor angezeigt.
+* Überzogene Titel und Titelgruppen sind jetzt direkt in der Titelübersicht erkennbar. „Gebucht“ und „Beschlossen“ werden getrennt gegen den Planwert geprüft (bei Titelgruppen die Summen gegen die Summe der Planwerte) und über einer Warnschwelle gelb, über einer kritischen Schwelle rot markiert, jeweils mit Warnsymbol; die Prozentangabe erscheint beim Überfahren und für Screenreader. Die Schwellen (Standard 100 % und 150 %) lassen sich in den Einstellungen für die Instanz festlegen und gelten auch für die Auslastungsanzeige der Titel-Detailansicht; dort markieren Linien im Balken 100 % und die kritische Schwelle. Ob Ausgaben- und Einnahmetitel markiert werden, lässt sich getrennt einstellen (Standard: nur Ausgaben). Das Buchen wird dadurch nicht eingeschränkt.
+* Die Kennzahlen über der Titelübersicht zeigen jetzt neben dem Plan auch, was gebucht und was beschlossen ist. Einnahmen und Ausgaben haben je eine Karte mit dem Auslastungsbalken aus der Titel-Detailansicht, dem noch offenen bzw. verfügbaren Betrag und dem Plan als Summenzeile; Überziehungen werden mit denselben Warnschwellen markiert wie in der Titelübersicht. Eingebundene Pläne fließen in alle Werte ein.
+* Im Haushaltsplan-Editor gibt es den neuen Reiter „Saldo“. Dort lässt sich ein geschätzter Anfangsbestand (erwartete Rücklagen aus dem Vorjahr) hinterlegen, und es wird das geplante Haushaltsergebnis aus Anfangsbestand, Einnahmen und Ausgaben angezeigt. Außerdem lassen sich die Konten und Kassen auswählen, die zum Plan gehören; zu jedem Konto steht der Kontostand zum Beginn des Haushaltsjahres (bzw. der heutige, solange das Haushaltsjahr noch nicht begonnen hat).
+* In der Ansicht des Haushaltsplans heißt die dritte Kennzahlen-Karte jetzt „Haushaltsergebnis“ und ist wie die Karten für Einnahmen und Ausgaben aufgebaut. Oben steht der Anfangsbestand: der tatsächliche, also der Kontostand der ausgewählten Konten zu Beginn des Haushaltsjahres (aufgeschlüsselt nach Konten), sobald er feststeht, vorher die Schätzung. „Gebucht“ und „Beschlossen“ zeigen jeweils Einnahmen minus Ausgaben; das neue „Aktuelle Ergebnis“ rechnet den Anfangsbestand zu den gebuchten Beträgen hinzu. Das „Geplante Ergebnis“ geht wie im Editor vom geschätzten Anfangsbestand aus. Geschätzte Werte sind mit „≈“ gekennzeichnet; ein Hinweis beim Überfahren erklärt sie. Ist noch kein Anfangsbestand hinterlegt, gelangen Haushaltsverantwortliche über einen Link mit Zahnrad direkt in den Editor.
+* Anfangsbestand und Konten bleiben in jedem Status änderbar: Die neue Aktion „Optionen“ in der Ansicht öffnet den Editor direkt auf dem Reiter „Saldo“; ist der Plan bereits genehmigt, sind die übrigen Reiter und Felder dort ausgegraut. Beim Duplizieren eines Plans wird die Kontenauswahl übernommen, die Schätzung nicht. Ein ungültiger Betrag wird mit einer Fehlermeldung abgelehnt, statt als 0 € gespeichert zu werden.
+* Beim Wechsel in einen weiter fortgeschrittenen Status werden die Titel nun geprüft. Eine doppelt vergebene Titelnummer, ein leerer Titelname oder ein negativer Betrag verhindern den Statuswechsel und werden benannt, statt erst später Folgefehler zu verursachen. Bei einem Nachtrag wird die Titelnummer zusätzlich gegen den Ursprungsplan geprüft, damit keine Dopplung entsteht, die erst beim Wirksamwerden auffällt. Schritte zurück bleiben immer möglich.
+* Beschluss-, Genehmigungs- und Aktivierungsdatum werden nun direkt im Dialog des Statuswechsels erfasst – also in dem Moment, in dem das jeweilige Datum entsteht – statt losgelöst davon im Bearbeiten-Formular. Die Angabe bleibt optional, und die Daten sind in der Plan-Ansicht weiterhin sichtbar.
+* Ein Plan kann nur noch gelöscht werden, solange er bearbeitbar ist (Entwurf oder Beschlossen); ab „Genehmigt“ ist er ein verbindliches Dokument. Der Löschen-Dialog zeigt die nötigen Bedingungen nun als Prüfliste und gibt den Knopf erst frei, wenn alle erfüllt sind.
+* Neuer Status „Abgelehnt“: Ein Entwurf, den das Gremium nicht annimmt, kann abgelehnt werden. „Abgelehnt“ ist ein endgültiger Archivstatus – der Plan bleibt erhalten, lässt sich aber weder bearbeiten, löschen noch in einen anderen Status überführen. Das gilt ebenso für Nachträge; ein abgelehnter Nachtrag wird nicht mehr als offen angezeigt. Abgelehnte Pläne werden bei der Zuordnung von Projekten und beim Einbinden in andere Pläne nicht mehr angeboten und geben ihre Organisationsbezeichnung frei, sodass ein Neuentwurf sie wieder verwenden kann.
+* Der Dialog des Statuswechsels warnt nun, wenn der Plan mit dem gewählten Status nicht mehr bearbeitet oder gelöscht werden kann, und weist darauf hin, dass ein Zurücksetzen möglich bleibt, bis auf den Plan gebucht wurde.
+* Sobald auf einen Plan gebucht wurde, kann er nicht mehr von „Aktiv“ in einen früheren Status zurückgesetzt werden; der Dialog nennt den Grund. Bei einem Nachtrag zählen dafür die Titel, die er hinzugefügt hat. Ein abgeschlossener Plan lässt sich weiterhin wieder aktivieren.
+* In den alten Buchungs- und HHP-Seiten wird nun der tatsächliche Status eines Plans angezeigt (statt nur „Entwurf“ oder „Rechtskräftig“), und beim Buchen ist standardmäßig der aktive Plan ausgewählt.
+
+**Nachtragshaushaltsplan:**
+* Zu einem genehmigten oder aktiven Haushaltsplan kann jetzt ein Nachtrag erstellt werden, der Titel ändert, hinzufügt oder streicht, ohne den laufenden Plan direkt zu verändern. Der Nachtrag durchläuft denselben Freigabe-Workflow wie ein Haushaltsplan und wird erst mit seiner Aktivierung (sofort oder zu einem geplanten Aktivierungsdatum) im Hauptplan wirksam; bereits gebuchte Titel bleiben dabei unter derselben ID erhalten. Ein Nachtrag kann optional eine eigene Bezeichnung erhalten (z. B. für Sitzungsvorlagen); ohne Angabe wird ersatzweise das Erstellungsdatum angezeigt.
+* Die Ansicht eines Nachtrags lässt sich nun zwischen zwei Darstellungen umschalten: „Nur Änderungen“ (die bisherige Liste der geänderten Titel mit Vorher/Nachher und Begründung) und „Gesamtplan“ – der vollständige Hauptplan mit den Änderungen des Nachtrags an Ort und Stelle, farblich markiert als neu, geändert oder gestrichen und mit den Spalten „Bisheriger Haushalt“, „Neuer Haushalt“ und Differenz je Titel, Gruppe und Gesamtsumme; ein Info-Symbol an jeder Spalte erklärt, welcher Stand jeweils gemeint ist. Die Reiter „Einnahmen“ und „Ausgaben“ zeigen dabei, wie viele Titel der Nachtrag auf der jeweiligen Seite betrifft.
+* Wird ein Haushaltsplan abgeschlossen, werden seine wirksamen Nachträge automatisch mit abgeschlossen; wird er wieder aktiviert, kommen sie ebenfalls zurück. Ein Nachtrag lässt sich zwischen „Aktiv“ und „Abgeschlossen“ nicht mehr einzeln verschieben, sodass er nicht mehr aus dem Takt seines Ursprungsplans geraten kann.
+
+**Haushaltstitel:**
+* In der Detailansicht eines Titels ist jetzt zu sehen, ob und durch welche Nachträge er geändert wird – jeweils mit Art der Änderung, Status des Nachtrags und der hinterlegten Begründung. Da mehrere Nachträge parallel in Arbeit sein dürfen, werden alle betroffenen gleichzeitig aufgeführt. Zusätzlich wird nun benannt, was der jeweilige Nachtrag mit dem Titel macht: jedes geänderte Feld mit Wert vorher und nachher, bei einer Streichung der bisherige Betrag, dazu das Datum, zu dem der Nachtrag wirksam wird.
+
+**Buchungen:**
+* In der Buchungsansicht eines Kontoumsatzes und in der Buchungshistorie führt der Haushaltstitel nun zur neuen Titel-Detailansicht statt zur alten HHP-Seite.
+
+**DATEV-Export:**
+* Der Export ist nun direkt aus der Ansicht eines Haushaltsplans heraus erreichbar.
+* Die Auswahlliste der Haushaltspläne zeigt nun HHP-Nummer, Organisation und Haushaltsjahr, sodass Pläne derselben Organisation eindeutig unterscheidbar sind.
+
+**Abrechnungen:**
+* Am Upload-Feld für Belege steht jetzt, welches Format (PDF) und welche Dateigröße erlaubt sind; der Datei-Dialog bietet nur noch PDFs an. Eine zu große oder falsche Datei wird schon beim Auswählen mit einer verständlichen Meldung abgelehnt, statt erst nach dem Hochladen eine technische Fehlerseite anzuzeigen. Sind mehrere Belege zusammen zu groß für ein Speichern, erscheint ebenfalls ein Hinweis, was zu tun ist. Eine zu große Datei an einem neuen Beleg wird nicht mehr stillschweigend weggelassen.
+
+**Betrieb der Instanz:**
+* Während eines Updates zeigt StuFiS nun eine eigene Wartungsseite im gewohnten Design.
+* Die maximale Größe eines Belegs lässt sich in den Einstellungen („Maximale Größe eines Belegs in Abrechnungen“) je Instanz festlegen (Standard: 12 MB, höchstens 40 MB). Liegen die PHP-Einstellungen `upload_max_filesize` bzw. `post_max_size` der Instanz darunter, gelten diese. Die PHP-Einstellungen der Instanz (Upload-Grenzen 40 MB pro Datei und 100 MB pro Speichern-Aktion, 256 MB `memory_limit`, Härtung) liegen jetzt als `bin/php.ini.example` im Projekt; der neue Befehl `stufis-php-ini` installiert sie als `php.ini` im `fastcgi-ssl`-Ordner der Domain, und `stufis-setup` sowie `stufis-update` tun das automatisch mit. Eine bisher von Hand gepflegte `php.ini` dort wird dabei ersetzt (mit Sicherungskopie). Das ersetzt den Befehl `artisan stufis:php-ini` aus v4.4.7; die Vorlage übernimmt dessen Werte (u. a. Opcache, 120 s Laufzeit, `max_input_vars` 5000). Details unter „PHP configuration“ in `docs/hostsharing-installation.md`.
+* Der Pfad der StuMV-API ist über die neue Variable `STUMV_API_PATH` (Standard: `api-legacy`) konfigurierbar.
+* Die nirgends genutzte Funktion „alle verfügbaren Gremien" (`allCommittees`) wurde aus allen Auth-Providern entfernt. Für OIDC entfallen dadurch der Scope-Bestandteil `all-committees` sowie die Variable `OIDC_ATTRIBUTE_ALL_COMMITTEES`.
+* Geplante Aufgaben laufen jetzt tatsächlich: `stufis-setup` und `stufis-update` richten einen systemd-Benutzer-Timer ein, der jede Minute den Laravel-Scheduler startet (bisher lief auf den Instanzen kein einziger geplanter Job). Darüber wird u. a. ein Nachtrag an seinem Aktivierungsdatum automatisch wirksam. Bestehende Instanzen erhalten den Timer mit dem nächsten Update; wie man prüft, dass er läuft, steht unter „Scheduler“ in `docs/hostsharing-installation.md`.
+* Die Betragsspalten `budget_item.value` und `konto.saldo` fassen nun wie alle anderen Geldbeträge bis 9.999.999.999,99 € (vorher 99.999.999,99 €). Die Migration läuft beim Update automatisch mit.
+
+---
+
+# v4.4.7
+**FinTS Bankimport:**
+* Die Auswahl des TAN-Mediums ließ sich nicht speichern: Das Absenden landete auf einer leeren Seite, statt die Auswahl zu übernehmen.
+
+**Betrieb der Instanz:**
+* Die PHP-Einstellungen einer Instanz lassen sich nun mit `artisan stufis:php-ini` einrichten.
+
+---
+
+# v4.4.5 & 4.4.6
+**Betrieb der Instanz:**
+* Das Update auf 4.4.4 brach auf Instanzen, die von Version 3 hochgezogen wurden, mit einem Datenbankfehler ab. Das Update läuft nun auch dort durch und setzt bei einem abgebrochenen Versuch an der Stelle auf, an der es stehengeblieben ist - eine Reparatur der Datenbank von Hand ist nicht nötig.
+
+---
+
+# v4.4.4
+**FinTS Bankimport:**
+* Das Absenden der Formulare auf den Seiten des Bankzugangs führte zu einer Fehlerseite. Betroffen waren das Anlegen eines Zugangs, die Auswahl des TAN-Verfahrens und jede TAN-Eingabe. 
+* In der Bezeichnung eines Bankzugangs und eines Kontos sind nun auch Leerzeichen und Ziffern nutzbar.
+* Der Import erkennt die bekannten Umsätze nun zuverlässig und bricht mit einer klaren Meldung ab, wenn er den Anknüpfungspunkt nicht findet, anstatt Buchungen zu verdoppeln.
+* Die Formulare der Bankzugang-Seiten sind nun gegen Anfragen von fremden Seiten abgesichert (CSRF-Schutz).
+* Ein Konto aus dem Bankzugang wird nun über die normale Seite „Konto anlegen“ eingerichtet.
+* Bei einem Konto, das aus einem Bankzugang übernommen wird, sind die IBAN und der Schalter „Manuelles Eintragen möglich“ nun gesperrt. Manuelles Eintragen würde die automatische Synchronisation ausschließen, die für dieses Konto ja gerade eingerichtet wird.
+* Der Aufruf des Umsatzimports für ein noch nicht eingerichtetes Konto führte zu einer Fehlerseite; nun wird auf das Anlegen des Kontos hingewiesen. Gehört ein Konto nicht zum gewählten Bankzugang, wird das ebenfalls verständlich gemeldet.
+* Bei Konten ohne hinterlegtes Startdatum wird der Zeitraum nun der Bank überlassen, statt ein Datum zu erfinden. Zuvor führte ein fehlendes Startdatum zum Abbruch.
+* Ein unterbrochener Abruf wird nun nur noch für genau das Konto und den Zeitraum fortgesetzt, für den er begonnen wurde.
+* Eine von der Bank abgelehnte TAN führte zu einer Fehlerseite, sodass der Vorgang abgebrochen war. Nun erscheint der Hinweis „TAN nicht akzeptiert“ und die Eingabe kann wiederholt werden. Ebenso führen gestörte Antworten der Bank beim Abrufen der TAN-Verfahren, der TAN-Medien und beim Abmelden nicht mehr zu einer Fehlerseite.
+* Freigabe-Verfahren ohne TAN-Eingabe (z. B. pushTAN-Freigabe in der Banking-App) werden nun unterstützt.
+* Der Kontostand der Bank wird nun gegen den zuletzt gespeicherten Stand geprüft.
+* Beim Anlegen eines Bankzugangs lässt sich nun jede FinTS-fähige deutsche Bank auswählen (mit Suche nach Name, BLZ oder BIC).
+* Ein Bankzugang lässt sich nun wieder löschen.
+* Ist für eine Bank eine FinTS-Adresse hinterlegt, die nicht mit `https://` beginnt, wird der Abruf nun abgebrochen, statt PIN und TAN unverschlüsselt zu übertragen.
+* Zusätzlich wurden verschiedene kleinere Anpassungen u.a. an Texten und Fehlermeldungen vorgenommen.
+
+**Buchungen:**
+* Der Knopf „als .zip“ funktioniert nun wieder.
+* Unter der Buchungshistorie steht jetzt auch der DATEV-Export zur Verfügung. Er erscheint nur, wenn der DATEV-Export in den Einstellungen aktiviert ist.
+
+**Editor (Projektbeschreibungen und Nachrichten):**
+* Formatierungen, die der Editor anbietet, wurden beim Speichern bisher teilweise als "Fehlerhafte HTML-Tags" abgewiesen.
+* Die Werkzeugleiste zeigt nun auch die Schaltflächen für Unterstreichen, Hervorheben, Hoch- und Tiefstellen, Trennlinie sowie Rückgängig und Wiederherstellen.
+* Die Werkzeugleiste ist nun auf Deutsch beschriftet. Bisher waren alle Tooltips englisch ("Bold", "Italic", "Blockquote" …).
+* Code-Blöcke (mehrzeiliger Code, entsteht beim Tippen von drei Backticks) werden bewusst nicht gespeichert. Einzelne Code-Wörter im Fließtext sind weiterhin möglich.
+
+**Projekte:**
+* Das freie Textfeld neben der Rechtsgrundlage speicherte nur die ersten 128 Zeichen. Längere Eingaben wurden beim Speichern ohne Hinweis abgeschnitten. Das Feld fasst nun 512 Zeichen, und wird diese Länge überschritten, erscheint eine Meldung am Feld, statt den Text stillschweigend zu kürzen.
+* Ein Anhang ließ sich nicht entfernen: Das Speichern brach mit einer Fehlerseite ab, und weil das Entfernen zusammen mit dem restlichen Speichern erfolgt, gingen dabei auch alle anderen Änderungen am Projekt verloren. Beides ist behoben.
+* Zu jedem gespeicherten Anhang gibt es nun auch beim Bearbeiten einen Knopf zum Herunterladen. 
+
+**Betrieb der Instanz:**
+* Die Protokolldateien (Logs) wachsen nicht mehr unbegrenzt. StuFiS schreibt nun für jeden Tag eine eigene Datei und löscht alles, was älter als 30 Tage ist. 
+* Neu: die Liste der FinTS-fähigen Banken (rund 4000 Institute) in der Tabelle `fints_institutes`. `bin/stufis-update` liest sie ab jetzt bei jedem Deployment selbst ein.
+* Die Tabelle `konto_bank` wurde entfernt. Sie enthielt eine von Hand gepflegte Kopie derselben Daten (Name, BLZ, FinTS-Adresse), die nun aus der Bankenliste kommen.
+* Hinweis zur Herkunft der Liste: Die offizielle FinTS-Bankenliste der Deutschen Kreditwirtschaft wird nur an registrierte FinTS-Hersteller herausgegeben und darf nicht als Teil einer Software weitergegeben werden. StuFiS verwendet daher die öffentlich gepflegte, gleichwertige Liste des Projekts hbci4java. Die Quelle ist über `FINTS_INSTITUTE_LIST_URL` in der `.env` austauschbar.
+* **Empfohlen für bestehende Instanzen: in der `.env` `SESSION_ENCRYPT=true` setzen.** Während eines Bankdialogs liegen das Online-Banking-Passwort und der Sitzungszustand der Bank in der Sitzung. Absichtlich, damit das Passwort nie in der Datenbank landet. Bei `SESSION_DRIVER=file` ist diese Sitzung aber eine Datei unter `storage/framework/sessions/`, und ohne diese Einstellung stehen die Daten dort im Klartext. Beim Umstellen werden alle offenen Sitzungen ungültig, d. h. alle Anmeldungen müssen einmalig erneuert werden; ein laufender Bankdialog bricht dabei ab. Neue Installationen bekommen die Einstellung aus der `.env.example` mit.
 
 ---
 

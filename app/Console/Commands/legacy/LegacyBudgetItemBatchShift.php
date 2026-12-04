@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands\legacy;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Spatie\Regex\Regex;
 
@@ -10,24 +12,12 @@ use Spatie\Regex\Regex;
  * views over budget_plan/budget_item (migration swap_legacy_budget_tables_for_views), so this
  * command can no longer write them. Manage budget plans in the new budget plan module.
  */
+#[Description('[DEPRECATED] Does legacy:budget-item-shift with multiple entries')]
+#[Signature('legacy:budget-id-batch-shift
+        {inputs* : The pairs to shift in the form x->y or x-y}
+        {--bypass-validation : dont check if the titels exist }')]
 class LegacyBudgetItemBatchShift extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'legacy:budget-id-batch-shift
-        {inputs* : The pairs to shift in the form x->y or x-y}
-        {--bypass-validation : dont check if the titels exist }';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = '[DEPRECATED] Does legacy:budget-item-shift with multiple entries';
-
     /**
      * Execute the console command.
      */

@@ -4,7 +4,11 @@
         <flux:text class="mt-2">{{ __('budget-plan.edit.sub') }}</flux:text>
     </div>
 
-    <flux:fieldset class="max-w-3xl">
+    {{-- past Resolved only the Saldo tab's options can change (OP#652) — the rest stays visible, greyed out --}}
+    @unless($editable)
+        <flux:callout variant="secondary" icon="lock-closed" class="max-w-3xl" :text="__('budget-plan.edit.options-only', ['state' => $state_label])"/>
+    @endunless
+    <flux:fieldset class="max-w-3xl" :disabled="! $editable">
         <div class="grid grid-cols-2 gap-x-16 gap-y-6">
             <flux:input wire:model.live.blur="organization" :label="__('budget-plan.edit.organization')" type="text" :description="__('budget-plan.edit.organization-sub')"/>
             <flux:select
@@ -22,22 +26,27 @@
                 {{-- pinned create action at the bottom of the dropdown --}}
                 <flux:select.option.create wire:click="createFiscalYear">{{ __('budget-plan.edit.add-fiscal-year') }}</flux:select.option.create>
             </flux:select>
-            <flux:input wire:model.live.blur="resolution_date" badge="Optional" :label="__('budget-plan.edit.resolution-date')" type="date"/>
-            <flux:input wire:model.live.blur="approval_date" badge="Optional" :label="__('budget-plan.edit.approval-date')" type="date"/>
         </div>
     </flux:fieldset>
     <flux:tab.group class="max-w-7xl">
-        <flux:tabs >
-            <flux:tab name="in">
+        <flux:tabs wire:model.live="tab">
+            <flux:tab name="in" :disabled="! $editable">
                 {{ __('budget-plan.edit.tab-headline.in') }}
                 <flux:badge color="indigo" size="sm">{{ $in_total->format() }}</flux:badge>
             </flux:tab>
-            <flux:tab name="out">
+            <flux:tab name="out" :disabled="! $editable">
                 {{ __('budget-plan.edit.tab-headline.out') }}
                 <flux:badge color="indigo" size="sm">{{ $out_total->format() }}</flux:badge>
             </flux:tab>
+            <flux:tab name="balance">
+                {{ __('budget-plan.edit.tab-headline.balance') }}
+                <flux:badge :color="$planned_result->isNegative() ? 'red' : 'green'" size="sm" data-planned-result>
+                    {{ $planned_result_text }}
+                </flux:badge>
+            </flux:tab>
         </flux:tabs>
-        @foreach(\App\Models\Enums\BudgetType::cases() as $budgetType)
+        {{-- a frozen plan's titles aren't rendered at all: their tabs can't be opened --}}
+        @foreach($editable ? \App\Models\Enums\BudgetType::cases() : [] as $budgetType)
             <flux:tab.panel :name="$budgetType->slug()">
                 <flux:fieldset>
                     {{-- first track shrinks to the drag-handle width; tracks 2-8 stay equal so all col-start/col-span/subgrid references below are unchanged --}}
@@ -74,7 +83,8 @@
                         <div class="col-span-8 grid grid-cols-subgrid gap-x-4"
                              wire:sort="sort">
                             @foreach($root_items[$budgetType->slug()] as $item)
-                                <x-budgetplan.item-group-edit :item="$item" :values="$values" :wire:key="$item->id" :category="$budgetType->slug()"/>
+                                <x-budgetplan.item-group-edit :item="$item" :values="$values" :category="$budgetType->slug()"
+                                                              :sibling-index="$loop->index" :sibling-count="$loop->count"/>
                             @endforeach
                         </div>
                         <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
@@ -88,44 +98,115 @@
                 </flux:fieldset>
             </flux:tab.panel>
         @endforeach
+        {{-- OP#652: the estimated Anfangsbestand and the accounts whose real balance replaces it once the fiscal year has begun --}}
+        <flux:tab.panel name="balance">
+            <div class="flex flex-col gap-10">
+                {{-- the planned result first, as an equation across the full width; the inputs below explain it --}}
+                <div class="space-y-3">
+                    <div class="grid grid-cols-1 items-stretch gap-3 tabular-nums md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]" data-planned-result-strip>
+                        <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                            <div class="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                                {{ __('budget-plan.edit.opening-balance.row') }}
+                                <flux:badge size="sm">{{ __('budget-plan.opening-balance.estimated') }}</flux:badge>
+                            </div>
+                            <div class="mt-1 text-xl font-semibold whitespace-nowrap">{{ $estimate->format() }}</div>
+                        </div>
+                        <div class="self-center text-center text-xl text-zinc-400" aria-hidden="true">+</div>
+                        <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                            <div class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('budget-plan.edit.tab-headline.in') }}</div>
+                            <div class="mt-1 text-xl font-semibold whitespace-nowrap">{{ $in_total->format() }}</div>
+                        </div>
+                        <div class="self-center text-center text-xl text-zinc-400" aria-hidden="true">−</div>
+                        <div class="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                            <div class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('budget-plan.edit.tab-headline.out') }}</div>
+                            <div class="mt-1 text-xl font-semibold whitespace-nowrap">{{ $out_total->format() }}</div>
+                        </div>
+                        <div class="self-center text-center text-xl text-zinc-400" aria-hidden="true">=</div>
+                        <div @class([
+                            'rounded-lg border p-4',
+                            'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40' => $planned_result->isNegative(),
+                            'border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40' => ! $planned_result->isNegative(),
+                        ])>
+                            <div class="text-sm font-medium text-zinc-700 dark:text-zinc-300">{{ __('budget-plan.edit.opening-balance.result-heading') }}</div>
+                            <div @class([
+                                'mt-1 text-xl font-semibold whitespace-nowrap',
+                                'text-red-700 dark:text-red-400' => $planned_result->isNegative(),
+                                'text-green-700 dark:text-green-400' => ! $planned_result->isNegative(),
+                            ])>{{ $planned_result_text }}</div>
+                        </div>
+                    </div>
+                    <flux:text size="sm">{{ __('budget-plan.edit.opening-balance.result-hint') }}</flux:text>
+                </div>
+
+                {{-- the estimate and the accounts below it share one width, so their edges line up --}}
+                <div class="flex max-w-2xl flex-col gap-8">
+                    {{-- label and description take the full width; the amount itself needs far less --}}
+                    <flux:field>
+                        <flux:label for="estimated-opening-balance">{{ __('budget-plan.edit.opening-balance.estimate') }}</flux:label>
+                        <flux:description>{{ __('budget-plan.edit.opening-balance.estimate-sub') }}</flux:description>
+                        <div class="max-w-48">
+                            <x-money-input id="estimated-opening-balance" wire:model.live.blur="estimated_opening_balance"
+                                           :placeholder="__('budget-plan.edit.opening-balance.estimate-placeholder')"/>
+                        </div>
+                    </flux:field>
+
+                    <flux:checkbox.group wire:model.live="bank_account_ids" variant="cards" class="flex-col"
+                                         :label="__('budget-plan.edit.opening-balance.accounts')"
+                                         :description="$has_fiscal_year ? __('budget-plan.edit.opening-balance.accounts-sub', ['date' => $fiscal_year_start?->format('d.m.y')]) : null"
+                                         :disabled="! $has_fiscal_year">
+                        @unless($has_fiscal_year)
+                            <flux:callout variant="warning" icon="exclamation-triangle" :text="__('budget-plan.edit.opening-balance.no-fiscal-year')"/>
+                        @endunless
+                        @foreach($bank_accounts as $row)
+                            <flux:checkbox wire:key="account-{{ $row['account']->id }}" :value="$row['account']->id">
+                                <flux:checkbox.indicator/>
+                                <flux:icon :name="$row['account']->manually_enterable ? 'banknotes' : 'credit-card'" variant="outline" class="size-5 text-zinc-500"/>
+                                <div class="min-w-0 flex-1">
+                                    <flux:heading class="leading-4">{{ $row['account']->name }}</flux:heading>
+                                    <flux:text size="sm" class="mt-1">{{ $row['account']->manually_enterable ? __('budget-plan.edit.opening-balance.cash') : $row['account']->formattedIban() }}</flux:text>
+                                </div>
+                                {{-- two lines like the name/IBAN beside it; fixed width, so the amounts line up under each other and under the sum --}}
+                                <div class="w-28 shrink-0 text-right tabular-nums">
+                                    <flux:heading class="leading-4">{{ $row['balance']?->format() ?? '–' }}</flux:heading>
+                                    <flux:text size="sm" class="mt-1">{{ $reference_date?->format('d.m.y') ?? __('budget-plan.edit.opening-balance.today') }}</flux:text>
+                                </div>
+                            </flux:checkbox>
+                        @endforeach
+                        {{-- inside the group, so it keeps the cards' gap; px-4 matches the card padding --}}
+                        @if($has_fiscal_year)
+                            <div class="flex items-center justify-between gap-4 border-t border-zinc-200 px-4 pt-3 text-sm tabular-nums dark:border-zinc-700" data-selected-balance>
+                                <span class="text-zinc-600 dark:text-zinc-400">
+                                    {{ $reference_date ? __('budget-plan.edit.opening-balance.selected-at', ['date' => $reference_date->format('d.m.y')]) : __('budget-plan.edit.opening-balance.selected-today') }}
+                                    <span class="text-zinc-500">({{ __('budget-plan.edit.opening-balance.estimate-short') }}: {{ $estimate->format() }})</span>
+                                </span>
+                                <span class="w-28 shrink-0 text-right font-semibold">{{ $selected_balance->format() }}</span>
+                            </div>
+                        @endif
+                    </flux:checkbox.group>
+                </div>
+            </div>
+        </flux:tab.panel>
     </flux:tab.group>
     <div class="flex gap-2">
-        <flux:button wire:click="save" variant="primary">{{ __('budget-plan.edit.save') }}</flux:button>
-        @if (\App\Models\Setting::get('tax.active', false))
+        @if($editable)
+            <flux:button wire:click="save" variant="primary">{{ __('budget-plan.edit.save') }}</flux:button>
+        @else
+            {{-- the options save as they change; there is nothing left to submit --}}
+            <flux:button :href="route('budget-plan.view', $plan_id)" wire:navigate variant="primary">{{ __('budget-plan.edit.back-to-plan') }}</flux:button>
+        @endif
+        @if ($editable && \App\Models\Setting::get('tax.active', false))
             <flux:button wire:click="addTaxTitles" icon="receipt-percent" variant="subtle">{{ __('budget-plan.edit.add-tax-titles') }}</flux:button>
         @endif
     </div>
 
-    {{-- mount picker: turn the chosen item into a reference to another plan's in/out --}}
-    <flux:modal name="mount-plan" class="md:w-96">
-        {{-- entangle so the select + confirm button react client-side (instant), no round-trip --}}
-        <div class="space-y-4">
-            <flux:heading size="lg">{{ __('budget-plan.edit.mount-heading') }}</flux:heading>
-            <flux:text>{{ __('budget-plan.edit.mount-sub') }}</flux:text>
+    {{-- OP#638: deleting a group takes its whole subtree with it, so the confirmation names
+         every doomed title instead of just counting them. Its own component, so opening it does
+         not re-render the editor behind it — the row menus arm it by dispatching an event. --}}
+    <livewire:budget-plan.delete-subtree-modal :plan-id="$plan_id"/>
 
-            {{-- skeleton while the cycle-filtered candidate list loads --}}
-            <div wire:loading.flex wire:target="openMountPicker" class="flex-col gap-3">
-                <div class="h-10 w-full animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-700"></div>
-                <div class="h-9 w-28 self-end animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-700"></div>
-            </div>
+    {{-- OP#637: re-parent an item with its subtree; armed by the row menus with move-item --}}
+    <livewire:budget-plan.move-item-modal :plan-id="$plan_id"/>
 
-            <div wire:loading.remove wire:target="openMountPicker" class="space-y-4">
-                <flux:select wire:model.live="mount_plan_id" :placeholder="__('budget-plan.edit.mount-pick')">
-                        <flux:select.option value="null">{{ __('None') }}</flux:select.option>
-                    @foreach($mount_candidates as $candidate)
-                        <flux:select.option wire:key="mount-cand-{{ $candidate['id'] }}" value="{{ $candidate['id'] }}">{{ $candidate['label'] }}</flux:select.option>
-                    @endforeach
-                </flux:select>
-
-                <div class="flex justify-end gap-2">
-                    <flux:modal.close>
-                        <flux:button variant="ghost">{{ __('budget-plan.fiscal-year.cancel') }}</flux:button>
-                    </flux:modal.close>
-                    <flux:button wire:click="convertToMount" variant="primary" :disabled="! $mount_plan_id">
-                        {{ __('budget-plan.edit.mount-confirm') }}
-                    </flux:button>
-                </div>
-            </div>
-        </div>
-    </flux:modal>
+    {{-- turn an item into a reference to another plan's in/out; armed with mount-plan --}}
+    <livewire:budget-plan.mount-plan-modal :plan-id="$plan_id"/>
 </div>

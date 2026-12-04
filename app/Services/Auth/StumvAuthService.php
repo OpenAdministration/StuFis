@@ -7,6 +7,7 @@ use Http;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Redirector;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Request;
 use Laravel\Socialite\Facades\Socialite;
@@ -90,7 +91,7 @@ class StumvAuthService extends AuthService
     }
 
     #[\Override]
-    public function afterLogout()
+    public function afterLogout(): Redirector|RedirectResponse
     {
         \Session::flush();
 

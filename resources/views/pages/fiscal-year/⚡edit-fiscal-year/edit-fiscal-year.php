@@ -20,7 +20,7 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
 
     public ?string $end_date = null;
 
-    public function mount($year_id = null): void
+    public function mount(?int $year_id = null): void
     {
         Gate::authorize('budget-officer', User::class);
 
@@ -95,6 +95,9 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         return $gaps;
     }
 
+    /**
+     * @return array<string, string[]|Closure(string $attribute, mixed $value, callable $fail): void[]|string[]>
+     */
     public function rules(): array
     {
         return [

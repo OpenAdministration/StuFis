@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands\stufis;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,12 +16,10 @@ use Illuminate\Support\Facades\Storage;
  * version bumps. This throws away every cached version for the given
  * auslage(s) to force a fresh render.
  */
+#[Description('Delete all cached Belege PDFs for the given auslage(s) so they are regenerated')]
+#[Signature('stufis:invalidate-belege-pdf {auslagen?* : One or more auslage IDs} {--all : Invalidate the cache for every auslage}')]
 class InvalidateBelegePdfCommand extends Command
 {
-    protected $signature = 'stufis:invalidate-belege-pdf {auslagen?* : One or more auslage IDs} {--all : Invalidate the cache for every auslage}';
-
-    protected $description = 'Delete all cached Belege PDFs for the given auslage(s) so they are regenerated';
-
     public function handle(): int
     {
         $auslagenIds = $this->resolveAuslagenIds();

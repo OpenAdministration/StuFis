@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\Legacy\Project;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use App\Models\Setting;
 use App\Models\User;
 use Flux\Flux;
@@ -22,12 +22,30 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
 
     public string $protocolLabel = '';
 
+    /** Hard upper bound for receiptMaxSizeMb: the legacy UPLOAD_MAX_SIZE (~40 MB) FileHandler enforces. */
+    public const RECEIPT_MAX_SIZE_MB_CAP = 40;
+
+    /** Max size of one receipt (Beleg) in an Abrechnung, in MB (expense.receipt.max_size_mb). */
+    public int $receiptMaxSizeMb = 12;
+
     public string $committeeMode = 'filter';
 
     /** Committee list, one entry per line (textarea-friendly view of user.committees.data). */
     public string $committeesData = '';
 
     public bool $taxActive = false;
+
+    /** Percent of Plan past which a title's Gebucht/Beschlossen is flagged yellow (budget.utilization.*). */
+    public int $utilizationWarning = 100;
+
+    /** Percent of Plan past which the flag turns red; must lie above the warning threshold. */
+    public int $utilizationCritical = 150;
+
+    /** Whether Ausgaben titles are graded against the thresholds (budget.utilization.expense). */
+    public bool $utilizationExpense = true;
+
+    /** Whether Einnahmen titles are graded against the thresholds (budget.utilization.income). */
+    public bool $utilizationIncome = false;
 
     public bool $datev = false;
 
@@ -50,9 +68,14 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->descMax = (int) Setting::get('project.description.max_length');
         $this->protocolActive = (bool) Setting::get('project.protocol_url.active');
         $this->protocolLabel = (string) Setting::get('project.protocol_url.label');
+        $this->receiptMaxSizeMb = (int) Setting::get('expense.receipt.max_size_mb');
         $this->committeeMode = (string) Setting::get('user.committees.mode', 'filter');
         $this->committeesData = implode("\n", Setting::get('user.committees.data', []) ?? []);
         $this->taxActive = (bool) Setting::get('tax.active');
+        $this->utilizationWarning = (int) Setting::get('budget.utilization.warning_percent');
+        $this->utilizationCritical = (int) Setting::get('budget.utilization.critical_percent');
+        $this->utilizationExpense = (bool) Setting::get('budget.utilization.expense');
+        $this->utilizationIncome = (bool) Setting::get('budget.utilization.income');
         $this->datev = (bool) Setting::get('datev');
 
         $this->legalBases = LegalBasis::ordered()->get()
@@ -123,6 +146,9 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->legalBases = array_values($this->legalBases);
     }
 
+    /**
+     * @return array<string, array<mixed[], mixed>>
+     */
     protected function rules(): array
     {
         return [
@@ -136,9 +162,15 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             }],
             'protocolActive' => ['boolean'],
             'protocolLabel' => ['nullable', 'string'],
+            'receiptMaxSizeMb' => ['required', 'integer', 'min:1', 'max:'.self::RECEIPT_MAX_SIZE_MB_CAP],
             'committeeMode' => ['required', Rule::in(['filter', 'all', 'raw'])],
             'committeesData' => ['nullable', 'string'],
             'taxActive' => ['boolean'],
+            // 100 <= warning < critical: a warning below the plan would flag titles still within it
+            'utilizationWarning' => ['required', 'integer', 'min:100'],
+            'utilizationCritical' => ['required', 'integer', 'gt:utilizationWarning'],
+            'utilizationExpense' => ['boolean'],
+            'utilizationIncome' => ['boolean'],
             'datev' => ['boolean'],
             'legalBases' => ['array'],
             'legalBases.*.slug' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/', 'distinct:ignore_case'],
@@ -147,6 +179,17 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             'legalBases.*.hint_text' => ['nullable', 'string', 'max:1000'],
             'legalBases.*.placeholder' => ['nullable', 'string', 'max:255'],
             'legalBases.*.is_active' => ['boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed[]|string>
+     */
+    protected function messages(): array
+    {
+        return [
+            'utilizationWarning.min' => __('settings.utilization-warning.invalid'),
+            'utilizationCritical.gt' => __('settings.utilization-critical.invalid'),
         ];
     }
 
@@ -161,9 +204,14 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         Setting::set('project.description.max_length', $this->descMax);
         Setting::set('project.protocol_url.active', $this->protocolActive);
         Setting::set('project.protocol_url.label', $this->protocolLabel);
+        Setting::set('expense.receipt.max_size_mb', $this->receiptMaxSizeMb);
         Setting::set('user.committees.mode', $this->committeeMode);
         Setting::set('user.committees.data', $this->committeeList());
         Setting::set('tax.active', $this->taxActive);
+        Setting::set('budget.utilization.warning_percent', $this->utilizationWarning);
+        Setting::set('budget.utilization.critical_percent', $this->utilizationCritical);
+        Setting::set('budget.utilization.expense', $this->utilizationExpense);
+        Setting::set('budget.utilization.income', $this->utilizationIncome);
         Setting::set('datev', $this->datev);
 
         $this->syncLegalBases();

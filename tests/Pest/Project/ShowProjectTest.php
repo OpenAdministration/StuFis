@@ -4,8 +4,8 @@ namespace Tests\Pest\Project;
 
 use App\Models\BudgetPlan;
 use App\Models\FiscalYear;
-use App\Models\Legacy\Project;
-use App\States\BudgetPlan\Published;
+use App\Models\Project;
+use App\States\BudgetPlan\Active;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -13,7 +13,7 @@ beforeEach(function (): void {
     // haushaltsplan is now a view over budget_plan, so seed the new structure (published =>
     // "final" in the view) with a fiscal year covering today.
     $fiscalYear = FiscalYear::create(['start_date' => now()->startOfYear(), 'end_date' => now()->endOfYear()]);
-    BudgetPlan::create(['fiscal_year_id' => $fiscalYear->id, 'state' => Published::class]);
+    BudgetPlan::create(['fiscal_year_id' => $fiscalYear->id, 'state' => Active::class]);
     $this->actingAs(user());
 });
 
@@ -45,4 +45,35 @@ it('links the budget plan to the budget plan view', function (): void {
     $plan = $project->relatedBudgetPlan();
 
     Livewire::test('pages::project.show-project', ['project_id' => $project->id])->assertOk()->assertSeeHtml(route('budget-plan.view', $plan->id));
+});
+
+/**
+ * The attachment cards drive the shared <x-file-preview-modal>: a previewable file
+ * dispatches `file-preview` on click instead of navigating, while a format no browser
+ * can render in a frame keeps the plain link. Both keep their download action.
+ */
+it('wires previewable attachments to the preview modal and leaves office files alone', function (): void {
+    $project = Project::factory()->by(user())->create();
+    $pdf = $project->attachments()->create([
+        'path' => 'projects/'.$project->id.'/plan.pdf',
+        'name' => 'plan.pdf', 'mime_type' => 'application/pdf', 'size' => 2048,
+    ]);
+    $docx = $project->attachments()->create([
+        'path' => 'projects/'.$project->id.'/notes.docx',
+        'name' => 'notes.docx', 'size' => 4096,
+        'mime_type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ]);
+
+    $component = Livewire::test('pages::project.show-project', ['project_id' => $project->id])
+        ->assertOk()
+        // one shared modal for the whole page, not one per attachment
+        ->assertSeeHtml('x-on:file-preview.window')
+        // the pdf opens it...
+        ->assertSeeHtml("kind: 'pdf'")
+        // ...and both files can still be downloaded
+        ->assertSeeHtml(route('project.attachment.download', [$pdf->id, $pdf->name]))
+        ->assertSeeHtml(route('project.attachment.download', [$docx->id, $docx->name]));
+
+    // The docx card has no preview wiring at all -- no `word` kind is ever dispatched.
+    expect($component->html())->not->toContain("kind: 'word'");
 });
