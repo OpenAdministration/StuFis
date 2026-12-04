@@ -11,6 +11,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * OP#642: the layout's mobile menu is chosen by height as well as width. A phone in landscape is
+ * wide enough for the desktop rail (> 768px) but far too short for it plus the full top bar, so
+ * it gets the mobile layout too. `roomy` is the exact complement, for what only the desktop layout
+ * shows. Tablets and desktops are taller than 32rem and keep the rail.
+ */
+@custom-variant compact (@media (width < 48rem) or (height < 32rem));
+@custom-variant roomy (@media (width >= 48rem) and (height >= 32rem));
+
 @theme {--font-sans: 'Inter Variable', Inter, sans-serif;}
 
 

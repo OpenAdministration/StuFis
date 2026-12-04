@@ -30,8 +30,9 @@
 </head>
 <body class="h-full overflow-hidden">
 <div x-data="{ mobileMenu : false }" class="h-full flex">
-    <!-- Narrow sidebar -->
-    <div class="hidden w-28 bg-indigo-700 overflow-y-auto md:block">
+    {{-- Narrow sidebar: only where there is room for it. "compact"/"roomy" (resources/css/app.css)
+         switch on height as well as width, so a phone in landscape gets the mobile menu (OP#642). --}}
+    <div class="hidden w-28 bg-indigo-700 overflow-y-auto roomy:block">
         <div class="w-full h-full py-6 flex flex-col items-center justify-between">
             <div class="">
                 <x-logo class="h-16 w-auto mx-auto"/>
@@ -98,7 +99,7 @@
 
       Off-canvas menu for mobile, show/hide based on off-canvas menu state.
     -->
-    <div x-show="mobileMenu" class="relative z-20 md:hidden" role="dialog" aria-modal="true">
+    <div x-show="mobileMenu" class="relative z-20 roomy:hidden" role="dialog" aria-modal="true">
         <div x-show="mobileMenu"
              x-transition:enter="transition-opacity ease-linear duration-300"
              x-transition:enter-start="opacity-0"
@@ -205,8 +206,8 @@
     <!-- Content area -->
     <div class="flex-1 flex flex-col overflow-hidden">
         <header class="w-full">
-            <div class="relative z-10 shrink-0 h-16 bg-white border-b border-gray-200 shadow-xs flex">
-                <button @click="mobileMenu = true" type="button" class="border-r border-gray-200 px-4 text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-indigo-500 md:hidden" x-transition>
+            <div class="relative z-10 shrink-0 h-16 compact:h-12 bg-white border-b border-gray-200 shadow-xs flex">
+                <button @click="mobileMenu = true" type="button" class="border-r border-gray-200 px-4 text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-indigo-500 roomy:hidden" x-transition>
                     <span class="sr-only">Open sidebar</span>
                     <!-- Heroicon name: outline/menu-alt-2 -->
                     <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
