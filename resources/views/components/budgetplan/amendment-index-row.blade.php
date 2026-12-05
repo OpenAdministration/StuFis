@@ -4,17 +4,10 @@
     'amendment',
 ])
 
-{{-- One amendment row of the plan index, indented under its parent plan. No type badge: label()
-     already reads "Nachtrag vom …" for an unnamed amendment, and a badge next to it would only say
-     the same thing twice. Shared by the per-fiscal-year and the orphaned-plans block, which list
-     amendments identically. --}}
-<flux:table.row>
-    <flux:table.cell class="ps-14!">
-        <flux:link :href="route('budget-plan.view', $amendment->id)">{{ $amendment->label() }}</flux:link>
-    </flux:table.cell>
-    <flux:table.cell>
-        <flux:badge :color="$amendment->state?->color() ?? 'green'" size="sm" inset="top bottom">
-            {{ $amendment->state?->label() }}
-        </flux:badge>
-    </flux:table.cell>
-</flux:table.row>
+{{-- One amendment inside its plan's card on the plan index. No type badge: label() already
+     reads "Nachtrag vom …" for an unnamed amendment, and the card's "Nachträge" caption says
+     what the list is. --}}
+<li {{ $attributes->class('flex items-center justify-between gap-4 py-1.5 text-sm') }}>
+    <flux:link :href="route('budget-plan.view', $amendment->id)">{{ $amendment->label() }}</flux:link>
+    <flux:badge :color="$amendment->state?->color() ?? 'green'" size="sm">{{ $amendment->state?->label() }}</flux:badge>
+</li>

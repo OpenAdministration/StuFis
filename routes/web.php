@@ -10,7 +10,6 @@
 | contains the "web" middleware group. Now create something great!
 |
 */
-use App\Http\Controllers\BudgetPlanController;
 use App\Http\Controllers\BudgetPlanExportController;
 use App\Http\Controllers\DatevExportController;
 use App\Http\Controllers\Legacy\TransactionView;
@@ -61,7 +60,7 @@ Route::middleware(['auth'])->group(function (): void {
     Route::permanentRedirect('projekt/{project_id}/edit', '/project/{project_id}/edit');
 
     // Feature Budget Plans
-    Route::get('plan', [BudgetPlanController::class, 'index'])->name('budget-plan.index');
+    Route::livewire('plan', 'pages::budget-plan.plan-list')->name('budget-plan.index');
     Route::livewire('plan/create', 'pages::budget-plan.plan-create')->name('budget-plan.create');
     Route::livewire('plan/{plan_id}', 'pages::budget-plan.plan-view')->name('budget-plan.view');
     Route::livewire('plan/{plan_id}/edit', 'pages::budget-plan.plan-edit')->name('budget-plan.edit');

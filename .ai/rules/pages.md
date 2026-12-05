@@ -19,3 +19,6 @@ Don't introduce Action classes or repositories. Query and write Eloquent directl
 
 ## Re-authorize in every Livewire action and lock ids
 `mount()` checks do not protect actions: any logged-in user can call public methods and `updated*` hooks with crafted payloads. Every write action/hook must re-authorize through a guard helper (see plan-edit's `editablePlan()`/`editableItem()`, amendment-edit's `editableAmendment()`/`overlayItem()`) that guards state/ownership with `abort_unless` (403). Look up child models scoped to the plan or project (404), never with a bare `findOrFail($id)`. Mark ids and other security-relevant public properties `#[Locked]`, including `#[Url]` ones.
+
+## No "index" in MFC component names
+Livewire 4's Finder treats any MFC folder whose name contains "index" as an index component and looks for `index.php`, so `⚡plan-index/plan-index.php` throws "Unable to find component". Name list pages e.g. `plan-list` instead (OP#585).
