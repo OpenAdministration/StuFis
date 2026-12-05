@@ -380,6 +380,9 @@ abstract class Renderer extends EscFunc
                     }
                 }
             }
+            // no live or finished plan yet (e.g. a new instance whose first plan is still a
+            // draft): fall back to the newest plan instead of leaving the selection empty
+            $routeInfo['hhp-id'] ??= array_key_first($hhps);
         } ?>
         <form action="<?php echo $urlPrefix.$routeInfo['hhp-id'].$urlSuffix; ?>"
               data-action='<?php echo $urlPrefix.'%%'.$urlSuffix; ?>'>
