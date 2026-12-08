@@ -119,8 +119,13 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->newTaxRate = '';
     }
 
+    /** The last rate stays: the tax action needs at least one (OP#673). */
     public function removeTaxRate(int $index): void
     {
+        if (count($this->taxRates) <= 1) {
+            return;
+        }
+
         unset($this->taxRates[$index]);
         $this->taxRates = array_values($this->taxRates);
     }
@@ -212,7 +217,9 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             'committeeMode' => ['required', Rule::in(['filter', 'all', 'raw'])],
             'committeesData' => ['nullable', 'string'],
             'taxActive' => ['boolean'],
-            'taxRates' => ['array'],
+            // OP#673: the tax action needs a rate to create anything; only enforced while it is on,
+            // since the list is hidden otherwise
+            'taxRates' => ['array', Rule::requiredIf($this->taxActive)],
             'taxRates.*' => ['numeric', 'gt:0', 'lt:100'],
             // 100 <= warning < critical: a warning below the plan would flag titles still within it
             'utilizationWarning' => ['required', 'integer', 'min:100'],
@@ -236,6 +243,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
     protected function messages(): array
     {
         return [
+            'taxRates.required' => __('settings.tax-rates.required'),
             'utilizationWarning.min' => __('settings.utilization-warning.invalid'),
             'utilizationCritical.gt' => __('settings.utilization-critical.invalid'),
         ];

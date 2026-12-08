@@ -82,6 +82,8 @@ return [
         'empty' => 'Noch keine Steuersätze hinterlegt.',
         'duplicate' => 'Dieser Steuersatz ist bereits in der Liste.',
         'attribute' => 'Steuersatz',
+        'last' => 'Mindestens ein Steuersatz muss bleiben.',
+        'required' => 'Bitte mindestens einen Steuersatz hinterlegen.',
     ],
     'datev' => [
         'label' => 'DATEV-Export anzeigen',

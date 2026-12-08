@@ -210,8 +210,15 @@
                                     <div wire:key="tax-rate-{{ $rate }}"
                                          class="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 py-1 pl-3 pr-1 dark:border-zinc-600">
                                         <span class="tabular-nums">{{ \App\Support\Budget\TaxBudgetAdder::formatRate((float) $rate) }}</span>
-                                        <flux:button size="sm" variant="subtle" icon="trash" wire:click="removeTaxRate({{ $index }})"
-                                                     :tooltip="__('settings.tax-rates.remove')"/>
+                                        @if(count($taxRates) > 1)
+                                            <flux:button size="sm" variant="subtle" icon="trash" wire:click="removeTaxRate({{ $index }})"
+                                                         :tooltip="__('settings.tax-rates.remove')"/>
+                                        @else
+                                            {{-- at least one rate stays (OP#673): disabled with the reason, not hidden --}}
+                                            <flux:tooltip :content="__('settings.tax-rates.last')">
+                                                <div><flux:button size="sm" variant="subtle" icon="trash" disabled/></div>
+                                            </flux:tooltip>
+                                        @endif
                                     </div>
                                 @empty
                                     <flux:text variant="subtle">{{ __('settings.tax-rates.empty') }}</flux:text>

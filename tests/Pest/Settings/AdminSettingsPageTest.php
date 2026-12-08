@@ -210,3 +210,19 @@ it('shows the tax rate list only while the tax feature is on (OP#673)', function
         ->set('taxActive', true)
         ->assertSee(__('settings.tax-rates.label'));
 });
+
+it('keeps at least one tax rate while the tax feature is on (OP#673)', function (): void {
+    Setting::set('tax.active', true);
+    Setting::set('tax.rates', [19]);
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSee(__('settings.tax-rates.last'))
+        ->call('removeTaxRate', 0)
+        ->assertSet('taxRates', [19])
+        ->set('taxRates', [])
+        ->call('save')
+        ->assertHasErrors(['taxRates' => 'required']);
+
+    expect(Setting::get('tax.rates'))->toBe([19]);
+});
