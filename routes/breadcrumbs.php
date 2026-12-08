@@ -21,6 +21,12 @@ Breadcrumbs::for('legacy.dashboard', static function (BreadcrumbTrail $trail): v
     $trail->push('Home', route('home'));
 });
 
+// Home — unknown paths land on the legacy catch-all; without a breadcrumb its 404 page failed to
+// render outside production (missing-route-bound-breadcrumb-exception) and became a 500
+Breadcrumbs::for('legacy.catch-all', static function (BreadcrumbTrail $trail): void {
+    $trail->parent('legacy.dashboard');
+});
+
 // Home > TODOS
 Breadcrumbs::for('legacy.todo.belege', static function (BreadcrumbTrail $trail): void {
     $trail->parent('legacy.dashboard');
@@ -157,12 +163,6 @@ Breadcrumbs::for('legacy.sitzung', static function (BreadcrumbTrail $trail): voi
 Breadcrumbs::for('legacy.hhp', static function (BreadcrumbTrail $trail): void {
     $trail->parent('legacy.dashboard');
     $trail->push(__('general.breadcrumb.budget-plan'), route('legacy.hhp'));
-});
-
-// Home > HHP > Import
-Breadcrumbs::for('legacy.hhp.import', static function (BreadcrumbTrail $trail): void {
-    $trail->parent('legacy.hhp');
-    $trail->push(__('general.breadcrumb.budget-plan-import'), route('legacy.hhp.import'));
 });
 
 // Home > HHP > Datev-Export

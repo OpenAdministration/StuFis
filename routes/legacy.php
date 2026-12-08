@@ -47,7 +47,6 @@ Route::middleware(['auth', VerifyLegacyNonce::class, AddCspHeaders::class.':'.Le
     Route::get('booking/{hhp_id}/text', [LegacyController::class, 'render'])->name('booking.text');
     Route::get('booking/{hhp_id}/history', [LegacyController::class, 'render'])->name('booking.history');
     Route::get('hhp', [LegacyController::class, 'render'])->name('hhp');
-    Route::get('hhp/import', [LegacyController::class, 'render'])->name('hhp.import');
     Route::get('hhp/{hhp_id}', [LegacyController::class, 'render'])->name('hhp.view');
     Route::get('hhp/{hhp_id}/titel/{titel_id}', [LegacyController::class, 'render'])->name('hhp.titel.view');
 

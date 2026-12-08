@@ -149,8 +149,12 @@ class ErrorHandler extends Renderer
     private function cleanStackTrace(array $stackTrace): array
     {
         foreach ($stackTrace as &$item) {
-            $item['file'] = substr($item['file'], strrpos($item['file'], '/'));
-            $item['file'] = str_replace('.php', '', $item['file']);
+            // frames of closures and internal calls carry no file; reading it anyway turned every
+            // legacy error page (e.g. an unknown path's 404) into a 500
+            if (isset($item['file'])) {
+                $item['file'] = substr($item['file'], strrpos($item['file'], '/'));
+                $item['file'] = str_replace('.php', '', $item['file']);
+            }
             if (isset($item['class'])) {
                 $item['class'] = substr($item['class'], strrpos($item['class'], '\\'));
             }

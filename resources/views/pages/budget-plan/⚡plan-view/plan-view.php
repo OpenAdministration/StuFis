@@ -161,11 +161,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
         DB::transaction(static function () use ($plan): void {
             // budget_item has a self-referencing parent_id FK and a plan FK without cascade;
-            // drop the items with checks off, then the plan itself
-            Schema::disableForeignKeyConstraints();
-            $plan->budgetItems()->delete();
-            $plan->delete();
-            Schema::enableForeignKeyConstraints();
+            // drop the items with checks off, then the plan itself. withoutForeignKeyConstraints()
+            // turns the checks back on in a finally, so an exception can't leave them off (OP#666).
+            Schema::withoutForeignKeyConstraints(static function () use ($plan): void {
+                $plan->budgetItems()->delete();
+                $plan->delete();
+            });
         });
 
         Flux::toast(__('budget-plan.view.plan-deleted'), variant: 'success');

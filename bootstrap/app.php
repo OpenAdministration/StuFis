@@ -66,9 +66,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('web', VersionChangeNotification::class);
         $middleware->append(SecurityHeaders::class);
 
-        // Content-Security-Policy in REPORT-ONLY mode (see config/csp.php). Emits a
-        // Content-Security-Policy-Report-Only header so violations are reported without
-        // blocking anything. Revisit enforcing a real policy in 4.5.0.
+        // Enforced nonce-based Content-Security-Policy (see config/csp.php); the legacy routes
+        // swap in the permissive LegacyCspPreset at route level.
         $middleware->appendToGroup('web', AddCspHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

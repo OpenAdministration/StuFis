@@ -10,6 +10,7 @@ use App\States\BudgetPlan\Draft;
 use App\States\BudgetPlan\Resolved;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /**
@@ -46,7 +47,9 @@ it('lets a budget officer delete the plan while Draft or Resolved', function (st
         ->assertRedirect(route('budget-plan.index'));
 
     expect(BudgetPlan::find($plan->id))->toBeNull()
-        ->and(BudgetItem::where('budget_plan_id', $plan->id)->count())->toBe(0);
+        ->and(BudgetItem::where('budget_plan_id', $plan->id)->count())->toBe(0)
+        // the FK checks switched off for the delete are back on for the connection (OP#666)
+        ->and((int) DB::selectOne('SELECT @@FOREIGN_KEY_CHECKS AS checks')->checks)->toBe(1);
 })->with([
     'draft' => [Draft::class],
     'resolved' => [Resolved::class],

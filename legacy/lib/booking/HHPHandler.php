@@ -56,12 +56,6 @@ class HHPHandler extends Renderer
             case 'view-titel':
                 $this->renderTitelDetails();
                 break;
-            case 'import':
-                $this->renderImporter();
-                break;
-            case 'preview':
-                $this->renderImportPreview();
-                break;
             case 'save':
                 $this->saveNewHHP();
                 break;
@@ -92,11 +86,6 @@ class HHPHandler extends Renderer
                 },
             ]
         );
-        ?>
-            <a href="<?php echo URIBASE; ?>hhp/import" class="btn btn-primary" <?php echo AuthHandler::getInstance()->hasGroup('ref-finanzen-hv') ? '' : 'disabled'; ?>>
-                <span class="fa fa-fw fa-plus"></span>Neu Importieren
-            </a>
-        <?php
     }
 
     private function exportCSV(): void
@@ -164,71 +153,6 @@ class HHPHandler extends Renderer
         $von = date_create($hhp['von'])->format('Y-m');
         $bis = date_create($hhp['bis'])->format('Y-m');
         $csvBuilder->echoCSV(date_create()->format('Y-m-d').'-HHA-'.$von.'-bis-'.$bis);
-    }
-
-    public function renderImporter(): void
-    {
-        $this->renderHeadline('Importiere HHP per CSV');
-        $this->renderAlert('Hinweis', [
-            'CSV mit ; getrennt, Umlaute ok. Zellen können mit " " escaped sein müssen aber nicht, keine Leerzeilen, die erste Zeile (header) wird aktiv weggeworfen, dort sollten keine wichtigen Infos stehen',
-            'Als Vorlage sollte der Download des HHP von letztem Jahr dienen (Encoding beachten!)',
-            'Zeitpunkt der Gültigkeit des HHP eintragen. Der vorherige HHP wird dann zum Vortag beendet',
-            'Fehler können nur durch Administratoren in der Datenbank selbst behoben werden',
-        ], 'info'); ?>
-	    <form action="<?php echo URIBASE; ?>hhp/import/preview" method="POST" role="form">
-            <div class="input-group form-group input-daterange" data-provide="datepicker" data-date-format="yyyy-mm-dd" data-date-calendar-weeks="true" data-date-language="de">
-                <div class="input-group-addon" style="background-color: transparent; border: none;">von
-                </div><div class="input-group">
-                    <input class="form-control" name="date_start" type="text">
-                    <div class="input-group-addon">
-                        <span class="fa fa-fw fa-calendar"></span>
-                    </div>
-                </div>
-            </div>
-            <div class="form-group">
-                <textarea class="form-control" name="importCSV" rows="20"></textarea>
-            </div>
-            <?php $this->renderNonce(); ?>
-            <button type="submit"
-                    class="btn btn-primary <?php echo AuthHandler::getInstance()->hasGroup(
-                        'ref-finanzen-hv'
-                    ) ? '' : 'user-is-not-hv'; ?>"
-                <?php echo AuthHandler::getInstance()->hasGroup('ref-finanzen-hv') ? '' : 'disabled'; ?>>
-                Vorschau anzeigen
-            </button>
-            <?php $this->renderNonce(); ?>
-        </form>
-        <?php
-    }
-
-    public function renderImportPreview(): void
-    {
-        [$groups, $titel] = $this->reverseCSV($_POST['importCSV']);
-        $dateStart = date_create($_POST['date_start'])->format('Y-m-d');
-        $mergedGroups = [];
-        foreach ($groups as $number => $group) {
-            $typeName = $group['type'] === 0 ? '[EINNAHME]' : '[AUSGABE]';
-            $mergedGroups[$typeName.' '.$group['gruppen_name']] = $titel[$number];
-        }
-        $this->renderHeadline('Vorschau Import HHP ab '.htmlspecialchars($dateStart));
-        $this->renderTable(['Titel Nr', 'Titelname', 'Wert'], $mergedGroups, [], [
-            null, null, [$this, 'moneyEscapeFunction'],
-        ]);
-
-        $this->renderHeadline('Speichern'); ?>
-        <form action="<?php echo URIBASE; ?>rest/forms/hhp/save-import" method="POST" role="form" class="ajax-form">
-            <?php $this->renderHiddenInput('importCSV', htmlspecialchars($_POST['importCSV'])); ?>
-            <?php $this->renderHiddenInput('date_start', htmlspecialchars($_POST['date_start'])); ?>
-            <?php $this->renderNonce(); ?>
-            <button type="submit"
-                    class="btn btn-primary  <?php echo AuthHandler::getInstance()->hasGroup(
-                        'ref-finanzen-hv'
-                    ) ? '' : 'user-is-not-hv'; ?>"
-                <?php echo AuthHandler::getInstance()->hasGroup('ref-finanzen-hv') ? '' : 'disabled'; ?>>
-                Entgültig abspeichern
-            </button>
-        </form>
-        <?php
     }
 
     public function saveNewHHP(): bool

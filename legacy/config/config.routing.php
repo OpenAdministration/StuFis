@@ -245,22 +245,6 @@ $pathConfig = [
             'load' => [],
             'children' => [
                 [
-                    'path' => 'import',
-                    'type' => 'path',
-                    'action' => 'import',
-                    'groups' => 'ref-finanzen-hv',
-                    'load' => [LoadGroups::DATEPICKER],
-                    'children' => [
-                        [
-                            'path' => 'preview',
-                            'type' => 'path',
-                            'action' => 'preview',
-                            'method' => 'POST',
-                            'load' => [LoadGroups::MODALS],
-                        ],
-                    ],
-                ],
-                [
                     'path' => '\d+',
                     'type' => 'pattern',
                     'action' => 'view-hhp',

@@ -123,7 +123,8 @@ return [
     |
     */
 
-    'allow_unsafe_links' => true,
+    // javascript:/data: links never become a clickable href (OP#666)
+    'allow_unsafe_links' => false,
 
     /*
     |--------------------------------------------------------------------------
