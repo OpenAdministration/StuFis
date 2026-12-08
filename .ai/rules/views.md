@@ -34,3 +34,6 @@ Phones are supported in landscape (OP#642). Layout chrome (rail, hamburger, off-
 
 ## Scroll box inside flux:fieldset needs min-w-0
 `flux:fieldset` renders a real `<fieldset>`, which browsers size to `min-inline-size: min-content`. An `overflow-x-auto` box inside it therefore never scrolls: the fieldset grows to the content and the whole page scrolls sideways instead. Give the fieldset `class="min-w-0"` (as both budget editors do, OP#642).
+
+## Editor HTML only through EditorHtml
+Rich text from flux:editor is never printed with `{!! !!}`: render it with `<x-editor-html :html="..."/>`, and clean it on save with `(new App\Support\Editor\EditorHtml)->clean()` (OP#668). EditorHtml cleans instead of rejecting; if Flux enables another editor extension, add its tags/attributes to `EditorHtml::ALLOWED` and a case to `EditorHtmlTest`.
