@@ -54,8 +54,9 @@ row has been written, usually by the legacy-config migration.
 | `user.committees.mode` | `filter`\|`all`\|`raw` | (no default) | How `User::getCommittees()` resolves committees: `filter` = intersect auth committees with `data`; `all` = use `data` verbatim; `raw` = use auth committees only. Set to `filter` by the migration. |
 | `user.committees.data` | string[] | (no default) | The configured committee list used by `user.committees.mode`. Populated from the legacy `gremien` config. |
 | `expense.receipt.max_size_mb` | int | `12` | Max size of one receipt (Beleg) in an Abrechnung, in MB; editable in the admin settings (1–40). Enforced by `AuslagenHandler2` and shown at the upload field. PHP's `upload_max_filesize`/`post_max_size` still win if lower; the legacy `UPLOAD_MAX_SIZE` (40 MB) is the hard upper bound. |
-| `tax.active` | bool | `false` | Enables the Umsatzsteuer (VAT) feature: the "Umsatzsteuer-Titel hinzufügen" button in the budget plan (`HHPHandler`) and the `add-tax-budgets` endpoint (`RestHandler::saveTaxBudgets`). |
-| `datev` | bool | `false` | Shows the DATEV-Export button in the budget plan view (`HHPHandler`). |
+| `tax.active` | bool | `false` | Enables the Umsatzsteuer (VAT) feature: the "Umsatzsteuer-Titel hinzufügen" action in the budget plan and amendment editors (`addTaxBudgets` → `TaxBudgetAdder`) and the tax-post button in the project form. |
+| `tax.rates` | number[] | `[7, 19]` | Tax rates (percent, up to two decimals) the "Umsatzsteuer-Titel hinzufügen" action creates one title each for; editable as a list in the admin settings while `tax.active` is on. Existing tax budgets are matched by their stored rate, so changing the list never alters them. |
+| `datev` | bool | `false` | Shows the DATEV-Export action in the budget plan view (`plan-view`) and under the booking history (`BookingHandler`). |
 
 ## Related structured config
 

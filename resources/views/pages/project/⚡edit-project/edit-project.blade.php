@@ -260,11 +260,11 @@
                             @if($canUpdateBudget)
                                 <td class="px-3 py-4 text-sm text-gray-900">
                                     @if ($post["readonly"] === true)
-                                        @php $title = $budgetTitles->find($post['titel_id']) @endphp
+                                        @php $title = $budgetItems->find($post['titel_id']) @endphp
                                         <span class="text-gray-500">{{ $title->name }} ({{ $title->short_name }})</span>
                                     @else
                                         <flux:select variant="listbox" wire:model="posts.{{ $index }}.titel_id" searchable>
-                                        @foreach ($budgetTitles as $title)
+                                        @foreach ($budgetItems as $title)
                                             <flux:select.option value="{{ $title->id }}">
                                                 {{ $title->name }}
                                                 <span class="text-gray-500 ml-2">{{ $title->short_name }}</span>
@@ -309,8 +309,8 @@
                         <td colspan="{{ $canUpdateBudget ? '2' : '1' }}" class="px-3 py-3.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <flux:button wire:click="addEmptyPost" icon="plus" variant="primary">{{ __('project.view.edit.add_post') }}</flux:button>
-                                @if($hasTaxTitels)
-                                    <flux:button wire:click="addTaxPosts" icon="plus" :disabled="!$canAddTaxTitles">{{ __('project.view.edit.add_tax_posts') }}</flux:button>
+                                @if($hasTaxBudgets)
+                                    <flux:button wire:click="addTaxPosts" icon="plus" :disabled="!$canAddTaxBudgets">{{ __('project.view.edit.add_tax_posts') }}</flux:button>
                                     <flux:tooltip toggleable>
                                         <flux:button size="sm" variant="ghost" square>
                                             <x-fas-info-circle class="text-gray-500 size-4"/>

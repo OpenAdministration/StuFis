@@ -401,34 +401,34 @@ it('adds a plain budget line at root level (no group)', function (): void {
         ->and($root->short_name)->not->toBeNull();
 });
 
-it('deletes a tax title along with its tax_budget row (no FK violation)', function (): void {
+it('deletes a tax budget along with its tax_budget row (no FK violation)', function (): void {
     Setting::set('tax.active', true);
     $this->actingAs(budgetManager());
     $plan = draftPlan();
     $lw = editComponent($plan);
 
-    $lw->call('addTaxTitles')->assertHasNoErrors();
+    $lw->call('addTaxBudgets')->assertHasNoErrors();
 
     $taxItem = BudgetItem::where('budget_plan_id', $plan->id)
         ->where('short_name', 'A.99.1')->firstOrFail();
     expect(TaxBudget::where('budget_id', $taxItem->id)->exists())->toBeTrue();
 
-    // deleting the tax title used to fail on the tax_budget.budget_id FK
+    // deleting the tax budget used to fail on the tax_budget.budget_id FK
     deleteSubtree($plan, $taxItem);
 
     expect(BudgetItem::find($taxItem->id))->toBeNull()
         ->and(TaxBudget::where('budget_id', $taxItem->id)->exists())->toBeFalse();
 });
 
-it('adds VAT tax titles via the action when the tax feature is active', function (): void {
+it('adds VAT tax budgets via the action when the tax feature is active', function (): void {
     Setting::set('tax.active', true);
     $this->actingAs(budgetManager());
     $plan = draftPlan();
 
-    editComponent($plan)->call('addTaxTitles')->assertHasNoErrors();
+    editComponent($plan)->call('addTaxBudgets')->assertHasNoErrors();
 
     expect(BudgetItem::where('budget_plan_id', $plan->id)->where('short_name', 'A.99')->where('is_group', true)->exists())->toBeTrue()
-        ->and(TaxBudget::where('plan_id', $plan->id)->count())->toBe(2);
+        ->and(TaxBudget::forPlan($plan->id)->count())->toBe(2);
 });
 
 it('the tax action is a no-op when the tax feature is inactive', function (): void {
@@ -436,9 +436,9 @@ it('the tax action is a no-op when the tax feature is inactive', function (): vo
     $this->actingAs(budgetManager());
     $plan = draftPlan();
 
-    editComponent($plan)->call('addTaxTitles')->assertHasNoErrors();
+    editComponent($plan)->call('addTaxBudgets')->assertHasNoErrors();
 
-    expect(TaxBudget::where('plan_id', $plan->id)->count())->toBe(0);
+    expect(TaxBudget::forPlan($plan->id)->count())->toBe(0);
 });
 
 it('moves an item one position by sibling index and rewrites only the rows that moved (OP#644)', function (): void {

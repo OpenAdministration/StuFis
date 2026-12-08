@@ -22,7 +22,7 @@ it('offers the DATEV export when the setting is on', function (): void {
     $html = bookingHistory(budgetManager());
 
     expect($html)->toContain('DATEV Export')
-        ->and($html)->toContain(route('datev.export', ['hhpId' => 1]));
+        ->and($html)->toContain(route('datev.export', ['planId' => 1]));
 });
 
 it('hides the DATEV export while the setting is off', function (): void {

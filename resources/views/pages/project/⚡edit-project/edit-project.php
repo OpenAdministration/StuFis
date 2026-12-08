@@ -382,22 +382,22 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function addTaxPosts(): void
     {
-        TaxBudget::where('plan_id', $this->budget_plan_id)->get()->each(function (TaxBudget $taxBudget): void {
-            $budgetTitle = $taxBudget->budgetTitle;
+        TaxBudget::forPlan($this->budget_plan_id)->get()->each(function (TaxBudget $taxBudget): void {
+            $budgetItem = $taxBudget->budgetItem;
             $this->posts[] = ([
-                'name' => $budgetTitle->name.' - Einnahmen',
+                'name' => $budgetItem->name.' - Einnahmen',
                 'bemerkung' => 'Steuer',
                 'einnahmen' => Money::EUR($taxBudget->tax_percent),
                 'ausgaben' => Money::EUR(0),
-                'titel_id' => $budgetTitle->id,
+                'titel_id' => $budgetItem->id,
                 'readonly' => false,
             ]);
             $this->posts[] = ([
-                'name' => $budgetTitle->name.' - Ausgaben',
+                'name' => $budgetItem->name.' - Ausgaben',
                 'bemerkung' => 'Steuer',
                 'einnahmen' => Money::EUR(0),
                 'ausgaben' => Money::EUR($taxBudget->tax_percent),
-                'titel_id' => $budgetTitle->id,
+                'titel_id' => $budgetItem->id,
                 'readonly' => false,
             ]);
         });
@@ -746,7 +746,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
         $rechtsgrundlagen = $this->getRechtsgrundlagenOptions();
         $state = $this->getState();
-        $budgetTitles = $this->getBudgetTitleOptions();
+        $budgetItems = $this->getBudgetTitleOptions();
         // Newest plan first: the plan a user is picking is almost always the current
         // or an upcoming one, so it belongs at the top of the listbox rather than
         // behind years of finished plans. Amendments and Declined plans are not offered
@@ -762,8 +762,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             && collect($this->posts)->filter(fn (array $post): bool => $post['readonly'])->isEmpty();
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
-        $hasTaxTitels = TaxBudget::where('plan_id', $this->budget_plan_id)->exists();
-        $canAddTaxTitles = collect($this->posts)->filter(fn ($post): bool => $post['bemerkung'] === 'Steuer')->isEmpty();
+        $hasTaxBudgets = TaxBudget::forPlan($this->budget_plan_id)->exists();
+        $canAddTaxBudgets = collect($this->posts)->filter(fn ($post): bool => $post['bemerkung'] === 'Steuer')->isEmpty();
 
         // Backlink to the origin project: for a new copy/leftovers draft it comes
         // from the entry params; for an existing project it comes from the record.
@@ -771,9 +771,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $backlinkSourceKind = $this->isNew ? $this->sourceKind : $this->getProject()->source_kind;
 
         return compact(
-            'gremien', 'budgetTitles', 'rechtsgrundlagen', 'state',
+            'gremien', 'budgetItems', 'rechtsgrundlagen', 'state',
             'budgetPlans', 'canUpdateBudget', 'canUpdateApproval', 'canUpdateBudgetPlan', 'protocolLinkSetting',
-            'hasTaxTitels', 'canAddTaxTitles', 'backlinkSourceId', 'backlinkSourceKind',
+            'hasTaxBudgets', 'canAddTaxBudgets', 'backlinkSourceId', 'backlinkSourceKind',
         );
     }
 

@@ -4,6 +4,7 @@ namespace App\Support\Budget;
 
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
+use App\Models\TaxBudget;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Support\Facades\DB;
@@ -53,18 +54,22 @@ class BudgetPlanCloner
      */
     private function cloneForest(BudgetPlan $source, BudgetPlan $target, array $mountChoices, array &$cloneMap): void
     {
+        $taxRates = TaxBudget::forPlan($source->id)->pluck('tax_percent', 'budget_id')->all();
+
         foreach ($source->rootBudgetItems()->orderBy('position')->get() as $root) {
-            $this->cloneItem($root, $target, null, $mountChoices, $cloneMap);
+            $this->cloneItem($root, $target, null, $mountChoices, $cloneMap, $taxRates);
         }
     }
 
     /**
-     * Recursively clone $item (and its subtree) under $parentId in $target.
+     * Recursively clone $item (and its subtree) under $parentId in $target. A tax budget keeps its
+     * tax_budget link (OP#673), so projects of the clone get their Steuer-Posten right away.
      *
      * @param  array<int, 'copy'|'drop'>  $mountChoices
      * @param  array<int, BudgetPlan>  $cloneMap
+     * @param  array<int, string>  $taxRates  source budget_id => tax_percent
      */
-    private function cloneItem(BudgetItem $item, BudgetPlan $target, ?int $parentId, array $mountChoices, array &$cloneMap): void
+    private function cloneItem(BudgetItem $item, BudgetPlan $target, ?int $parentId, array $mountChoices, array &$cloneMap, array $taxRates): void
     {
         $attributes = [
             'budget_plan_id' => $target->id,
@@ -92,10 +97,14 @@ class BudgetPlanCloner
 
         $new = BudgetItem::create($attributes);
 
+        if (isset($taxRates[$item->id])) {
+            TaxBudget::create(['budget_id' => $new->id, 'tax_percent' => $taxRates[$item->id]]);
+        }
+
         // a mount is a leaf; everything else recurses into its children
         if (! $new->isMount()) {
             foreach ($item->orderedChildren as $child) {
-                $this->cloneItem($child, $target, $new->id, $mountChoices, $cloneMap);
+                $this->cloneItem($child, $target, $new->id, $mountChoices, $cloneMap, $taxRates);
             }
         }
     }

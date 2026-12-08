@@ -32,3 +32,7 @@ it('auto-counts the next free number per type, skipping taken ones', function ()
     // fills the first gap so it can't collide with a derived "A.1"/"A.3"
     expect(nextFreeGroupNr('A', [1 => true, 3 => true]))->toBe('A.2');
 });
+
+it('converts the legacy Umsatzsteuer group to A.99, where the tax budget button finds it again (OP#673)', function (): void {
+    expect(derivedGroupNr(['A.99.1', 'A.99.2']))->toBe('A.99');
+});

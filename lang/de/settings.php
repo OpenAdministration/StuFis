@@ -73,6 +73,16 @@ return [
         'label' => 'Umsatzsteuer aktivieren',
         'description' => 'Schaltet die Umsatzsteuer-Funktion (USt-Titel) im Haushaltsplan frei.',
     ],
+    'tax-rates' => [
+        'label' => 'Steuersätze',
+        'description' => 'Für jeden Steuersatz legt „Umsatzsteuer-Titel hinzufügen“ einen Titel an. Entfernen oder Ändern wirkt sich nicht auf bereits angelegte Umsatzsteuer-Titel aus.',
+        'new' => 'z. B. 7',
+        'add' => 'Hinzufügen',
+        'remove' => 'Entfernen',
+        'empty' => 'Noch keine Steuersätze hinterlegt.',
+        'duplicate' => 'Dieser Steuersatz ist bereits in der Liste.',
+        'attribute' => 'Steuersatz',
+    ],
     'datev' => [
         'label' => 'DATEV-Export anzeigen',
         'description' => 'Zeigt den DATEV-Export-Button in der Haushaltsplan-Ansicht.',

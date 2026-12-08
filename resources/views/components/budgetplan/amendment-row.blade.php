@@ -2,6 +2,8 @@
 @props([
     /** annotated by App\Support\Budget\AmendmentTree — carries the before/after figures and the action */
     'item',
+    /** ids of the tax budgets, shown with their own icon (OP#673) */
+    'taxBudgetIds' => [],
 ])
 
 @php
@@ -119,6 +121,8 @@
             <x-fas-link class="size-4 inline text-indigo-600"/>
         @elseif($item->is_group)
             <x-fas-wallet class="size-4 inline text-gray-600"/>
+        @elseif(in_array($item->id, $taxBudgetIds, true))
+            <flux:icon.receipt-percent variant="solid" class="size-4 inline text-gray-900" :title="__('budget-plan.edit.tax-budget')"/>
         @else
             <x-fas-money-bill class="size-3.5 inline text-gray-400"/>
         @endif

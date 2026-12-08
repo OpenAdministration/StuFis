@@ -67,7 +67,7 @@
 
     @if($step === 1)
         <flux:tab.group class="max-w-7xl">
-            <flux:tabs>
+            <flux:tabs wire:model="tab">
                 @foreach(BudgetType::cases() as $budgetType)
                     <flux:tab :name="$budgetType->slug()">
                         {{ __('budget-plan.edit.tab-headline.'.$budgetType->slug()) }}
@@ -99,6 +99,8 @@
                                             :amendment-id="$amendment->id"
                                             :sibling-index="$loop->index"
                                             :sibling-count="$loop->count"
+                                            :tax-budget-ids="$tax_budget_ids"
+                                            :tax-protected-ids="$tax_protected_ids"
                                         />
                                     @endforeach
                                 </div>
@@ -106,6 +108,10 @@
                                     <div class="col-span-4 flex gap-2 justify-self-start">
                                         <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
                                         <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                                        {{-- as in ⚡plan-edit, on both sides (OP#673); missing titles are drafted as additions --}}
+                                        @if(\App\Models\Setting::get('tax.active', false))
+                                            <flux:button icon="receipt-percent" wire:click="addTaxBudgets" variant="subtle">{{ __('budget-plan.edit.add-tax-budgets') }}</flux:button>
+                                        @endif
                                     </div>
                                 </div>
                             </div>

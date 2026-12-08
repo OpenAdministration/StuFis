@@ -89,7 +89,8 @@
                                  wire:sort="sort">
                                 @foreach($root_items[$budgetType->slug()] as $item)
                                     <x-budgetplan.item-group-edit :item="$item" :values="$values" :category="$budgetType->slug()"
-                                                                  :sibling-index="$loop->index" :sibling-count="$loop->count"/>
+                                                                  :sibling-index="$loop->index" :sibling-count="$loop->count"
+                                                                  :tax-budget-ids="$tax_budget_ids" :tax-protected-ids="$tax_protected_ids"/>
                                 @endforeach
                             </div>
                             <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
@@ -97,6 +98,10 @@
                                 <div class="col-span-4 flex gap-2 justify-self-start">
                                     <flux:button icon="plus" wire:click="addGroup({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-group') }}</flux:button>
                                     <flux:button icon="plus" wire:click="addRootBudget({{ $budgetType->value }})" variant="subtle">{{ __('budget-plan.edit.new-budget') }}</flux:button>
+                                    {{-- on both sides; the titles are expenses, so the action switches to that tab (OP#673) --}}
+                                    @if(\App\Models\Setting::get('tax.active', false))
+                                        <flux:button icon="receipt-percent" wire:click="addTaxBudgets" variant="subtle">{{ __('budget-plan.edit.add-tax-budgets') }}</flux:button>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -199,9 +204,6 @@
         @else
             {{-- the options save as they change; there is nothing left to submit --}}
             <flux:button :href="route('budget-plan.view', $plan_id)" wire:navigate variant="primary">{{ __('budget-plan.edit.back-to-plan') }}</flux:button>
-        @endif
-        @if ($editable && \App\Models\Setting::get('tax.active', false))
-            <flux:button wire:click="addTaxTitles" icon="receipt-percent" variant="subtle">{{ __('budget-plan.edit.add-tax-titles') }}</flux:button>
         @endif
     </div>
 

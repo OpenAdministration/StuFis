@@ -3,6 +3,7 @@
 namespace App\Models\Collections;
 
 use App\Models\BudgetItem;
+use App\Models\TaxBudget;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 
 /**
@@ -10,6 +11,28 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
  */
 class BudgetItemCollection extends Collection
 {
+    /**
+     * The tax budgets among these items, and those plus every group above them: the rows whose
+     * conversion and copy actions the editors disable (OP#673). Expects the whole tree, so the
+     * parent chains can be walked in memory.
+     *
+     * @return array{0: list<int>, 1: list<int>} [tax budget ids, protected ids]
+     */
+    public function taxIds(): array
+    {
+        $taxBudgetIds = TaxBudget::whereIn('budget_id', $this->modelKeys())->pluck('budget_id')->all();
+        $parentOf = $this->pluck('parent_id', 'id');
+
+        $protectedIds = [];
+        foreach ($taxBudgetIds as $id) {
+            for ($current = $id; $current !== null && ! in_array($current, $protectedIds, true); $current = $parentOf->get($current)) {
+                $protectedIds[] = $current;
+            }
+        }
+
+        return [$taxBudgetIds, $protectedIds];
+    }
+
     /**
      * Move $item to $index within this ordered sibling list (see BudgetItem::siblingSequence()) and
      * set every sibling's `position` to match — without saving, so `isDirty('position')` tells

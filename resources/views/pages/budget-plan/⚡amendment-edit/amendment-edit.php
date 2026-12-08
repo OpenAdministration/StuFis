@@ -6,8 +6,10 @@ use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
+use App\Models\Setting;
 use App\Rules\UniqueTitleNumberRule;
 use App\Support\Budget\TitleNumberer;
+use App\Support\Budget\TaxBudgetAdder;
 use App\Support\Editor\EditorHtml;
 use App\Support\Money\DefaultMoneyFormater;
 use Cknow\Money\Money;
@@ -55,6 +57,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     #[Url]
     public int $step = 1;
+
+    /** Open side of the titles step (in, out); the tax action switches to "out", where its titles land (OP#673). */
+    public string $tab = 'in';
 
     /** The change whose reason the reasons step currently edits; null picks the first open one. */
     public ?int $selectedChangeId = null;
@@ -271,6 +276,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
 
         $values = $this->computeValues($all, $changes);
+        [$tax_budget_ids, $tax_protected_ids] = $all->taxIds();
 
         $roots = $all->whereNull('parent_id');
         $rootsFor = fn (BudgetType $type): Collection => $this->sortByEffectivePosition(
@@ -283,6 +289,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'amendment' => $this->amendment(),
             'root_items' => ['in' => $rootsFor(BudgetType::INCOME), 'out' => $rootsFor(BudgetType::EXPENSE)],
             'values' => $values,
+            'tax_budget_ids' => $tax_budget_ids,
+            'tax_protected_ids' => $tax_protected_ids,
             'changes' => $changes,
             'delta_summary' => $this->amendment()->amendmentDeltaSummary(),
             // OP#586: per-side change counts for the titles step's tabs, and the stepper's progress
@@ -561,6 +569,33 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         return $items->sortBy(fn (BudgetItem $item): int => (int) $this->effectiveField($item, 'position', $changes))->values();
     }
 
+    /**
+     * Draft the Umsatzsteuer titles still missing from the parent plan as this amendment's own
+     * additions (OP#673): they reach the parent plan, tax links included, when it is applied.
+     */
+    public function addTaxBudgets(): void
+    {
+        $amendment = $this->editableAmendment();
+
+        if (! Setting::get('tax.active', false)) {
+            Flux::toast(__('budget-plan.edit.tax-inactive'), variant: 'warning');
+
+            return;
+        }
+
+        $added = resolve(TaxBudgetAdder::class)->add($amendment);
+
+        $this->loadItems();
+        $this->tab = BudgetType::EXPENSE->slug();
+
+        Flux::toast(
+            $added > 0
+                ? __('budget-plan.edit.tax-added', ['count' => $added])
+                : __('budget-plan.edit.tax-exists'),
+            variant: $added > 0 ? 'success' : 'warning',
+        );
+    }
+
     public function addGroup(BudgetType $budget_type): void
     {
         $newItem = $this->addItem(null, true, $budget_type);
@@ -593,6 +628,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         $this->editableAmendment();
         $item = $this->ownAddition($item_id);
+        abort_if($item->containsTaxBudget(), 403);
         if ($item->is_group || $item->isMount()) {
             return;
         }
@@ -616,6 +652,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         $this->editableAmendment();
         $item = $this->ownAddition($item_id);
+        abort_if($item->containsTaxBudget(), 403);
 
         if ($item->isMount()) {
             $item->update(['referenced_plan_id' => null]);

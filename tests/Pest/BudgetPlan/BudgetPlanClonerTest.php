@@ -3,8 +3,10 @@
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
+use App\Models\TaxBudget;
 use App\States\BudgetPlan\Draft;
 use App\Support\Budget\BudgetPlanCloner;
+use App\Support\Budget\TaxBudgetAdder;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
@@ -129,4 +131,19 @@ it('suffixes the organization only on a same-year collision', function (): void 
     expect(BudgetPlan::resolveOrganization('Acme', $year->id))->toBe("Acme ($suffix)")
         ->and(BudgetPlan::resolveOrganization('Acme', null))->toBe('Acme')   // different year
         ->and(BudgetPlan::resolveOrganization('Other', $year->id))->toBe('Other');
+});
+
+it('carries the tax_budget links over to the cloned tax budgets (OP#673)', function (): void {
+    $source = clonePlan();
+    resolve(TaxBudgetAdder::class)->add($source, [7, 19]);
+
+    $target = clonePlan();
+    cloner()->cloneInto($source, $target, []);
+
+    $links = TaxBudget::forPlan($target->id)->with('budgetItem')->get();
+    expect($links)->toHaveCount(2)
+        ->and($links->pluck('budgetItem.budget_plan_id')->unique()->all())->toBe([$target->id])
+        ->and($links->mapWithKeys(fn (TaxBudget $link): array => [$link->budgetItem->short_name => (string) $link->tax_percent])->sortKeys()->all())
+        ->toBe(['A.99.1' => '7.00', 'A.99.2' => '19.00'])
+        ->and(resolve(TaxBudgetAdder::class)->add($target, [7, 19]))->toBe(0);
 });

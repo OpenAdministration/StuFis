@@ -9,7 +9,15 @@
     /* @var int position in the sibling list, for the move actions */
     'siblingIndex' => 0,
     'siblingCount' => 1,
+    /* @var list<int> ids of the tax budgets (own icon, OP#673) */
+    'taxBudgetIds' => [],
+    /* @var list<int> tax budgets and the groups above them: no conversion, no copy (OP#673) */
+    'taxProtectedIds' => [],
 ])
+@php
+    $isTaxBudget = in_array($item->id, $taxBudgetIds, true);
+    $isTaxProtected = in_array($item->id, $taxProtectedIds, true);
+@endphp
 
 {{-- wire:key sits on the root itself: an anonymous component drops a caller's :wire:key, because
      $attributes is never echoed. Without it morphdom patches rows by position and can leave a
@@ -27,7 +35,9 @@
                 "my-2"
             ])>
             <x-fas-grip-vertical class="fill-zinc-400 h-5 w-5"/>
-            @if($item->isMount())
+            @if($isTaxBudget)
+                <flux:icon.receipt-percent variant="solid" class="text-zinc-900 size-5 ml-3" :title="__('budget-plan.edit.tax-budget')"/>
+            @elseif($item->isMount())
                 <x-fas-link class="fill-indigo-500 w-5 h-5 ml-3"/>
             @elseif($item->is_group)
                 <x-fas-wallet class="fill-zinc-600 w-5 h-5 ml-3"/>
@@ -115,7 +125,12 @@
                         </div>
                     @endif
                     <flux:menu.submenu :heading="__('budget-plan.edit.transform')" icon="arrows-right-left">
-                        @if($item->isMount())
+                        @if($isTaxProtected)
+                            <x-budgetplan.tax-locked-item :label="$item->is_group ? __('budget-plan.edit.to-budget') : __('budget-plan.edit.to-group')"/>
+                            @unless($item->is_group)
+                                <x-budgetplan.tax-locked-item :label="__('budget-plan.edit.to-mount')"/>
+                            @endunless
+                        @elseif($item->isMount())
                             <flux:menu.item
                                 wire:click="convertToBudget({{$item->id}})">{{ __('budget-plan.edit.to-budget') }}</flux:menu.item>
                         @elseif($item->is_group)
@@ -138,10 +153,15 @@
                                         x-on:click="$dispatch('move-item', { itemId: {{ $item->id }} })">{{ __('budget-plan.edit.move-to') }}</flux:menu.item>
                     </flux:menu.submenu>
                     <flux:menu.submenu :heading="__('budget-plan.edit.copy')" icon="clipboard">
-                        <flux:menu.item wire:click="copyItem({{ $item->id }})">{{ __('budget-plan.edit.duplicate') }}</flux:menu.item>
-                        <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)">
-                            {{ __('budget-plan.edit.copy-inverse') }}
-                        </flux:menu.item>
+                        @if($isTaxProtected)
+                            <x-budgetplan.tax-locked-item :label="__('budget-plan.edit.duplicate')"/>
+                            <x-budgetplan.tax-locked-item :label="__('budget-plan.edit.copy-inverse')"/>
+                        @else
+                            <flux:menu.item wire:click="copyItem({{ $item->id }})">{{ __('budget-plan.edit.duplicate') }}</flux:menu.item>
+                            <flux:menu.item wire:click="copyInverse({{ $item->id }})" :disabled="!is_null($item->parent_id)">
+                                {{ __('budget-plan.edit.copy-inverse') }}
+                            </flux:menu.item>
+                        @endif
                     </flux:menu.submenu>
                     <flux:menu.separator/>
                     {{-- OP#638: neither a group with children nor a booked title is disabled here any
@@ -187,6 +207,8 @@
                     :last-item="[...$lastItem, $loop->last]"
                     :sibling-index="$loop->index"
                     :sibling-count="$loop->count"
+                    :tax-budget-ids="$taxBudgetIds"
+                    :tax-protected-ids="$taxProtectedIds"
                 />
             @endforeach
         </div>

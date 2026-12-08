@@ -2,15 +2,29 @@
 
 namespace App\Models;
 
-use App\Models\Enums\BudgetType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 
+/**
+ * Marks a budget as a tax budget (Umsatzsteuer-Titel) with its tax rate. The plan is the budget's
+ * plan, never stored here, so the link follows the budget through an amendment's apply/revert
+ * (OP#673). Tax budgets are added by App\Support\Budget\TaxBudgetAdder.
+ *
+ * @property int $id
+ * @property int $budget_id
+ * @property string $tax_percent
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read BudgetItem $budgetItem
+ *
+ * @method static Builder<static>|TaxBudget forPlan(int|array $planIds)
+ */
 #[Fillable([
-    'plan_id',
     'budget_id',
     'tax_percent',
 ])]
@@ -26,78 +40,20 @@ class TaxBudget extends Model
     }
 
     /**
-     * Idempotently add the Umsatzsteuer group and one tax title per VAT rate to a budget plan, in
-     * the new budget_item structure. Existing entries are left untouched, so it is safe to call
-     * repeatedly. Returns the number of tax titles newly added (0 if all already existed).
+     * Tax budgets whose budget item lives on one of the given plans.
      *
-     * @param  list<int|float>|null  $rates  VAT rates in percent; defaults to the `tax.rates` setting.
+     * @param  int|list<int>  $planIds
      */
-    public static function addToPlan(
-        int $planId,
-        ?array $rates = null,
-        string $groupName = 'Umsatzsteuer',
-        string $groupShortName = 'A.99',
-        BudgetType $groupType = BudgetType::EXPENSE,
-    ): int {
-        $rates = collect($rates ?? Setting::get('tax.rates', [7, 19]))
-            ->map(fn ($rate): int => (int) $rate)
-            ->filter(fn (int $rate): bool => $rate > 0)
-            ->unique()
-            ->sort()
-            ->values();
-
-        return DB::transaction(function () use ($planId, $rates, $groupName, $groupShortName, $groupType): int {
-            $group = BudgetItem::firstOrCreate(
-                ['budget_plan_id' => $planId, 'short_name' => $groupShortName, 'is_group' => true],
-                [
-                    'name' => $groupName,
-                    'budget_type' => $groupType,
-                    'value' => 0,
-                    'position' => BudgetItem::where('budget_plan_id', $planId)->whereNull('parent_id')
-                        ->where('budget_type', $groupType)->max('position') + 1,
-                ],
-            );
-
-            $added = 0;
-            foreach ($rates as $index => $percent) {
-                $item = BudgetItem::firstOrCreate(
-                    ['budget_plan_id' => $planId, 'short_name' => $groupShortName.'.'.($index + 1)],
-                    [
-                        'name' => $percent.'% '.$groupName,
-                        'value' => 0,
-                        'budget_type' => $groupType,
-                        'is_group' => false,
-                        'parent_id' => $group->id,
-                        'position' => $index,
-                    ],
-                );
-
-                $taxBudget = self::firstOrCreate(
-                    ['plan_id' => $planId, 'budget_id' => $item->id],
-                    ['tax_percent' => $percent],
-                );
-
-                if ($taxBudget->wasRecentlyCreated) {
-                    $added++;
-                }
-            }
-
-            return $added;
-        });
-    }
-
-    /**
-     * @return BelongsTo<BudgetPlan, $this>
-     */
-    public function budgetPlan(): BelongsTo
+    #[Scope]
+    protected function forPlan(Builder $query, int|array $planIds): void
     {
-        return $this->belongsTo(BudgetPlan::class, 'plan_id');
+        $query->whereHas('budgetItem', fn (Builder $budget) => $budget->whereIn('budget_plan_id', (array) $planIds));
     }
 
     /**
      * @return BelongsTo<BudgetItem, $this>
      */
-    public function budgetTitle(): BelongsTo
+    public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(BudgetItem::class, 'budget_id');
     }

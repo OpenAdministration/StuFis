@@ -146,6 +146,9 @@ class MountPlanModal extends Component
         $this->authorize('update', $editedPlan);
         abort_unless($editedPlan->isEditable(), 403);
         abort_if($this->amendmentId !== null && $editedPlan->parent_plan_id !== $this->planId, 404);
-        abort_unless(BudgetItem::whereKey($itemId)->where('budget_plan_id', $editedPlan->id)->exists(), 404);
+        $item = BudgetItem::whereKey($itemId)->where('budget_plan_id', $editedPlan->id)->first();
+        abort_if($item === null, 404);
+        // a mounted tax budget would lose its tax link (OP#673); the row menus disable this entry
+        abort_if($item->isTaxBudget(), 403);
     }
 }

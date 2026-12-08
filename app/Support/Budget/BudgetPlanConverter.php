@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
 /**
  * Converts legacy budget plans (haushaltsplan/haushaltsgruppen/haushaltstitel) into the new
  * budget_plan/budget_item structure, preserving leaf budget-item ids so existing bookings,
- * project posts and tax titles keep resolving. Group items get fresh ids above the global
+ * project posts and tax budgets keep resolving. Group items get fresh ids above the global
  * leaf maximum. Idempotent: a plan whose id already exists in the new structure is skipped,
  * so it is safe to run repeatedly (e.g. from a migration and again from the console).
  */

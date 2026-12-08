@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 use Staudenmeir\LaravelAdjacencyList\Eloquent\HasRecursiveRelationships;
@@ -52,6 +53,7 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Relations\Siblings;
  * @property-read Collection<int, BudgetItem> $orderedChildren
  * @property-read int|null $ordered_children_count
  * @property-read BudgetItem|null $parent
+ * @property-read TaxBudget|null $taxBudget
  * @property-read int $depth
  * @property-read string $path
  * @property-read string $position_path
@@ -176,6 +178,31 @@ class BudgetItem extends Model
     public function amendmentChanges(): HasMany
     {
         return $this->hasMany(BudgetItemChange::class, 'budget_item_id');
+    }
+
+    /**
+     * The tax_budget row that makes this budget a tax budget (Umsatzsteuer-Titel). Its plan is this item's plan,
+     * so the link follows the item through an amendment's re-homing (OP#673).
+     *
+     * @return HasOne<TaxBudget, $this>
+     */
+    public function taxBudget(): HasOne
+    {
+        return $this->hasOne(TaxBudget::class, 'budget_id');
+    }
+
+    public function isTaxBudget(): bool
+    {
+        return $this->taxBudget()->exists();
+    }
+
+    /**
+     * Whether this item or anything below it is a tax budget. Such a subtree is neither converted
+     * nor copied (OP#673): a copy would be a plain budget without the tax link.
+     */
+    public function containsTaxBudget(): bool
+    {
+        return TaxBudget::whereIn('budget_id', $this->descendantsAndSelf()->pluck('id'))->exists();
     }
 
     /** The plan this item "mounts" (only set for mount items).

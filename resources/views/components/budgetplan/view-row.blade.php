@@ -2,6 +2,8 @@
 @props([
     'item',
     'level' => $item->depth,
+    /* @var list<int> ids of the tax budgets, shown with their own icon (OP#673) */
+    'taxBudgetIds' => [],
 ])
 
 @php /** @var $item BudgetItem */ @endphp
@@ -82,7 +84,13 @@
         <td @class(["text-left px-3 sm:pl-3"])>
             <flux:link :href="route('budget-plan.item.view', [$item->budget_plan_id, $item->id])" wire:navigate>{{ $item->name }}</flux:link>
         </td>
-        <td @class(["text-center px-3"])><x-fas-money-bill class="size-3.5 inline text-gray-400"/></td>
+        <td @class(["text-center px-3"])>
+            @if(in_array($item->id, $taxBudgetIds, true))
+                <flux:icon.receipt-percent variant="solid" class="size-4 inline text-gray-900" :title="__('budget-plan.edit.tax-budget')"/>
+            @else
+                <x-fas-money-bill class="size-3.5 inline text-gray-400"/>
+            @endif
+        </td>
     @endif
 
     {{-- planned / booked / committed: identical layout across row kinds, so shared (mount emphasises its total).

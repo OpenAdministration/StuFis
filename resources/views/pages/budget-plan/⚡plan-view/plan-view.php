@@ -2,6 +2,7 @@
 
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
+use App\Models\TaxBudget;
 use App\Models\User;
 use App\States\BudgetPlan\Active;
 use App\States\BudgetPlan\Approved;
@@ -63,6 +64,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // annotate() returns the flattened tree with booked/committed Money set per node
         $incomeItems = new BudgetPlanMeasures($plan, BudgetType::INCOME)->annotate();
         $expenseItems = new BudgetPlanMeasures($plan, BudgetType::EXPENSE)->annotate();
+        $amendmentTree = $tree instanceof AmendmentTree ? [
+            BudgetType::INCOME->slug() => $tree->annotate(BudgetType::INCOME),
+            BudgetType::EXPENSE->slug() => $tree->annotate(BudgetType::EXPENSE),
+        ] : null;
+        // OP#673: tax budgets get their own icon in both tree views
+        $shownItemIds = collect([$incomeItems, $expenseItems, ...($amendmentTree ?? [])])->flatten(1)->pluck('id');
 
         return [
             'plan' => $plan,
@@ -104,10 +111,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'amendment_changes' => $plan->isAmendment() && ! $tree instanceof AmendmentTree
                 ? $plan->itemChanges()->with('budgetItem')->get()
                 : collect(),
-            'amendment_tree' => $tree instanceof AmendmentTree ? [
-                BudgetType::INCOME->slug() => $tree->annotate(BudgetType::INCOME),
-                BudgetType::EXPENSE->slug() => $tree->annotate(BudgetType::EXPENSE),
-            ] : null,
+            'amendment_tree' => $amendmentTree,
+            'tax_budget_ids' => TaxBudget::whereIn('budget_id', $shownItemIds)->pluck('budget_id')->all(),
             'amendment_totals' => $tree instanceof AmendmentTree ? [
                 BudgetType::INCOME->slug() => $tree->totals(BudgetType::INCOME),
                 BudgetType::EXPENSE->slug() => $tree->totals(BudgetType::EXPENSE),

@@ -192,12 +192,46 @@
         <flux:card class="space-y-6">
             <flux:heading size="lg">{{ __('settings.groups.features') }}</flux:heading>
 
-            <flux:switch
-                wire:model="taxActive"
-                :label="__('settings.tax-active.label')"
-                :description="__('settings.tax-active.description')"
-                align="left"
-            />
+            {{-- OP#673: the rate list belongs to the switch above it — nested under its label, joined by a line --}}
+            <div class="space-y-3">
+                <flux:switch
+                    wire:model.live="taxActive"
+                    :label="__('settings.tax-active.label')"
+                    :description="__('settings.tax-active.description')"
+                    align="left"
+                />
+                @if($taxActive)
+                    <div class="ml-4 border-l-2 border-zinc-200 pl-[1.625rem] pt-1 dark:border-zinc-600" data-tax-rates>
+                        <flux:field>
+                            <flux:label>{{ __('settings.tax-rates.label') }}</flux:label>
+                            <flux:description>{{ __('settings.tax-rates.description') }}</flux:description>
+                            <div class="max-w-xs space-y-2">
+                                @forelse($taxRates as $index => $rate)
+                                    <div wire:key="tax-rate-{{ $rate }}"
+                                         class="flex items-center justify-between gap-4 rounded-lg border border-zinc-200 py-1 pl-3 pr-1 dark:border-zinc-600">
+                                        <span class="tabular-nums">{{ \App\Support\Budget\TaxBudgetAdder::formatRate((float) $rate) }}</span>
+                                        <flux:button size="sm" variant="subtle" icon="trash" wire:click="removeTaxRate({{ $index }})"
+                                                     :tooltip="__('settings.tax-rates.remove')"/>
+                                    </div>
+                                @empty
+                                    <flux:text variant="subtle">{{ __('settings.tax-rates.empty') }}</flux:text>
+                                @endforelse
+                                <div class="flex items-start gap-2">
+                                    <flux:input.group>
+                                        <flux:input type="number" step="0.01" min="0.01" max="99.99" wire:model="newTaxRate"
+                                                    wire:keydown.enter.prevent="addTaxRate"
+                                                    :aria-label="__('settings.tax-rates.new')" :placeholder="__('settings.tax-rates.new')"/>
+                                        <flux:input.group.suffix>%</flux:input.group.suffix>
+                                    </flux:input.group>
+                                    <flux:button icon="plus" wire:click="addTaxRate">{{ __('settings.tax-rates.add') }}</flux:button>
+                                </div>
+                            </div>
+                            <flux:error name="newTaxRate"/>
+                            <flux:error name="taxRates"/>
+                        </flux:field>
+                    </div>
+                @endif
+            </div>
             <flux:switch
                 wire:model="datev"
                 :label="__('settings.datev.label')"

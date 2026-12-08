@@ -4,6 +4,7 @@ use App\Models\LegalBasis;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Budget\TaxBudgetAdder;
 use Flux\Flux;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -34,6 +35,17 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
     public string $committeesData = '';
 
     public bool $taxActive = false;
+
+    /**
+     * Template rates (percent) the "Umsatzsteuer-Titel hinzufügen" action creates budgets for
+     * (tax.rates, OP#673). Changing them never touches existing tax budgets.
+     *
+     * @var list<int|float>
+     */
+    public array $taxRates = [];
+
+    /** The rate typed into the add field of the tax rate list. */
+    public string $newTaxRate = '';
 
     /** Percent of Plan past which a title's Gebucht/Beschlossen is flagged yellow (budget.utilization.*). */
     public int $utilizationWarning = 100;
@@ -72,6 +84,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         $this->committeeMode = (string) Setting::get('user.committees.mode', 'filter');
         $this->committeesData = implode("\n", Setting::get('user.committees.data', []) ?? []);
         $this->taxActive = (bool) Setting::get('tax.active');
+        $this->taxRates = $this->storableRates(Setting::get('tax.rates') ?? []);
         $this->utilizationWarning = (int) Setting::get('budget.utilization.warning_percent');
         $this->utilizationCritical = (int) Setting::get('budget.utilization.critical_percent');
         $this->utilizationExpense = (bool) Setting::get('budget.utilization.expense');
@@ -89,6 +102,39 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
                 'placeholder' => $basis->placeholder,
                 'is_active' => $basis->is_active,
             ])
+            ->all();
+    }
+
+    public function addTaxRate(): void
+    {
+        $this->validateOnly('newTaxRate', [
+            'newTaxRate' => ['required', 'numeric', 'gt:0', 'lt:100', 'decimal:0,2', function (string $attribute, mixed $value, Closure $fail): void {
+                if (in_array(round((float) $value, 2), array_map(floatval(...), $this->taxRates), true)) {
+                    $fail(__('settings.tax-rates.duplicate'));
+                }
+            }],
+        ]);
+
+        $this->taxRates = $this->storableRates([...$this->taxRates, $this->newTaxRate]);
+        $this->newTaxRate = '';
+    }
+
+    public function removeTaxRate(int $index): void
+    {
+        unset($this->taxRates[$index]);
+        $this->taxRates = array_values($this->taxRates);
+    }
+
+    /**
+     * Clean, sorted rates; whole numbers as int, so the stored JSON reads [7, 19], not [7.0, 19.0].
+     *
+     * @param  iterable<int|float|string>  $rates
+     * @return list<int|float>
+     */
+    private function storableRates(iterable $rates): array
+    {
+        return TaxBudgetAdder::normalizeRates($rates)
+            ->map(fn (float $rate): int|float => floor($rate) === $rate ? (int) $rate : $rate)
             ->all();
     }
 
@@ -166,6 +212,8 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
             'committeeMode' => ['required', Rule::in(['filter', 'all', 'raw'])],
             'committeesData' => ['nullable', 'string'],
             'taxActive' => ['boolean'],
+            'taxRates' => ['array'],
+            'taxRates.*' => ['numeric', 'gt:0', 'lt:100'],
             // 100 <= warning < critical: a warning below the plan would flag titles still within it
             'utilizationWarning' => ['required', 'integer', 'min:100'],
             'utilizationCritical' => ['required', 'integer', 'gt:utilizationWarning'],
@@ -193,6 +241,17 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'newTaxRate' => __('settings.tax-rates.attribute'),
+            'taxRates.*' => __('settings.tax-rates.attribute'),
+        ];
+    }
+
     public function save(): void
     {
         $this->authorize('update-app-configuration', User::class);
@@ -208,6 +267,7 @@ new #[Layout('layout.app', ['size' => 'sm'])] class extends Component
         Setting::set('user.committees.mode', $this->committeeMode);
         Setting::set('user.committees.data', $this->committeeList());
         Setting::set('tax.active', $this->taxActive);
+        Setting::set('tax.rates', $this->storableRates($this->taxRates));
         Setting::set('budget.utilization.warning_percent', $this->utilizationWarning);
         Setting::set('budget.utilization.critical_percent', $this->utilizationCritical);
         Setting::set('budget.utilization.expense', $this->utilizationExpense);

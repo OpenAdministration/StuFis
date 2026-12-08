@@ -387,7 +387,7 @@ class BookingHandler extends Renderer
                   // same group, so every reader of this page may use it.
                   if (Setting::get('datev', false)) { ?>
                 <a class="btn btn-primary"
-                   href="<?php echo route('datev.export', ['hhpId' => $hhp_id]); ?>"
+                   href="<?php echo route('datev.export', ['planId' => $hhp_id]); ?>"
                    title="Buchungen dieses Haushaltsjahres als DATEV-Export">
                     <i class="fa fa-fw fa-download"></i> DATEV Export
                 </a>

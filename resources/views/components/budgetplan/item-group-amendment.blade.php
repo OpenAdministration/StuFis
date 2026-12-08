@@ -12,6 +12,10 @@
     /** position in the sibling list, for the move actions */
     'siblingIndex' => 0,
     'siblingCount' => 1,
+    /** ids of the tax budgets (own icon, OP#673) */
+    'taxBudgetIds' => [],
+    /** tax budgets and the groups above them: no conversion (OP#673) */
+    'taxProtectedIds' => [],
 ])
 
 @php
@@ -24,6 +28,8 @@
     // so a modify that only touches e.g. `value` doesn't also ring-highlight an untouched `name`.
     $nameChange = $isModified ? $change->fieldChange('name') : null;
     $valueChange = $isModified ? $change->fieldChange('value') : null;
+    $isTaxBudget = in_array($item->id, $taxBudgetIds, true);
+    $isTaxProtected = in_array($item->id, $taxProtectedIds, true);
 @endphp
 
 {{--
@@ -48,7 +54,9 @@
         ])>
         <div wire:sort:handle @class(["cursor-grab flex items-center justify-end", "my-2"])>
             <x-fas-grip-vertical class="fill-zinc-400 h-5 w-5"/>
-            @if($item->isMount())
+            @if($isTaxBudget)
+                <flux:icon.receipt-percent variant="solid" class="text-zinc-900 size-5 ml-3" :title="__('budget-plan.edit.tax-budget')"/>
+            @elseif($item->isMount())
                 <x-fas-link class="fill-indigo-500 w-5 h-5 ml-3"/>
             @elseif($item->is_group)
                 <x-fas-wallet class="fill-zinc-600 w-5 h-5 ml-3"/>
@@ -147,7 +155,12 @@
                             </div>
                         @endif
                         <flux:menu.submenu :heading="__('budget-plan.edit.transform')" icon="arrows-right-left">
-                            @if($isAdded)
+                            @if($isTaxProtected)
+                                <x-budgetplan.tax-locked-item :label="$item->is_group ? __('budget-plan.edit.to-budget') : __('budget-plan.edit.to-group')"/>
+                                @unless($item->is_group)
+                                    <x-budgetplan.tax-locked-item :label="__('budget-plan.edit.to-mount')"/>
+                                @endunless
+                            @elseif($isAdded)
                                 {{-- OP#596: this amendment's own additions convert like in ⚡plan-edit --}}
                                 @if($item->isMount())
                                     <flux:menu.item wire:click="convertToBudget({{ $item->id }})">{{ __('budget-plan.edit.to-budget') }}</flux:menu.item>
@@ -235,6 +248,8 @@
                     :last-item="[...$lastItem, $loop->last]"
                     :sibling-index="$loop->index"
                     :sibling-count="$loop->count"
+                    :tax-budget-ids="$taxBudgetIds"
+                    :tax-protected-ids="$taxProtectedIds"
                 />
             @endforeach
         </div>

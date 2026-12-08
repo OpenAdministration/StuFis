@@ -7,11 +7,11 @@ use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\Models\Legacy\BankAccount;
 use App\Models\Setting;
-use App\Models\TaxBudget;
 use App\Rules\MoneyRule;
 use App\Rules\UniqueTitleNumberRule;
-use App\Support\Budget\OpeningBalance;
 use App\Support\Budget\TitleNumberer;
+use App\Support\Budget\OpeningBalance;
+use App\Support\Budget\TaxBudgetAdder;
 use App\Support\Money\SignedMoney;
 use Cknow\Money\Money;
 use Flux\Flux;
@@ -151,6 +151,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // compute every item's effective value once, bottom-up (memoized), instead of
         // re-summing each subtree at every level during render
         $values = $this->computeValues($all);
+        [$tax_budget_ids, $tax_protected_ids] = $all->taxIds();
 
         $roots = $all->whereNull('parent_id');
         $rootsFor = fn (BudgetType $type) => $roots
@@ -182,6 +183,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'planned_result' => $planned_result = $estimate->add($in_total)->subtract($out_total),
             'planned_result_text' => SignedMoney::format($planned_result),
             'values' => $values,
+            'tax_budget_ids' => $tax_budget_ids,
+            'tax_protected_ids' => $tax_protected_ids,
             'root_items' => [
                 'in' => $rootsFor(BudgetType::INCOME),
                 'out' => $rootsFor(BudgetType::EXPENSE),
@@ -372,11 +375,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Add the Umsatzsteuer (VAT) group and one title per configured tax rate to this plan, then
      * refresh the tree. Idempotent — re-running only adds what is missing. Gated by the global
-     * tax.active setting and the plan-update policy.
+     * tax.active setting and the plan-update policy. The button sits on both tabs, but the titles
+     * are expenses, so the editor switches to that tab to show them (OP#673).
      */
-    public function addTaxTitles(): void
+    public function addTaxBudgets(): void
     {
-        $this->editablePlan();
+        $plan = $this->editablePlan();
 
         if (! Setting::get('tax.active', false)) {
             Flux::toast(__('budget-plan.edit.tax-inactive'), variant: 'warning');
@@ -384,10 +388,11 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             return;
         }
 
-        $added = TaxBudget::addToPlan($this->plan_id);
+        $added = resolve(TaxBudgetAdder::class)->add($plan);
 
         $this->loadItems();
         $this->refresh();
+        $this->tab = BudgetType::EXPENSE->slug();
 
         Flux::toast(
             $added > 0
@@ -481,7 +486,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function convertToGroup(int $item_id): void
     {
-        $item = $this->editableItem($item_id);
+        $item = $this->unprotectedItem($item_id);
         if ($item->is_group) {
             return;
         }
@@ -502,7 +507,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function convertToBudget(int $item_id): void
     {
-        $item = $this->editableItem($item_id);
+        $item = $this->unprotectedItem($item_id);
 
         // un-mount: a mount becomes a plain budget line again
         if ($item->isMount()) {
@@ -521,7 +526,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function copyItem(int $item_id): void
     {
-        $item = $this->editableItem($item_id);
+        $item = $this->unprotectedItem($item_id);
         $this->copyTree($item, $item->parent_id, $item->budget_type, copyValues: true, nameSuffix: ' - '.__('budget-plan.edit.copy-suffix'));
         $this->loadItems();
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
@@ -533,7 +538,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public function copyInverse(int $item_id): void
     {
-        $item = $this->editableItem($item_id);
+        $item = $this->unprotectedItem($item_id);
         if ($item->parent_id !== null) {
             return;
         }
@@ -619,6 +624,18 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->editablePlan();
 
         return BudgetItem::where('budget_plan_id', $this->plan_id)->findOrFail($item_id);
+    }
+
+    /**
+     * An item that may be converted or copied: never a tax budget or a group holding one (OP#673).
+     * The row menus disable those actions; this refuses a crafted call.
+     */
+    private function unprotectedItem(int $item_id): BudgetItem
+    {
+        $item = $this->editableItem($item_id);
+        abort_if($item->containsTaxBudget(), 403);
+
+        return $item;
     }
 
     public function refresh(): void

@@ -415,27 +415,6 @@ $pathConfig = [
                                 ],
                             ],
                         ],
-                        [
-                            'path' => 'hhp',
-                            'type' => 'path',
-                            'controller' => 'rest',
-                            'children' => [
-                                [
-                                    'path' => 'add-tax-budgets',
-                                    'type' => 'path',
-                                    'action' => 'add-tax-budgets',
-                                    // the legacy HHP page's button; the budget plan editor has its own
-                                    'groups' => 'admin',
-                                    'children' => [
-                                        [
-                                            'path' => '\d+',
-                                            'type' => 'pattern',
-                                            'param' => 'hhp-id',
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
                     ],
                 ],
                 [

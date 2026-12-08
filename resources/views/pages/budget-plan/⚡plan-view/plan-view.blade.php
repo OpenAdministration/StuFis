@@ -99,7 +99,7 @@
                         </flux:menu.item>
                         @if(\App\Models\Setting::get('datev', false))
                             @can('download', \App\Exports\Datev\DatevExport::class)
-                                <flux:menu.item icon="banknotes" :href="route('datev.export', ['hhpId' => $plan->id])">
+                                <flux:menu.item icon="banknotes" :href="route('datev.export', ['planId' => $plan->id])">
                                     {{ __('budget-plan.view.export.datev') }}
                                 </flux:menu.item>
                             @endcan
@@ -302,7 +302,7 @@
                                                     </thead>
                                                     <tbody class="divide-y divide-gray-200 bg-white">
                                                         @forelse($rows as $item)
-                                                            <x-budgetplan.amendment-row :item="$item"/>
+                                                            <x-budgetplan.amendment-row :item="$item" :tax-budget-ids="$tax_budget_ids"/>
                                                         @empty
                                                             <tr>
                                                                 <td colspan="6" class="px-3 py-4 text-sm italic text-gray-500">
@@ -491,7 +491,7 @@
                                         </thead>
                                         <tbody class="divide-y divide-gray-200 bg-white">
                                             @foreach($items[$budgetType->slug()] as $item)
-                                                <x-budgetplan.view-row :item="$item"/>
+                                                <x-budgetplan.view-row :item="$item" :tax-budget-ids="$tax_budget_ids"/>
                                             @endforeach
                                             {{-- every row above is x-show'd away when the search
                                                  matches nothing, which would otherwise leave a

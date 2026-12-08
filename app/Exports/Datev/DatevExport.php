@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 class DatevExport
 {
     public function __construct(
-        private readonly int $hhpId,
+        private readonly int $planId,
         private readonly Carbon $dateRangeStart,
         private readonly Carbon $dateRangeEnd,
         private readonly bool $exportPdfs = false,
@@ -27,7 +27,7 @@ class DatevExport
     ) {}
 
     /**
-     * Expenses that have at least one booking in the selected budget plan ($hhpId is a
+     * Expenses that have at least one booking in the selected budget plan ($planId is a
      * BudgetPlan id; booking.titel_id is a budget_item id), narrowed
      * to the chosen export period. Returns Expenses (not Bookings) so the export can
      * walk the full receipt/post/booking graph per expense easily
@@ -37,7 +37,7 @@ class DatevExport
         $query = Expense::query()
             ->whereHas(
                 'receipts.posts.bookings.budgetItem',
-                fn (Builder $query) => $query->where('budget_plan_id', $this->hhpId),
+                fn (Builder $query) => $query->where('budget_plan_id', $this->planId),
             );
 
         $start = $this->dateRangeStart->copy()->startOfDay();
