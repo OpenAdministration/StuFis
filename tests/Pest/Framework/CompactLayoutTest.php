@@ -55,12 +55,12 @@ it('keeps the breadcrumb trail on one line and shows only Home and the last two 
         ->getContent();
 
     // Home > Haushaltsplan > plan > amendment > edit: the two crumbs after Home are compact:hidden
-    preg_match_all('/data-flux-breadcrumbs-item/', $html, $items);
-    preg_match_all('/class="[^"]*compact:hidden[^"]*" data-flux-breadcrumbs-item/', $html, $hidden);
+    preg_match_all('/data-flux-breadcrumbs-item/', (string) $html, $items);
+    preg_match_all('/class="[^"]*compact:hidden[^"]*" data-flux-breadcrumbs-item/', (string) $html, $hidden);
     expect(count($items[0]))->toBe(5)
         ->and(count($hidden[0]))->toBe(2)
         // every text crumb is a single, truncated line with the full text as tooltip
-        ->and(substr_count($html, '<span class="block max-w-48 truncate" title="'))->toBe(4);
+        ->and(substr_count((string) $html, '<span class="block max-w-48 truncate" title="'))->toBe(4);
 });
 
 it('scrolls both budget editors sideways below 48rem instead of squeezing their inputs', function (): void {
@@ -105,9 +105,9 @@ it('lets the Nachtrag editor\'s step buttons shrink and wrap instead of overflow
         ->assertOk()
         ->getContent();
 
-    expect(substr_count($html, '<span class="flex min-w-0 flex-col whitespace-normal">'))->toBe(2)
+    expect(substr_count((string) $html, '<span class="flex min-w-0 flex-col whitespace-normal">'))->toBe(2)
         // labels never wrap; on compact the connector goes and step 2 shows its short hint
-        ->and(substr_count($html, '<span class="whitespace-nowrap text-sm font-medium text-zinc-800">'))->toBe(2)
+        ->and(substr_count((string) $html, '<span class="whitespace-nowrap text-sm font-medium text-zinc-800">'))->toBe(2)
         ->and($html)->toContain('h-0.5 min-w-8 flex-1 compact:hidden')
         ->and($html)->toContain('>'.__('budget-plan.amendment.step.reasons-progress-short', ['done' => 0, 'total' => 0]).'</span>')
         ->and($html)->toMatch('/<button[^>]*class="[^"]*min-w-0[^"]*"[^>]*wire:click="goToStep\(2\)"/');

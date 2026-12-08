@@ -38,7 +38,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     #[Computed]
     public function years(): Collection
     {
-        return FiscalYear::with('budgetPlans.amendments')->orderByDesc('start_date')->get();
+        return FiscalYear::with('budgetPlans.amendments')->latest('start_date')->get();
     }
 
     /** @return Collection<int, BudgetPlan> */

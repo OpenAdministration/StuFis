@@ -110,7 +110,7 @@ it('cloaks only the bodies of sections that start collapsed', function (): void 
     $html = $this->get(route('budget-plan.index'))->assertOk()->getContent();
 
     $sectionOf = function (FiscalYear $year) use ($html): string {
-        preg_match("/planListSection\\('year-{$year->id}'.*?<\\/section>/s", $html, $match);
+        preg_match("/planListSection\\('year-{$year->id}'.*?<\\/section>/s", (string) $html, $match);
 
         return $match[0] ?? '';
     };

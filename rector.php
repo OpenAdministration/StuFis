@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\CodeQuality\Rector\FuncCall\CompactToVariablesRector;
+use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
@@ -61,4 +62,8 @@ return RectorConfig::configure()
         ClosureReturnTypeRector::class => [__DIR__.'/tests/Pest/Accounting/FintsStatementResumeTest.php'],
         // Picks Pest\Mixins\Expectation for expect(), but Pest returns Pest\Expectation.
         AddArrowFunctionReturnTypeRector::class => [__DIR__.'/tests/Pest/BudgetPlan/BudgetPlanEditActionsTest.php'],
+        // Pest binds dataset and hook closures to the test case; a first-class callable such as
+        // budgetManager(...) is created from a function and cannot be rebound ("Cannot rebind
+        // scope of closure created from function"), so `fn () => budgetManager()` has to stay.
+        ArrowFunctionDelegatingCallToFirstClassCallableRector::class => [__DIR__.'/tests'],
     ]);
