@@ -12,5 +12,5 @@
     @endisset
 
     <iframe srcdoc="{!! htmlspecialchars($content) !!}"
-            width="100%" height="100%" id="legacy-iframe"></iframe>
+            width="100%" class="min-h-0 flex-1" id="legacy-iframe"></iframe>
 </x-layout::app>

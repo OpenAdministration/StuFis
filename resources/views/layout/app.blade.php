@@ -296,7 +296,9 @@
         @endisset
 
         <div class="relative z-0 flex flex-1 overflow-hidden">
-            <main {{ $attributes->merge(['class' => "relative z-0 flex-1 overflow-y-auto focus:outline-hidden"]) }}>
+            {{-- flush pages are a full-height iframe: as a flex column the iframe (flex-1) takes only
+                 the room the message banner leaves, so main never overflows into a second scrollbar --}}
+            <main {{ $attributes->merge(['class' => 'relative z-0 flex-1 overflow-y-auto focus:outline-hidden'.($flush ? ' flex flex-col' : '')]) }}>
                 <livewire:message/>
                 <!-- Start main area-->
                 @if ($flush)
