@@ -90,7 +90,7 @@ it('lets only the claimant, their organisation or finance submit a draft expense
 
     expect($handler->state_change_possible('wip'))->toBe($allowed);
 })->with([
-    'claimant' => [budgetManager(...), true],
-    'finance (belege)' => [cashOfficer(...), true],
-    'unrelated user' => [user(...), false],
+    'claimant' => [fn () => budgetManager(), true],
+    'finance (belege)' => [fn () => cashOfficer(), true],
+    'unrelated user' => [fn () => user(), false],
 ]);
