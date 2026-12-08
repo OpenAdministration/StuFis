@@ -14,9 +14,9 @@ use Illuminate\Database\Eloquent\Builder;
  *  - first-of-type root → the budget type's seed prefix + "1" (E1 / A1)
  *
  * The result is only a suggestion; the user may override it in the input. Resolve via
- * the container (app(TitleNumberer::class)) so it can be swapped/faked in tests.
+ * the container (app(BudgetNumberer::class)) so it can be swapped/faked in tests.
  */
-class TitleNumberer
+class BudgetNumberer
 {
     private const string SEPARATOR = '.';
 

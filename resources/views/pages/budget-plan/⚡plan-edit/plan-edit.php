@@ -8,8 +8,8 @@ use App\Models\FiscalYear;
 use App\Models\Legacy\BankAccount;
 use App\Models\Setting;
 use App\Rules\MoneyRule;
-use App\Rules\UniqueTitleNumberRule;
-use App\Support\Budget\TitleNumberer;
+use App\Rules\UniqueBudgetNumberRule;
+use App\Support\Budget\BudgetNumberer;
 use App\Support\Budget\OpeningBalance;
 use App\Support\Budget\TaxBudgetAdder;
 use App\Support\Money\SignedMoney;
@@ -261,7 +261,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             if ($item_prop === 'short_name') {
                 $this->resetErrorBag("items.{$property}");
                 // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
-                Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueTitleNumberRule($item->budgetPlan, $item->id)]])->validate();
+                Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueBudgetNumberRule($item->budgetPlan, $item->id)]])->validate();
             }
             $item->update([$item_prop => $value]);
             if ($item_prop === 'value') {
@@ -480,7 +480,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /** Fill the new item's Titelnummer (short_name) from the surrounding numbering. */
     private function autoNumber(BudgetItem $item): void
     {
-        $item->short_name = resolve(TitleNumberer::class)->next($item);
+        $item->short_name = resolve(BudgetNumberer::class)->next($item);
         $item->save();
     }
 

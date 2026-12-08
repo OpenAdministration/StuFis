@@ -7,8 +7,8 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
 use App\Models\Setting;
-use App\Rules\UniqueTitleNumberRule;
-use App\Support\Budget\TitleNumberer;
+use App\Rules\UniqueBudgetNumberRule;
+use App\Support\Budget\BudgetNumberer;
 use App\Support\Budget\TaxBudgetAdder;
 use App\Support\Editor\EditorHtml;
 use App\Support\Money\DefaultMoneyFormater;
@@ -469,7 +469,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         if ($prop === 'short_name') {
             $this->resetErrorBag("items.{$property}");
             // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
-            Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueTitleNumberRule($this->amendment(), (int) $itemId)]])->validate();
+            Validator::make(Arr::undot(["items.{$property}" => $value]), ["items.{$property}" => [new UniqueBudgetNumberRule($this->amendment(), (int) $itemId)]])->validate();
         }
 
         $this->setField((int) $itemId, $prop, $value);
@@ -697,7 +697,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'position' => $pos + 1,
             'value' => $value ?? Money::EUR(0),
         ]);
-        $newItem->short_name = resolve(TitleNumberer::class)->next($newItem);
+        $newItem->short_name = resolve(BudgetNumberer::class)->next($newItem);
         $newItem->save();
 
         BudgetItemChange::create([

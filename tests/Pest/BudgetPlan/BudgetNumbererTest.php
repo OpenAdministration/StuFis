@@ -4,14 +4,14 @@ use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\States\BudgetPlan\Draft;
-use App\Support\Budget\TitleNumberer;
+use App\Support\Budget\BudgetNumberer;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
 uses(DatabaseTransactions::class);
 
-function numberer(): TitleNumberer
+function numberer(): BudgetNumberer
 {
-    return resolve(TitleNumberer::class);
+    return resolve(BudgetNumberer::class);
 }
 
 function emptyPlan(): BudgetPlan

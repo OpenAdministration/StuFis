@@ -721,7 +721,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Get budget title options based on the project creation date
      */
-    protected function getBudgetTitleOptions(): Illuminate\Database\Eloquent\Collection
+    protected function getBudgetOptions(): Illuminate\Database\Eloquent\Collection
     {
         $plan = BudgetPlan::findOrFail($this->budget_plan_id);
 
@@ -746,7 +746,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
         $rechtsgrundlagen = $this->getRechtsgrundlagenOptions();
         $state = $this->getState();
-        $budgetItems = $this->getBudgetTitleOptions();
+        $budgetItems = $this->getBudgetOptions();
         // Newest plan first: the plan a user is picking is almost always the current
         // or an upcoming one, so it belongs at the top of the listbox rather than
         // behind years of finished plans. Amendments and Declined plans are not offered

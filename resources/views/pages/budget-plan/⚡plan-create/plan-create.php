@@ -5,8 +5,8 @@ use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\Models\FiscalYear;
 use App\States\BudgetPlan\Draft;
+use App\Support\Budget\BudgetNumberer;
 use App\Support\Budget\BudgetPlanCloner;
-use App\Support\Budget\TitleNumberer;
 use Flux\Flux;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -99,7 +99,7 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         $this->redirect(route('fiscal-year.create'), navigate: true);
     }
 
-    public function save(TitleNumberer $numberer, BudgetPlanCloner $cloner): void
+    public function save(BudgetNumberer $numberer, BudgetPlanCloner $cloner): void
     {
         Gate::authorize('create', BudgetPlan::class);
         $this->validate();
@@ -168,7 +168,7 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
      * Seed each side with an empty group holding one budget line; Titelnummern (E1 / A1, then
      * E1.1 / A1.1) are derived the same way as in the editor.
      */
-    private function seedBlankTemplate(BudgetPlan $plan, TitleNumberer $numberer): void
+    private function seedBlankTemplate(BudgetPlan $plan, BudgetNumberer $numberer): void
     {
         foreach (BudgetType::cases() as $type) {
             $group = $this->numbered($numberer, $plan->budgetItems()->make([
@@ -186,7 +186,7 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         }
     }
 
-    private function numbered(TitleNumberer $numberer, BudgetItem $item): BudgetItem
+    private function numbered(BudgetNumberer $numberer, BudgetItem $item): BudgetItem
     {
         $item->save();
         $item->short_name = $numberer->next($item);

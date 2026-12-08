@@ -13,7 +13,7 @@ use Illuminate\Translation\PotentiallyTranslatedString;
  * amendment also not by its base plan's items, which its additions are merged into on apply
  * (OP#584). A blank Titelnummer never counts as taken (mirrors BudgetPlanItemRule).
  */
-class UniqueTitleNumberRule implements ValidationRule
+class UniqueBudgetNumberRule implements ValidationRule
 {
     public function __construct(private readonly BudgetPlan $plan, private readonly ?int $ignoreItemId = null) {}
 
