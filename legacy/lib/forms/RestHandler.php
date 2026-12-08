@@ -25,7 +25,6 @@ use App\Models\Legacy\LegacyBudgetPlan;
 use App\Models\Setting;
 use App\Models\TaxBudget;
 use booking\BookingTableManager;
-use booking\HHPHandler;
 use Exception;
 use forms\chat\ChatHandler;
 use forms\projekte\auslagen\AuslagenHandler2;
@@ -73,9 +72,6 @@ class RestHandler extends EscFunc
                 break;
             case 'save-new-kasse-entry':
                 $this->saveNewKasseEntry();
-                break;
-            case 'save-hhp-import':
-                $this->saveHhpImport($routeInfo);
                 break;
             case 'add-tax-budgets':
                 $this->saveTaxBudgets($routeInfo);
@@ -1167,42 +1163,6 @@ class RestHandler extends EscFunc
                     );
                 }
             }
-        }
-    }
-
-    private function saveHhpImport($routeInfo): void
-    {
-        $hhpHandler = new HHPHandler($routeInfo);
-        $db = DBConnector::getInstance();
-        $db->dbBegin();
-        $res = $hhpHandler->saveNewHHP();
-        if ($res === true) {
-            $res = $db->dbCommit();
-        }
-        if ($res === true) {
-            JsonController::print_json(
-                [
-                    'success' => true,
-                    'status' => '200',
-                    'msg' => 'Erfolgreich gespeichert',
-                    'type' => 'modal',
-                    'subtype' => 'server-success',
-                    'reload' => 1000,
-                    'headline' => 'Daten gespeichert',
-                    'redirect' => URIBASE.'hhp',
-                ]
-            );
-        } else {
-            JsonController::print_json(
-                [
-                    'success' => false,
-                    'status' => '500',
-                    'msg' => 'Ein Fehler ist aufgetreten',
-                    'type' => 'modal',
-                    'subtype' => 'server-error',
-                    'headline' => 'Daten nicht gespeichert',
-                ]
-            );
         }
     }
 

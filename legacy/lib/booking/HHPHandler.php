@@ -56,9 +56,6 @@ class HHPHandler extends Renderer
             case 'view-titel':
                 $this->renderTitelDetails();
                 break;
-            case 'save':
-                $this->saveNewHHP();
-                break;
             default:
                 throw new LegacyDieException(500, "Action in HHP '{$this->routeInfo['action']}' not known");
                 break;
@@ -153,82 +150,6 @@ class HHPHandler extends Renderer
         $von = date_create($hhp['von'])->format('Y-m');
         $bis = date_create($hhp['bis'])->format('Y-m');
         $csvBuilder->echoCSV(date_create()->format('Y-m-d').'-HHA-'.$von.'-bis-'.$bis);
-    }
-
-    public function saveNewHHP(): bool
-    {
-        // The legacy budget tables are now read-only views over the new budget_plan structure;
-        // creating/importing a Haushaltsplan happens in the new budget plan module instead.
-        throw new LegacyDieException(410, 'Die Haushaltsplan-Erstellung erfolgt jetzt im neuen Haushaltsplan-Modul.');
-        [$groups, $titels, $newHHPid] = $this->reverseCSV($_POST['importCSV']);
-        $dateStart = date_create($_POST['date_start'])->format('Y-m-d');
-        $db = DBConnector::getInstance();
-
-        $db->dbInsert('haushaltsplan', [
-            'id' => $newHHPid,
-            'von' => $dateStart,
-            'state' => 'final',
-        ]);
-
-        $db->dbUpdate('haushaltsplan', [
-            'id' => $newHHPid - 1,
-            'state' => 'final',
-        ], [
-            'bis' => date_create($dateStart.' -1 day')->format('Y-m-d'),
-        ]);
-
-        foreach ($groups as $groupNr => $group) {
-            $groupDBnr = $db->dbInsert('haushaltsgruppen', $group);
-            $titelInGroup = $titels[$groupNr];
-            foreach ($titelInGroup as $titel) {
-                $titel['hhpgruppen_id'] = $groupDBnr;
-                $db->dbInsert('haushaltstitel', $titel);
-            }
-        }
-
-        return true;
-    }
-
-    public function reverseCSV($csvString): array
-    {
-        $hhpIds = array_keys($this->hhps);
-        $newHHPid = max([...$hhpIds, 0]) + 1;
-        $rows = explode(PHP_EOL, $csvString);
-        $rows = array_slice($rows, 1); // throw away header
-        $activeGroupId = '';
-        $groups = [];
-        $titel = [];
-        foreach ($rows as $row_nr => $row) {
-            $cells = explode(';', str_replace('"', '', $row));
-            // new group
-            if (! empty($cells[0])) {
-                $groupString = $cells[0];
-                if (! str_contains($groupString, ' ')) {
-                    \Illuminate\Log\log('CSV Import - wrong group format in Line '.($row_nr + 1));
-                }
-                [$activeGroupId, $groupName] = explode(' ', $groupString, 2);
-                $groupType = explode('.', $activeGroupId)[0] === '1' ? 0 /* Einnahme */ : 1 /* Ausgabe */;
-                $groups[$activeGroupId] = [
-                    'hhp_id' => $newHHPid,
-                    'gruppen_name' => $groupName,
-                    'type' => $groupType,
-                ];
-            } else {
-                if (empty($cells[1])) {
-                    // group sum here, trash this info
-                    continue;
-                }
-                $titelnr = $cells[1];
-                $titel[$activeGroupId][] = [
-                    // hhpgruppen_id not available here, set later
-                    'titel_nr' => $titelnr,
-                    'titel_name' => $cells[2],
-                    'value' => (int) $cells[3],
-                ];
-            }
-        }
-
-        return [$groups, $titel, $newHHPid];
     }
 
     public function renderHaushaltsplan(): void

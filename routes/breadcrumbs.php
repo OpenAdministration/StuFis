@@ -165,9 +165,9 @@ Breadcrumbs::for('legacy.hhp', static function (BreadcrumbTrail $trail): void {
     $trail->push(__('general.breadcrumb.budget-plan'), route('legacy.hhp'));
 });
 
-// Home > HHP > Datev-Export
+// Home > Haushaltspläne > Datev-Export
 Breadcrumbs::for('datev.export', static function (BreadcrumbTrail $trail): void {
-    $trail->parent('legacy.hhp');
+    $trail->parent('budget-plan.index');
     $trail->push(__('general.breadcrumb.datev-export'), route('datev.export'));
 });
 

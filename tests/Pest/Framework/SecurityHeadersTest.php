@@ -22,4 +22,4 @@ it('forbids cross-origin framing in the strict and the legacy CSP', function (st
 
     expect($this->get($url)->headers->get('Content-Security-Policy'))
         ->toContain("frame-ancestors 'self'");
-})->with(['strict' => '/plan', 'legacy' => '/hhp']);
+})->with(['strict' => '/plan', 'legacy' => '/konto']);

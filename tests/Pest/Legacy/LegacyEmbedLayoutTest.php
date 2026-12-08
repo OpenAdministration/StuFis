@@ -16,7 +16,7 @@ beforeEach(function (): void {
 
 it('lets the legacy iframe fill only the room the update banner leaves', function (): void {
     $this->withSession(['message' => ['text' => 'Neue Version', 'type' => 'update']])
-        ->get('/hhp')
+        ->get('/konto')
         ->assertOk()
         // the banner itself (VersionChangeNotification may swap in its own text)
         ->assertSeeHtml('bg-teal-100')

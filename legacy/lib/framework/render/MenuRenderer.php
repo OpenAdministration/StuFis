@@ -440,8 +440,12 @@ class MenuRenderer extends Renderer
                     return $str;
                 },
                 function ($hhpId, $titelId, $titelName, $titelNr) {
-                    return "<a title='$titelName' href='".URIBASE."/hhp/$hhpId/titel/$titelId' >HP$hhpId - ".
-                        "$titelNr<i class='fa fa-fw fa-info' ></i></a>";
+                    // the modern Titel view: ids are shared with budget_plan/budget_item, and the
+                    // legacy HHP pages are admins only
+                    $href = htmlspecialchars(route('budget-plan.item.view', ['plan_id' => $hhpId, 'item_id' => $titelId]));
+
+                    return "<a title='".htmlspecialchars((string) $titelName)."' href='$href' >HP$hhpId - ".
+                        htmlspecialchars((string) $titelNr)."<i class='fa fa-fw fa-info' ></i></a>";
                 },
                 function ($value) use ($obj) {
                     return $obj->moneyEscapeFunction($value);

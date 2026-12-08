@@ -242,6 +242,9 @@ $pathConfig = [
             'controller' => 'hhp',
             'action' => 'pick-hhp',
             'navigation' => 'hhp',
+            // the legacy HHP pages are superseded by the budget plan module: admins only (inherited
+            // by every child route)
+            'groups' => 'admin',
             'load' => [],
             'children' => [
                 [
@@ -418,16 +421,11 @@ $pathConfig = [
                             'controller' => 'rest',
                             'children' => [
                                 [
-                                    'path' => 'save-import',
-                                    'type' => 'path',
-                                    'action' => 'save-hhp-import',
-                                    'groups' => 'ref-finanzen-hv',
-                                ],
-                                [
                                     'path' => 'add-tax-budgets',
                                     'type' => 'path',
                                     'action' => 'add-tax-budgets',
-                                    'groups' => 'ref-finanzen-hv',
+                                    // the legacy HHP page's button; the budget plan editor has its own
+                                    'groups' => 'admin',
                                     'children' => [
                                         [
                                             'path' => '\d+',
@@ -562,6 +560,8 @@ $pathConfig = [
                     'path' => 'hhp',
                     'type' => 'path',
                     'controller' => 'hhp',
+                    // export of the legacy HHP pages: admins only, like the pages themselves
+                    'groups' => 'admin',
                     'children' => [
                         [
                             'path' => '([0-9]*)',
