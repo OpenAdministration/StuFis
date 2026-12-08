@@ -48,8 +48,9 @@
         </tr>
         @foreach($items as $item)
             <tr>
-                <td>{{ $item->short_name }}</td>
-                <td>{!! str_repeat('&nbsp;&nbsp;&nbsp;', $item->depth) !!}@if($item->is_group)<b>{{ $item->name }}</b>@else{{ $item->name }}@endif</td>
+                {{-- data-type="s": user-written names are text, never formulas, even if they start with "=" (OP#665) --}}
+                <td data-type="s">{{ $item->short_name }}</td>
+                <td data-type="s">{!! str_repeat('&nbsp;&nbsp;&nbsp;', $item->depth) !!}@if($item->is_group)<b>{{ $item->name }}</b>@else{{ $item->name }}@endif</td>
                 <td align="right">@if($item->is_group)<b>{{ $decimal($item->planned) }}</b>@else{{ $decimal($item->planned) }}@endif</td>
                 <td align="right">@if($item->is_group)<b>{{ $decimal($item->booked) }}</b>@else{{ $decimal($item->booked) }}@endif</td>
                 <td align="right">@if($item->is_group)<b>{{ $decimal($item->committed) }}</b>@else{{ $decimal($item->committed) }}@endif</td>
