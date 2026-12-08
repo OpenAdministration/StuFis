@@ -40,6 +40,9 @@ it('keeps every tag and attribute the flux editor can produce', function (string
     'ordered list' => '<ol><li><p>eins</p></li></ol>',
     'headings' => '<h1>1</h1><h2>2</h2><h3>3</h3><h4>4</h4><h5>5</h5><h6>6</h6>',
     'text align' => '<p style="text-align: center">mittig</p>',
+    'aligned heading' => '<h2 style="text-align: right">rechts</h2>',
+    'nested marks' => '<p><strong><em><u>alles</u></em></strong> und <a target="_blank" rel="noopener noreferrer nofollow" href="https://example.org"><strong>fetter Link</strong></a></p>',
+    'list with formatting' => '<ul><li><p><strong>eins</strong></p><ol><li><p><mark>a</mark></p></li></ol></li></ul>',
     'escaped text' => '<p>a &lt; b &amp; c</p>',
 ]);
 
