@@ -7,6 +7,14 @@
 * Weitere Härtungen aus einer Sicherheitsprüfung: Aktionen in den neuen Seiten prüfen die Berechtigung bei jedem Aufruf erneut, die alten Seiten sind gegen Anfragen von fremden Seiten (CSRF) abgesichert und geben Projekt- und Buchungsnamen sicher aus, und zusätzliche Sicherheits-Header verhindern u. a., dass StuFis in fremde Seiten eingebettet wird. Den Text einer TAN-Anforderung zeigt StuFis nur noch mit der Formatierung an, die FinTS dafür vorsieht.
 
 **Haushaltsplan:**
+* Haushaltspläne werden jetzt in einem neuen Haushaltsplan-Modul geführt, das die bisherigen HHP-Seiten ablöst. Bestehende Haushaltspläne werden beim Update automatisch übernommen; Buchungen, Projekte und Abrechnungen bleiben mit ihren Titeln verknüpft.
+* Ein Haushaltsplan durchläuft einen Freigabe-Workflow: Entwurf → Beschlossen → Genehmigt → Aktiv → Abgeschlossen (oder Abgelehnt). Gebucht wird auf den aktiven Plan.
+* Titel lassen sich in Titelgruppen bis zu drei Ebenen tief gliedern, auch Titel ohne Gruppe sind möglich. Titelnummern können automatisch vergeben werden.
+* Die Einnahmen- oder Ausgabenseite eines anderen Plans desselben Haushaltsjahres (z. B. eines Referats) lässt sich als eingebundener Titel übernehmen; seine Summen fließen in den Plan ein.
+* Ein neuer Plan kann als Kopie eines bestehenden angelegt werden.
+* Die Ansicht zeigt zu jedem Titel Plan, Gebucht und Beschlossen; Titelgruppen lassen sich einklappen. Jeder Titel hat eine Detailansicht mit den Reitern „Buchungen“ und „Projekte“, die zeigen, woraus sich Gebucht und Beschlossen zusammensetzen.
+* Ein Haushaltsplan lässt sich als Tabelle (xlsx/ods) exportieren. Die Übersicht zeigt auch Haushaltsjahre, zu denen es noch keinen Plan gibt.
+* Die Umsatzsteuer-Titel lassen sich wie bisher per Knopf anlegen, wenn die Umsatzsteuer in den Einstellungen aktiviert ist. Die Steuersätze (Standard 7 % und 19 %) sind jetzt einstellbar, und StuFiS meldet, wie viele Titel neu angelegt wurden.
 * Die Übersicht aller Haushaltspläne ist neu gestaltet: Jedes Haushaltsjahr ist ein auf- und zuklappbarer Abschnitt, die Pläne erscheinen als Karten, und die Nachträge eines Plans stehen in seiner Karte. Geöffnet sind zunächst das laufende und künftige Haushaltsjahre sowie Jahre mit einem aktiven Plan; Pläne ohne Haushaltsjahr stehen ganz oben. Welche Abschnitte du auf- oder zugeklappt hast, merkt sich der Browser für einige Stunden.
 * Über der Titelübersicht steht nun eine Suche nach Titelnummer und Titelname. Sie filtert die Anzeige unmittelbar beim Tippen, zeigt zu jedem Treffer die übergeordneten Titelgruppen mit an und findet auch Titel, die gerade eingeklappt sind. Die Suche steht in beiden Reitern („Einnahmen“ und „Ausgaben“) sowie in der Gesamtplan-Ansicht eines Nachtrags zur Verfügung; dort wird ein umbenannter Titel zusätzlich unter seinem bisherigen Namen gefunden.
 * Eine Titelgruppe lässt sich jetzt samt allen darunterliegenden Titeln in einem Schritt löschen, statt jeden Titel einzeln von unten nach oben entfernen zu müssen. Vor dem Löschen zeigt ein Dialog alle betroffenen Titel mit Titelnummer, Name und Betrag in ihrer Gliederung sowie die Summe der Planwerte. Wurde auf einen Titel im Zweig bereits gebucht oder ist er in einem Projektposten eingeplant, wird das Löschen abgelehnt und diese Titel werden benannt. In einem Nachtrag wird für jeden Titel des Zweigs eine eigene Streichung angelegt, die sich auch einzeln wieder zurücknehmen lässt.
@@ -41,6 +49,12 @@
 * Gesamtbegründung und Begründungen je Titel lassen sich jetzt formatieren (z. B. fett, Listen, Links) und werden in der Plan- und Titelansicht so angezeigt.
 * Titel, die ein Nachtrag neu hinzufügt, lassen sich wie im Haushaltsplan-Editor in eine Titelgruppe, zurück in einen Titel oder in einen eingebundenen Plan umwandeln. Bestehende Titel behalten ihre Art; die Menüeinträge sind dort ausgegraut und nennen den Grund.
 
+**Haushaltsjahre:**
+* Beim Bearbeiten eines Haushaltsjahres warnt StuFiS, wenn zum vorherigen oder nächsten Haushaltsjahr eine Lücke entsteht; speichern lässt es sich trotzdem.
+
+**Konten:**
+* Die Kürzel B, P und A sind für Konten nicht mehr wählbar, weil sie für Buchungen, Projekte und Abrechnungen stehen. In der Umsatzansicht erscheinen Buchungen jetzt als „B…“.
+
 **Haushaltstitel:**
 * In der Detailansicht eines Titels ist jetzt zu sehen, ob und durch welche Nachträge er geändert wird – jeweils mit Art der Änderung, Status des Nachtrags und der hinterlegten Begründung. Da mehrere Nachträge parallel in Arbeit sein dürfen, werden alle betroffenen gleichzeitig aufgeführt. Zusätzlich wird nun benannt, was der jeweilige Nachtrag mit dem Titel macht: jedes geänderte Feld mit Wert vorher und nachher, bei einer Streichung der bisherige Betrag, dazu das Datum, zu dem der Nachtrag wirksam wird.
 
@@ -55,6 +69,7 @@
 * Am Upload-Feld für Belege steht jetzt, welches Format (PDF) und welche Dateigröße erlaubt sind; der Datei-Dialog bietet nur noch PDFs an. Eine zu große oder falsche Datei wird schon beim Auswählen mit einer verständlichen Meldung abgelehnt, statt erst nach dem Hochladen eine technische Fehlerseite anzuzeigen. Sind mehrere Belege zusammen zu groß für ein Speichern, erscheint ebenfalls ein Hinweis, was zu tun ist. Eine zu große Datei an einem neuen Beleg wird nicht mehr stillschweigend weggelassen.
 
 **Betrieb der Instanz:**
+* Beim Update auf 4.5.0 werden die bisherigen Haushaltspläne in das neue Haushaltsplan-Modul überführt und die alten HHP-Tabellen durch Ansichten (Views) auf die neuen Daten ersetzt. Dieser Schritt lässt sich nicht automatisch rückgängig machen – vor dem Update eine Datenbanksicherung anlegen.
 * Während eines Updates zeigt StuFiS nun eine eigene Wartungsseite im gewohnten Design.
 * Die maximale Größe eines Belegs lässt sich in den Einstellungen („Maximale Größe eines Belegs in Abrechnungen“) je Instanz festlegen (Standard: 12 MB, höchstens 40 MB). Liegen die PHP-Einstellungen `upload_max_filesize` bzw. `post_max_size` der Instanz darunter, gelten diese. Die PHP-Einstellungen der Instanz (Upload-Grenzen 40 MB pro Datei und 100 MB pro Speichern-Aktion, 256 MB `memory_limit`, Härtung) liegen jetzt als `bin/php.ini.example` im Projekt; der neue Befehl `stufis-php-ini` installiert sie als `php.ini` im `fastcgi-ssl`-Ordner der Domain, und `stufis-setup` sowie `stufis-update` tun das automatisch mit. Eine bisher von Hand gepflegte `php.ini` dort wird dabei ersetzt (mit Sicherungskopie). Das ersetzt den Befehl `artisan stufis:php-ini` aus v4.4.7; die Vorlage übernimmt dessen Werte (u. a. Opcache, 120 s Laufzeit, `max_input_vars` 5000). Details unter „PHP configuration“ in `docs/hostsharing-installation.md`.
 * Der Pfad der StuMV-API ist über die neue Variable `STUMV_API_PATH` (Standard: `api-legacy`) konfigurierbar.
