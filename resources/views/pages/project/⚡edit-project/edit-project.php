@@ -16,6 +16,7 @@ use App\Rules\ContentMatchesExtension;
 use App\Rules\NoEmbeddedMacros;
 use App\States\Project\ProjectState;
 use App\States\Project\Terminated;
+use App\Support\Editor\EditorHtml;
 use App\Support\Money\MoneyInput;
 use Cknow\Money\Money;
 use Illuminate\Support\Collection;
@@ -351,7 +352,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'org' => $this->org,
             'org_mail' => $this->org_mail,
             'protokoll' => $this->protokoll,
-            'beschreibung' => $this->beschreibung,
+            // rich text from flux:editor, cleaned before validation and saving (OP#668)
+            'beschreibung' => (new EditorHtml)->clean($this->beschreibung),
             'recht' => $this->recht,
             'recht_additional' => $this->recht_additional,
             // make compatible with legacy database

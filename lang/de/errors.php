@@ -32,7 +32,6 @@ return [
     'doc-link.subtitle' => 'Lies unser Benutzer*innen Handbuch für mehr Infos',
     'blog-link.title' => 'Blog und News',
     'blog-link.subtitle' => 'Lies den StuFis-Blog mit den neusten Updates',
-    'flux-editor-malicious-html' => 'Fehlerhafte HTML-Tags',
     'description-too-short' => 'Die Beschreibung muss mindestens :min Zeichen lang sein.',
     'description-too-long' => 'Die Beschreibung darf höchstens :max Zeichen lang sein.',
     'one-money-has-to-be-zero' => 'Posten :position ist entweder eine Einnahme oder eine Ausgabe – genau eines der beiden Felder muss 0 € betragen.',

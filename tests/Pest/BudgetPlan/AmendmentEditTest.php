@@ -621,7 +621,7 @@ it('persists per-change reasons and the plan justification', function (): void {
         ->and($change->fresh()->reason)->toBe('<p>Preissteigerung beim <em>Lieferanten</em></p>');
 });
 
-it('rejects HTML the editor cannot produce in the justification and the reasons (OP#600)', function (): void {
+it('cleans HTML the editor cannot produce out of the justification and the reasons (OP#668)', function (): void {
     $this->actingAs(budgetManager());
     [$parent, , $leaf] = nhhpParentWithLeaf();
     $amendment = nhhpDraftAmendment($parent);
@@ -629,13 +629,23 @@ it('rejects HTML the editor cannot produce in the justification and the reasons 
     $lw->set('items.'.$leaf->id.'.value', Money::EUR(15000));
     $change = BudgetItemChange::where('budget_plan_id', $amendment->id)->where('budget_item_id', $leaf->id)->sole();
 
-    $lw->set('justification', '<p>ok</p><script>alert(1)</script>')
-        ->assertHasErrors('justification');
-    $lw->set('reasonInputs.'.$change->id, '<img src=x>')
-        ->assertHasErrors('reasonInputs.'.$change->id);
+    $lw->set('justification', '<p onclick="alert(1)">ok</p><script>alert(1)</script>')
+        ->assertHasNoErrors();
+    $lw->set('reasonInputs.'.$change->id, '<p><a href="javascript:alert(1)">Lieferant</a></p>')
+        ->assertHasNoErrors();
 
-    expect($amendment->fresh()->justification)->toBeNull()
-        ->and($change->fresh()->reason)->toBeNull();
+    expect($amendment->fresh()->justification)->toBe('<p>ok</p>')
+        ->and($change->fresh()->reason)->toBe('<p><a>Lieferant</a></p>');
+});
+
+it('stores markup that only had forbidden content as an empty justification', function (): void {
+    $this->actingAs(budgetManager());
+    [$parent] = nhhpParentWithLeaf();
+    $amendment = nhhpDraftAmendment($parent);
+
+    nhhpEditComponent($parent, $amendment)->set('justification', '<img src=x onerror=alert(1)>');
+
+    expect($amendment->fresh()->justification)->toBeNull();
 });
 
 it('stores a cleared editor as null instead of empty markup (OP#600)', function (string $emptyMarkup): void {

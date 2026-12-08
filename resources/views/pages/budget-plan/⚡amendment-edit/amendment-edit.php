@@ -6,9 +6,9 @@ use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemChangeAction;
 use App\Models\Enums\BudgetType;
-use App\Rules\FluxEditorRule;
 use App\Rules\UniqueTitleNumberRule;
 use App\Support\Budget\TitleNumberer;
+use App\Support\Editor\EditorHtml;
 use App\Support\Money\DefaultMoneyFormater;
 use Cknow\Money\Money;
 use Flux\Flux;
@@ -478,7 +478,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     public function updatedJustification(): void
     {
         $amendment = $this->editableAmendment();
-        $this->validate(['justification' => ['nullable', 'string', new FluxEditorRule]]);
+        $this->validate(['justification' => ['nullable', 'string']]);
 
         $amendment->update(['justification' => $this->richTextOrNull($this->justification)]);
         Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
@@ -493,7 +493,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->editableAmendment();
 
         $changeId = $property;
-        $this->validate(['reasonInputs.'.$changeId => ['nullable', 'string', new FluxEditorRule]]);
+        $this->validate(['reasonInputs.'.$changeId => ['nullable', 'string']]);
 
         BudgetItemChange::whereKey($changeId)->where('budget_plan_id', $this->amendment_id)
             ->update(['reason' => $this->richTextOrNull($this->reasonInputs[$changeId])]);
@@ -501,13 +501,15 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     }
 
     /**
-     * Both justification fields are rich text from flux:editor (OP#600) and stay optional (OP#581).
-     * A cleared editor still submits markup such as "<p></p>", so anything without visible text is
-     * stored as null — otherwise `filled()` in the views would render an empty "Begründung" block.
+     * Both justification fields are rich text from flux:editor (OP#600), cleaned by EditorHtml
+     * (OP#668), and stay optional (OP#581). A cleared editor still submits markup such as
+     * "<p></p>", so anything without visible text is stored as null — otherwise `filled()` in the
+     * views would render an empty "Begründung" block.
      */
     private function richTextOrNull(?string $html): ?string
     {
-        $visibleText = html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $html = (new EditorHtml)->clean($html);
+        $visibleText = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         return trim($visibleText, " \t\n\r\0\x0B\u{00A0}") === '' ? null : $html;
     }

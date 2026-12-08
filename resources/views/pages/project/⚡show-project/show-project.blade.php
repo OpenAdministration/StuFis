@@ -588,7 +588,7 @@
                 <x-no-content/>
             @else
                 <div class="prose max-w-none wrap-break-word prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-1">
-                    {!! $project->beschreibung !!}
+                    <x-editor-html :html="$project->beschreibung"/>
                 </div>
             @endempty
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">

@@ -9,7 +9,6 @@ use App\Models\Project;
 use App\Models\User;
 use App\Rules\DescriptionLengthRule;
 use App\Rules\ExactlyOneZeroMoneyRule;
-use App\Rules\FluxEditorRule;
 use App\Rules\NonNegativeMoneyRule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -130,7 +129,7 @@ abstract class ProjectState extends State implements Wireable
             'budget_plan_id' => ['required', 'integer', Rule::in(BudgetPlan::assignableToProjects($this->getModel()->budget_plan_id)->pluck('id'))],
             'date_start' => 'required|date',
             'date_end' => 'required|date|after_or_equal:date_start',
-            'beschreibung' => ['required', 'string', new FluxEditorRule, new DescriptionLengthRule],
+            'beschreibung' => ['required', 'string', new DescriptionLengthRule],
             'posts' => 'required|array|min:1',
             'posts.*.id' => 'sometimes|integer',
             'posts.*.name' => 'required|string|max:128|min:1',

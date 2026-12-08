@@ -709,3 +709,21 @@ it('refuses to delete an attachment belonging to another project', function (): 
         ->and($project->refresh()->name)->toBe('Owner Project');
     Storage::assertExists($foreignPath);
 });
+
+it('cleans the description before saving it (OP#668)', function (): void {
+    Livewire::test('pages::project.edit-project')
+        ->set('name', 'Sanitized Project')
+        ->set('responsible', 'test@open-administration.de')
+        ->set('org', 'Test Org')
+        ->set('beschreibung', '<p onclick="alert(1)" style="position: fixed">Beschreibung mit <a href="javascript:alert(1)">Link</a></p><script>alert(1)</script>')
+        ->set('dateRange', ['start' => now()->format('Y-m-d'), 'end' => now()->addDays(5)->format('Y-m-d')])
+        ->set('budget_plan_id', $this->budgetPlan->id)
+        ->set('posts.0.name', 'First Post')
+        ->set('posts.0.einnahmen', Money::EUR(0))
+        ->set('posts.0.ausgaben', Money::EUR(10000))
+        ->call('saveAs', 'draft')
+        ->assertHasNoErrors();
+
+    expect(Project::where('name', 'Sanitized Project')->latest('id')->first()->beschreibung)
+        ->toBe('<p>Beschreibung mit <a>Link</a></p>');
+});

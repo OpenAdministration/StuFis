@@ -38,7 +38,8 @@
         "spatie/laravel-csp": "^3.26",
         "spatie/laravel-model-states": "^2.12",
         "spatie/regex": "*",
-        "staudenmeir/laravel-adjacency-list": "^1.24"
+        "staudenmeir/laravel-adjacency-list": "^1.24",
+        "symfony/html-sanitizer": "^8.2"
     },
     "require-dev": {
         "barryvdh/laravel-debugbar": "^4.3",

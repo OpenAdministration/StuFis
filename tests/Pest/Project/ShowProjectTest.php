@@ -2,8 +2,11 @@
 
 namespace Tests\Pest\Project;
 
+use App\Livewire\ChatPanel;
 use App\Models\BudgetPlan;
+use App\Models\Enums\ChatMessageType;
 use App\Models\FiscalYear;
+use App\Models\Legacy\ChatMessage;
 use App\Models\Project;
 use App\States\BudgetPlan\Active;
 use Livewire\Livewire;
@@ -76,4 +79,40 @@ it('wires previewable attachments to the preview modal and leaves office files a
 
     // The docx card has no preview wiring at all -- no `word` kind is ever dispatched.
     expect($component->html())->not->toContain("kind: 'word'");
+});
+
+it('cleans a stored description on output (OP#668)', function (): void {
+    // written straight to the row, as an old or legacy-written description would be
+    $project = Project::factory()->by(user())->create([
+        'beschreibung' => '<p onclick="alert(1)" style="position: fixed">Beschreibung</p><script>alert(1)</script>',
+    ]);
+
+    Livewire::test('pages::project.show-project', ['project_id' => $project->id])
+        ->assertOk()
+        ->assertSeeHtml('<p>Beschreibung</p>')
+        ->assertDontSeeHtml('onclick="alert(1)"')
+        ->assertDontSeeHtml('<script>alert(1)</script>');
+});
+
+it('cleans chat messages on save and on output (OP#668)', function (): void {
+    $project = Project::factory()->by(user())->create();
+    ChatMessage::create([
+        'text' => '<p onclick="alert(1)">alt</p><script>alert(1)</script>',
+        'type' => ChatMessageType::PUBLIC,
+        'target' => 'projekt',
+        'target_id' => $project->id,
+        'creator' => user()->username,
+        'creator_alias' => user()->name,
+        'timestamp' => now(),
+    ]);
+
+    Livewire::test(ChatPanel::class, ['targetType' => 'projekt', 'targetId' => $project->id])
+        ->assertSeeHtml('<p>alt</p>')
+        ->assertDontSeeHtml('onclick="alert(1)"')
+        ->set('content', '<p><a href="javascript:alert(1)">neu</a></p>')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(ChatMessage::where('target', 'projekt')->where('target_id', $project->id)->latest('id')->first()->text)
+        ->toBe('<p><a>neu</a></p>');
 });

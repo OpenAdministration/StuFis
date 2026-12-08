@@ -4,7 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Enums\ChatMessageType;
 use App\Models\Legacy\ChatMessage;
-use App\Rules\FluxEditorRule;
+use App\Support\Editor\EditorHtml;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -41,10 +41,10 @@ class ChatPanel extends Component
     public function save(): void
     {
 
-        $cleanContent = $this->validate(['content' => ['required', 'min:1', new FluxEditorRule]])['content'];
+        $content = $this->validate(['content' => ['required', 'string', 'min:1']])['content'];
 
         ChatMessage::create([
-            'text' => $cleanContent,
+            'text' => (new EditorHtml)->clean($content),
             'type' => ChatMessageType::PUBLIC,
             'target' => $this->targetType,
             'target_id' => $this->targetId,

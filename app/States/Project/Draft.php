@@ -4,7 +4,6 @@ namespace App\States\Project;
 
 use App\Models\BudgetPlan;
 use App\Models\LegalBasis;
-use App\Rules\FluxEditorRule;
 use Illuminate\Validation\Rule;
 
 class Draft extends ProjectState
@@ -36,7 +35,7 @@ class Draft extends ProjectState
             'budget_plan_id' => ['required', 'integer', Rule::in(BudgetPlan::assignableToProjects($this->getModel()->budget_plan_id)->pluck('id'))],
             'date_start' => 'sometimes|nullable|date',
             'date_end' => 'sometimes|nullable|date',
-            'beschreibung' => ['sometimes', 'string', new FluxEditorRule],
+            'beschreibung' => ['sometimes', 'string'],
             'posts' => 'sometimes|array|min:1',
             'posts.*.id' => 'sometimes|integer',
             'posts.*.name' => 'sometimes|string|max:128|min:1',
