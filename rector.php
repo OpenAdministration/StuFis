@@ -11,7 +11,6 @@ use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
 use Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector;
 use RectorLaravel\Rector\Class_\CollectedByPropertyToCollectedByAttributeRector;
 use RectorLaravel\Set\LaravelSetList;
-use RectorLaravel\Set\LaravelSetProvider;
 
 return RectorConfig::configure()
     ->withCache(
@@ -23,7 +22,6 @@ return RectorConfig::configure()
     )
     // Laravel version sets follow the installed framework (composer.lock), so they
     // never fall behind an upgrade the way a hard-coded UP_TO_LARAVEL_* level did.
-    ->withSetProviders(LaravelSetProvider::class)
     ->withComposerBased(laravel: true)
     ->withSets([
         LaravelSetList::LARAVEL_CODE_QUALITY,
@@ -46,7 +44,7 @@ return RectorConfig::configure()
     ])
     ->withImportNames(importShortClasses: false, removeUnusedImports: true)
     ->withPhpSets() // defaults to the php version from composer
-    ->withPreparedSets(codeQuality: true, deadCode: true, earlyReturn: true, carbon: true, typeDeclarations: true, typeDeclarationDocblocks: true)
+    ->withPreparedSets(codeQuality: true, deadCode: true, carbon: true, typeDeclarations: true, typeDeclarationDocblocks: true)
     ->withSkip([
         // compact() is idiomatic in Laravel controllers; the explicit-array rewrite is
         // style-only and has an undefined-variable edge case. Keep compact().

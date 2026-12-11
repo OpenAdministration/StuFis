@@ -240,7 +240,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // Keeping this outside parseCSV()'s try-catch ensures ValidationException
             // bubbles to Livewire instead of being swallowed as a parse error.
             if ($this->data->isNotEmpty()) {
-                $hasPreset = $this->mapping->reject(fn ($value): bool => $value === '')->count() > 0;
+                $hasPreset = $this->mapping->reject(fn ($value): bool => $value === '')->isNotEmpty();
                 if ($hasPreset) {
                     $this->validate();
                 }

@@ -43,6 +43,7 @@ class TaxBudget extends Model
      * Tax budgets whose budget item lives on one of the given plans.
      *
      * @param  int|list<int>  $planIds
+     * @param  Builder<static>  $query
      */
     #[Scope]
     protected function forPlan(Builder $query, int|array $planIds): void

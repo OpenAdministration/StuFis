@@ -246,6 +246,8 @@ class BudgetItem extends Model
      * Constrain to bookable leaves — the query-level counterpart of isBookable(): plain budget
      * items, excluding groups and mounts. This is exactly the set the legacy `haushaltstitel`
      * view exposed, so it defines which items a project post's titel_id may point at.
+     *
+     * @param  Builder<static>  $query
      */
     #[Scope]
     protected function bookable(Builder $query): void

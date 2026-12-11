@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 #[Fillable([
@@ -26,12 +27,18 @@ class LegalBasis extends Model
         ];
     }
 
+    /**
+     * @param  Builder<static>  $query
+     */
     #[Scope]
     protected function ordered($query)
     {
         return $query->orderBy('sort_order');
     }
 
+    /**
+     * @param  Builder<static>  $query
+     */
     #[Scope]
     protected function active($query)
     {

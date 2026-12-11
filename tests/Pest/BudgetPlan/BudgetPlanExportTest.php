@@ -6,6 +6,7 @@ use App\Models\Enums\BudgetType;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\File;
 use Maatwebsite\Excel\Excel;
 use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -110,7 +111,7 @@ function exportedSheet(object $export): Worksheet
     try {
         return IOFactory::load($path)->getActiveSheet();
     } finally {
-        unlink($path);
+        File::delete($path);
     }
 }
 

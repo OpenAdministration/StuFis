@@ -209,6 +209,8 @@ class BudgetPlan extends Model
      * Original plans only — excludes amendments. Amendments are drafted/approved as independent
      * objects but must never surface where a free-standing plan is expected (plan lists, the
      * mount picker, clone sources, uniqueness checks, ...).
+     *
+     * @param  Builder<static>  $query
      */
     #[Scope]
     protected function original(Builder $query): void
@@ -221,6 +223,8 @@ class BudgetPlan extends Model
      * amendment is never a project's plan — it overlays its parent, which is. $currentPlanId keeps
      * a project's already assigned plan selectable even if it has since been declined, so the
      * assignment neither vanishes from the picker nor fails validation on the next save.
+     *
+     * @param  Builder<static>  $query
      */
     #[Scope]
     protected function assignableToProjects(Builder $query, ?int $currentPlanId = null): void
@@ -230,7 +234,11 @@ class BudgetPlan extends Model
             ->when($currentPlanId !== null, fn (Builder $q) => $q->orWhere('id', $currentPlanId)));
     }
 
-    /** Amendments only — the counterpart to original(). */
+    /**
+     * Amendments only — the counterpart to original().
+     *
+     * @param  Builder<static>  $query
+     */
     #[Scope]
     protected function amendment(Builder $query): void
     {
@@ -241,6 +249,8 @@ class BudgetPlan extends Model
      * Approved amendments whose activation_date has arrived and whose parent plan is Active —
      * i.e. due to be picked up by `stufis:apply-due-amendments`. A missing/non-Active parent
      * excludes the amendment, same as an original plan being deleted or reverted out from under it.
+     *
+     * @param  Builder<static>  $query
      */
     #[Scope]
     protected function dueForActivation(Builder $query): void

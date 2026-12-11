@@ -3,8 +3,7 @@
 use function Pest\Laravel\actingAs;
 
 it('permanently forwards the legacy create URL to the new project create page', function (): void {
-    actingAs(user())->get('/projekt/create')
-        ->assertStatus(301)
+    actingAs(user())->get('/projekt/create')->assertMovedPermanently()
         ->assertRedirect('/project/create');
 });
 

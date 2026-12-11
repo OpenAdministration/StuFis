@@ -56,12 +56,18 @@ class Actor extends Model
 {
     use HasFactory;
 
+    /**
+     * @param  Builder<static>  $builder
+     */
     #[Scope]
     protected function organisation(Builder $builder): void
     {
         $builder->where('is_organisation', '=', true);
     }
 
+    /**
+     * @param  Builder<static>  $builder
+     */
     #[Scope]
     protected function user(Builder $builder): void
     {

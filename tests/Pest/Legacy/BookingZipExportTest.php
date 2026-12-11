@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\File;
 
 /**
  * The two download buttons under the booking history: export/booking/{id}/csv and
@@ -35,7 +36,7 @@ it('downloads the bookings of a budget plan as a zip archive', function (): void
         $names[] = $zip->getNameIndex($i);
     }
     $zip->close();
-    unlink($path);
+    File::delete($path);
 
     expect($names)->not->toBeEmpty()
         ->and($names)->each->toEndWith('.csv');

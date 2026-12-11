@@ -109,6 +109,9 @@ class FintsInstitute extends Model
 
     /**
      * Only institutes we could actually open a PIN/TAN dialog with.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     #[Scope]
     protected function pinTanCapable(Builder $query): Builder
@@ -132,6 +135,9 @@ class FintsInstitute extends Model
 
     /**
      * Free-text lookup for a bank picker: name, BLZ or BIC.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     #[Scope]
     protected function search(Builder $query, string $term): Builder

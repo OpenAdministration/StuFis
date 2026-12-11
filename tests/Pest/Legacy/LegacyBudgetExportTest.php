@@ -9,6 +9,7 @@ use App\Models\Legacy\LegacyBudgetPlan;
 use App\States\BudgetPlan\Active;
 use Cknow\Money\Money;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\File;
 use Maatwebsite\Excel\Excel;
 use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -38,7 +39,7 @@ it('exports group and title names starting with "=" as text and keeps its sum fo
     try {
         $sheet = IOFactory::load($path)->getActiveSheet();
     } finally {
-        unlink($path);
+        File::delete($path);
     }
 
     $types = [];
