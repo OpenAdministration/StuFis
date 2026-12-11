@@ -14,7 +14,6 @@ use App\Models\TaxBudget;
 use App\States\BudgetPlan\Approved;
 use App\States\BudgetPlan\Draft;
 use Cknow\Money\Money;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
@@ -504,8 +503,7 @@ it('refuses to sort an item of another plan (OP#644)', function (): void {
     [$plan] = draftPlanWithBranch();
     [, $otherItems] = draftPlanWithBranch();
 
-    expect(fn () => editComponent($plan)->call('sort', $otherItems['A2']->id, 0))
-        ->toThrow(ModelNotFoundException::class);
+    editComponent($plan)->call('sort', $otherItems['A2']->id, 0)->assertNotFound();
     expect($otherItems['A2']->fresh()->position)->toBe(1);
 });
 

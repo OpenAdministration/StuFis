@@ -14,7 +14,6 @@ use App\States\BudgetPlan\Draft;
 use App\States\BudgetPlan\Resolved;
 use App\Support\Budget\AmendmentApplier;
 use Cknow\Money\Money;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
@@ -778,8 +777,7 @@ it('refuses to draft a change against an item of an unrelated plan', function ()
     [, , $foreignLeaf] = nhhpParentWithLeaf();
     $amendment = nhhpDraftAmendment($parent);
 
-    expect(fn () => nhhpEditComponent($parent, $amendment)->set('items.'.$foreignLeaf->id.'.value', Money::EUR(99900)))
-        ->toThrow(ModelNotFoundException::class);
+    nhhpEditComponent($parent, $amendment)->set('items.'.$foreignLeaf->id.'.value', Money::EUR(99900))->assertNotFound();
 
     expect(BudgetItemChange::where('budget_item_id', $foreignLeaf->id)->exists())->toBeFalse();
 });
@@ -790,8 +788,7 @@ it('refuses to add an item below a parent from an unrelated plan', function (): 
     [, $foreignGroup] = nhhpParentWithLeaf();
     $amendment = nhhpDraftAmendment($parent);
 
-    expect(fn () => nhhpEditComponent($parent, $amendment)->call('addBudget', $foreignGroup->id))
-        ->toThrow(ModelNotFoundException::class);
+    nhhpEditComponent($parent, $amendment)->call('addBudget', $foreignGroup->id)->assertNotFound();
 
     expect($foreignGroup->children()->count())->toBe(1);
 });

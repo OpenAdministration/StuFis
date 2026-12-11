@@ -10,7 +10,6 @@ use App\States\BudgetPlan\Draft;
 use App\Support\Budget\BudgetPlanCloner;
 use App\Support\Budget\OpeningBalance;
 use Cknow\Money\Money;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -445,7 +444,7 @@ it('refuses item actions on another plan\'s items', function (): void {
 
     $editor = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => openingPlan()->id]);
 
-    expect(fn () => $editor->call('copyItem', $foreign->id))->toThrow(ModelNotFoundException::class);
+    $editor->call('copyItem', $foreign->id)->assertNotFound();
 
     expect($frozen->budgetItems()->count())->toBe(1);
 });
