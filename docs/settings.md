@@ -3,7 +3,7 @@
 Runtime settings live in the `settings` database table and are accessed through the
 `App\Models\Setting` model. They were migrated out of the legacy PHP array config
 (`legacy/config/config.orgs.php`) into the database; see
-`settings:import-from-legacy-config`.
+`legacy:import-config`.
 
 ## Storage & access
 
