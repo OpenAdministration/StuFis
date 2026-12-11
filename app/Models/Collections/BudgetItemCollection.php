@@ -9,7 +9,7 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Collection;
 /**
  * @extends Collection<int, BudgetItem>
  */
-class BudgetItemCollection extends Collection
+final class BudgetItemCollection extends Collection
 {
     /**
      * The tax budgets among these items, and those plus every group above them: the rows whose
@@ -61,7 +61,7 @@ class BudgetItemCollection extends Collection
 
         array_splice($siblings, $index, 0, array_splice($siblings, $current, 1));
 
-        return new static($siblings)->each(function (BudgetItem $sibling, int $i) use ($positions): void {
+        return new self($siblings)->each(function (BudgetItem $sibling, int $i) use ($positions): void {
             $sibling->position = $positions[$i];
         });
     }

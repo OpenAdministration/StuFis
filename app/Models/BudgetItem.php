@@ -46,6 +46,8 @@ use Staudenmeir\LaravelAdjacencyList\Eloquent\Relations\Siblings;
  * @property string $description
  * @property int|null $position
  * @property int|null $parent_id
+ * @property int|null $referenced_plan_id
+ * @property-read BudgetPlan|null $referencedPlan
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, BudgetItem> $children
