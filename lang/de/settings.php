@@ -9,6 +9,7 @@ return [
     'groups' => [
         'general' => 'Allgemein',
         'project' => 'Projekte',
+        'budget' => 'Haushaltsplan',
         'committees' => 'Organisationen',
         'features' => 'Funktionen',
     ],
@@ -33,6 +34,28 @@ return [
     'protocol-label' => [
         'label' => 'Beschriftung des Ergänzenden-Links',
     ],
+    'receipt-max-size' => [
+        'label' => 'Maximale Größe eines Belegs in Abrechnungen (MB)',
+        'description' => 'Gilt pro Datei, höchstens :max. Liegt die PHP-Einstellung der Instanz (upload_max_filesize/post_max_size) darunter, greift diese. Große Belege verlängern die Erzeugung des Belege-PDFs.',
+    ],
+    'utilization-warning' => [
+        'label' => 'Warnschwelle (%)',
+        'description' => 'Liegt Gebucht bzw. Beschlossen eines Titels über diesem Anteil vom Plan, wird der Wert gelb markiert. Mindestens 100.',
+        'invalid' => 'Die Warnschwelle muss mindestens 100 % betragen.',
+    ],
+    'utilization-critical' => [
+        'label' => 'Kritische Schwelle (%)',
+        'description' => 'Über diesem Anteil vom Plan wird die Markierung rot. Muss über der Warnschwelle liegen.',
+        'invalid' => 'Die kritische Schwelle muss über der Warnschwelle liegen.',
+    ],
+    'utilization-expense' => [
+        'label' => 'Überschreitungen bei Ausgaben markieren',
+        'description' => 'Markiert Ausgabetitel, deren Gebucht bzw. Beschlossen über den Schwellen liegt.',
+    ],
+    'utilization-income' => [
+        'label' => 'Überschreitungen bei Einnahmen markieren',
+        'description' => 'Markiert auch Einnahmetitel, deren Gebucht bzw. Beschlossen über den Schwellen liegt, etwa um Abweichungen vom Plan sichtbar zu machen.',
+    ],
     'committee-mode' => [
         'label' => 'Organisations-Modus',
         'description' => 'Wie Organisationen für Nutzer aufgelöst werden.',
@@ -49,6 +72,18 @@ return [
     'tax-active' => [
         'label' => 'Umsatzsteuer aktivieren',
         'description' => 'Schaltet die Umsatzsteuer-Funktion (USt-Titel) im Haushaltsplan frei.',
+    ],
+    'tax-rates' => [
+        'label' => 'Steuersätze',
+        'description' => 'Für jeden Steuersatz legt „Umsatzsteuer-Titel hinzufügen“ einen Titel an. Entfernen oder Ändern wirkt sich nicht auf bereits angelegte Umsatzsteuer-Titel aus.',
+        'new' => 'z. B. 7',
+        'add' => 'Hinzufügen',
+        'remove' => 'Entfernen',
+        'empty' => 'Noch keine Steuersätze hinterlegt.',
+        'duplicate' => 'Dieser Steuersatz ist bereits in der Liste.',
+        'attribute' => 'Steuersatz',
+        'last' => 'Mindestens ein Steuersatz muss bleiben.',
+        'required' => 'Bitte mindestens einen Steuersatz hinterlegen.',
     ],
     'datev' => [
         'label' => 'DATEV-Export anzeigen',

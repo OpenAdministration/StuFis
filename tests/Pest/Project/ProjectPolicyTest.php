@@ -2,7 +2,7 @@
 
 namespace Tests\Pest\Project;
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\Project\Applied;
 use App\States\Project\ApprovedByFinance;
 use App\States\Project\ApprovedByOrg;
@@ -80,7 +80,7 @@ it('allows/denies update based on state and user role', function (string $stateC
 // user() owns the project and is in the org committee ('Students Council')
 // Owner can transition to: Draft, Applied, Revoked, Terminated
 
-it('allows owner to transition to permitted states', function ($fromState, string $toStateClass, bool $expected): void {
+it('allows owner to transition to permitted states', function (string $fromState, string $toStateClass, bool $expected): void {
     $project = Project::factory()->by(user())->withState($fromState)->create([
 
         'org' => 'Students Council',

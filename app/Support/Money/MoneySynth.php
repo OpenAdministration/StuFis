@@ -19,12 +19,15 @@ class MoneySynth extends Synth
         return $target instanceof Money || $target instanceof \Money\Money;
     }
 
+    /**
+     * @return array<int, string|mixed[]>
+     */
     public function dehydrate(Money $target): array
     {
         return [$target->format(), []];
     }
 
-    public function hydrate($value): Money
+    public function hydrate(string $value): Money
     {
         return Money::fromMoney((new DefaultMoneyFormater)->inverse($value));
     }

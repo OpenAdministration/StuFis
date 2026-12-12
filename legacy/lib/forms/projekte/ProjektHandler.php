@@ -3,7 +3,7 @@
 namespace forms\projekte;
 
 use App\Exceptions\LegacyDieException;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\States\Project\ProjectState;
 
 class ProjektHandler
@@ -34,8 +34,8 @@ class ProjektHandler
         self::$emptyData = [
             'id' => '',
             'creator_id' => '',
-            'createdat' => '',
-            'lastupdated' => '',
+            'created_at' => '',
+            'updated_at' => '',
             'version' => '1',
             'state' => 'draft',
             'stateCreator_id' => '',

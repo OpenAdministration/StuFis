@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Legacy\BankAccountCredential;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Date;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
+#[WithoutIncrementing]
 class FintsInstitute extends Model
 {
     /**
@@ -48,8 +50,6 @@ class FintsInstitute extends Model
      */
     protected $primaryKey = 'blz';
 
-    public $incrementing = false;
-
     protected $keyType = 'string';
 
     protected $fillable = [
@@ -69,6 +69,8 @@ class FintsInstitute extends Model
     /**
      * The bank accesses configured for this institute. Their existence is what keeps
      * `--prune` from dropping an institute that is actually in use.
+     *
+     * @return HasMany<BankAccountCredential, $this>
      */
     public function credentials(): HasMany
     {
@@ -107,6 +109,9 @@ class FintsInstitute extends Model
 
     /**
      * Only institutes we could actually open a PIN/TAN dialog with.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     #[Scope]
     protected function pinTanCapable(Builder $query): Builder
@@ -130,6 +135,9 @@ class FintsInstitute extends Model
 
     /**
      * Free-text lookup for a bank picker: name, BLZ or BIC.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     #[Scope]
     protected function search(Builder $query, string $term): Builder

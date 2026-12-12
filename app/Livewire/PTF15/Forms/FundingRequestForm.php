@@ -2,7 +2,7 @@
 
 namespace App\Livewire\PTF15\Forms;
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\PtfProject\Application;
 use Livewire\Form;
 
@@ -14,7 +14,7 @@ class FundingRequestForm extends Form
 
     // vorkasse?
 
-    public function store()
+    public function store(): void
     {
         $this->validate();
 

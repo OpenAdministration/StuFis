@@ -1,8 +1,8 @@
 <?php
 
+use App\Models\BudgetPlan;
 use App\Models\Legacy\BankAccount;
 use App\Models\Legacy\BankTransaction;
-use App\Models\Legacy\LegacyBudgetPlan;
 use App\Models\User;
 use App\Rules\CamtImport\AccountIbanRule;
 use App\Rules\CamtImport\BalanceConsistencyRule;
@@ -19,6 +19,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -41,17 +42,17 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * @var string|null IBAN the CAMT statement belongs to, for the account sanity check
      */
-    public $statementIban = null;
+    public $statementIban;
 
     /**
      * @var string|null opening balance reported by a CAMT statement, for the end-to-end check
      */
-    public $openingBalance = null;
+    public $openingBalance;
 
     /**
      * @var string|null closing balance reported by a CAMT statement, for the end-to-end check
      */
-    public $closingBalance = null;
+    public $closingBalance;
 
     /**
      * @var string which separator to use to parse the csv file
@@ -69,6 +70,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public $mapping;
 
+    /** @var array<string, string> db column => type, fixed at mount(): its keys bound which columns save() may write */
+    #[Locked]
     public $db_col_types;
 
     /**
@@ -83,7 +86,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public $csvOrderReversed = false;
 
-    public function mount()
+    public function mount(): void
     {
         $this->authorize('finance', User::class);
         $this->data = collect();
@@ -125,20 +128,20 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'upload' => 'required|file|extensions:csv|mimes:csv,txt',
             'mapping.date' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('date', fn ($col) => new DateColumnRule($col)),
+                ...$this->whenMapped('date', fn ($col): DateColumnRule => new DateColumnRule($col)),
             ],
             'mapping.valuta' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('valuta', fn ($col) => new DateColumnRule($col)),
+                ...$this->whenMapped('valuta', fn ($col): DateColumnRule => new DateColumnRule($col)),
             ],
             'mapping.type' => 'required|int',
             'mapping.value' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('value', fn ($col) => new MoneyColumnRule($col)),
+                ...$this->whenMapped('value', fn ($col): MoneyColumnRule => new MoneyColumnRule($col)),
             ],
             'mapping.saldo' => [
                 'int',
-                ...$this->whenMapped('saldo', fn ($col) => new MoneyColumnRule($col)),
+                ...$this->whenMapped('saldo', fn ($col): MoneyColumnRule => new MoneyColumnRule($col)),
                 ...($saldoMapped && $valueMapped ? [new BalanceColumnRule(
                     $this->data->pluck($this->mapping->get('value')),
                     $this->data->pluck($this->mapping->get('saldo')),
@@ -149,7 +152,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'mapping.empf_bic' => 'sometimes|int',
             'mapping.empf_iban' => [
                 'bail', 'required', 'int',
-                ...$this->whenMapped('empf_iban', fn ($col) => new IbanColumnRule($col)),
+                ...$this->whenMapped('empf_iban', fn ($col): IbanColumnRule => new IbanColumnRule($col)),
             ],
             'mapping.zweck' => 'required|int',
         ];
@@ -237,7 +240,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // Keeping this outside parseCSV()'s try-catch ensures ValidationException
             // bubbles to Livewire instead of being swallowed as a parse error.
             if ($this->data->isNotEmpty()) {
-                $hasPreset = $this->mapping->reject(fn ($value) => $value === '')->count() > 0;
+                $hasPreset = $this->mapping->reject(fn ($value): bool => $value === '')->isNotEmpty();
                 if ($hasPreset) {
                     $this->validate();
                 }
@@ -247,6 +250,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function save()
     {
+        $this->authorize('finance', User::class);
         $this->validate();
         $account = BankAccount::findOrFail($this->account_id);
         // Persist the column mapping as a template — CSV only. The CAMT mapping is a fixed
@@ -337,7 +341,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // Forward to the imported account's konto page. The legacy route selects the
         // account via path segments konto/{hhp_id}/{konto_id}. Passing ['konto' => id]
         // instead produced /konto?konto=id, landing on the generic overview.
-        $hhp = LegacyBudgetPlan::latest()?->id;
+        $hhp = BudgetPlan::newest()?->id;
 
         $message = $failedHooks === []
             ? [
@@ -357,6 +361,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             ->with(['message' => $message]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(): array
     {
         $accounts = BankAccount::all();
@@ -379,6 +386,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      *
      * @var array<string> The given csv row numbers to prefill as string
      *
+     * @param  array<string, mixed>  $prefill
      * @return Collection<string> keys: the db column names / fillables of BankTransaction,
      *                            values: empty string or the prefills from
      */
@@ -403,7 +411,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         // number with no CAMT equivalent (the account-servicer ref is alphanumeric) — leave them
         // unmapped so they are not written.
         return collect((new BankTransaction)->getFillable())
-            ->mapWithKeys(fn ($col) => [$col => in_array($col, ['saldo', 'comment', 'primanota'], true) ? '' : $col]);
+            ->mapWithKeys(fn ($col): array => [$col => in_array($col, ['saldo', 'comment', 'primanota'], true) ? '' : $col]);
     }
 
     /**

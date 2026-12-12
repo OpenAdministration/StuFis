@@ -6,9 +6,12 @@ set -e
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/stufis-common"
 
-# puts StuFis in Maintenance Mode
+# Puts StuFis in maintenance mode. --render bakes the errors/503 view into the down
+# file *now*, while the app can still boot, so visitors keep getting the proper
+# maintenance page while vendor/, the database and the caches are being replaced.
+# --refresh makes their browser retry on its own once we are back up.
 step "Enabling maintenance mode"
-php artisan down --with-secret
+php artisan down --with-secret --render=errors::503 --retry=600 --refresh=15
 
 step "Clearing compiled caches"
 php artisan clear-compiled
@@ -46,6 +49,15 @@ setup_tooling
 step "Installing dependencies"
 composer install --no-dev --optimize-autoloader
 npm ci
+
+# FastCGI php.ini from the new code (upload limits, hardening)
+step "Installing PHP configuration"
+install_php_ini
+
+# systemd user timer for the Laravel scheduler - also brings instances set up before it
+# existed onto it. Scheduled jobs skip themselves while maintenance mode is on.
+step "Registering the scheduler"
+install_scheduler_timer
 
 step "Running database migrations"
 php artisan migrate --force

@@ -3,18 +3,18 @@
 namespace App\Models;
 
 use App\Support\SettingsBag;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
+#[Fillable(['key', 'value'])]
+#[WithoutIncrementing]
 class Setting extends Model
 {
     protected $primaryKey = 'key';
 
-    public $incrementing = false;
-
     protected $keyType = 'string';
-
-    protected $fillable = ['key', 'value'];
 
     #[\Override]
     protected function casts(): array
@@ -24,6 +24,9 @@ class Setting extends Model
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public static function defaults(): array
     {
         return [
@@ -41,8 +44,26 @@ class Setting extends Model
                     'max_size_mb' => 5,
                 ],
             ],
+            // receipts are archived unchanged; 12 MB keeps the Belege-PDF (pdflatex, 60 s timeout,
+            // all receipts in memory) within reach on a default instance (OP#602)
+            'expense' => [
+                'receipt' => [
+                    'max_size_mb' => 12,
+                ],
+            ],
+            'budget' => [
+                'utilization' => [
+                    'warning_percent' => 100,
+                    'critical_percent' => 150,
+                    'expense' => true,
+                    'income' => false,
+                ],
+            ],
             'tax.active' => false,
+            'tax.rates' => [7, 19],
             'datev' => false,
+            'user.committees.mode' => 'raw',
+            'user.committees.data' => [],
         ];
     }
 

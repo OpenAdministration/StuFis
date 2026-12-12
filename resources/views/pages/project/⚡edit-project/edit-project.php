@@ -1,25 +1,26 @@
 <?php
 
+use App\Models\BudgetItem;
+use App\Models\BudgetPlan;
 use App\Models\Enums\ChatMessageType;
+use App\Models\FiscalYear;
 use App\Models\Legacy\ChatMessage;
 use App\Models\Legacy\ExpenseReceiptPost;
-use App\Models\Legacy\LegacyBudgetItem;
-use App\Models\Legacy\LegacyBudgetPlan;
-use App\Models\Legacy\Project;
-use App\Models\Legacy\ProjectAttachment;
-use App\Models\Legacy\ProjectPost;
 use App\Models\LegalBasis;
+use App\Models\Project;
+use App\Models\ProjectAttachment;
+use App\Models\ProjectPost;
 use App\Models\Setting;
 use App\Models\TaxBudget;
 use App\Rules\ContentMatchesExtension;
 use App\Rules\NoEmbeddedMacros;
 use App\States\Project\ProjectState;
 use App\States\Project\Terminated;
+use App\Support\Editor\EditorHtml;
 use App\Support\Money\MoneyInput;
 use Cknow\Money\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -37,13 +38,16 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 {
     use WithFileUploads;
 
+    #[Locked]
     #[Url]
     public ?int $project_id = null;
 
     /** Source project + kind ('copy' | 'leftovers'): entry params and persisted backlink. */
+    #[Locked]
     #[Url]
     public ?int $sourceId = null;
 
+    #[Locked]
     #[Url]
     public ?string $sourceKind = null;
 
@@ -72,19 +76,26 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public array $dateRange = [];
 
-    public int $hhp_id;
+    public int $budget_plan_id;
 
     public int $version = 1;
 
+    /**
+     * @var array<mixed, array<string, Money|string|bool|null>>
+     */
     public array $posts;
 
     public array $existingAttachments = [];
 
     public array $newAttachments = [];
 
+    /**
+     * @var int[]
+     */
     public array $deletedAttachmentIds = [];
 
     /** Source attachment ids to physically duplicate into a copied project on save. */
+    #[Locked]
     public array $carryAttachmentIds = [];
 
     public function mount(): void
@@ -149,11 +160,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->populateData(new Project);
         $this->copyMetaFrom($source);
         $this->name = trim($source->name.__('project.view.edit.name_copy_suffix'));
-        $this->hhp_id = LegacyBudgetPlan::findByDate($source->createdat)?->id ?? $this->hhp_id;
+        // Stay in the source's budget plan so the copied posts' titel_ids remain valid.
+        $this->budget_plan_id = $source->budget_plan_id ?? $this->budget_plan_id;
         $this->sourceId = $source->id;
         $this->sourceKind = 'copy';
 
-        $this->posts = $source->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $source->posts->map(fn (ProjectPost $post): array => [
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
             'einnahmen' => $post->einnahmen,
@@ -177,7 +189,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Prefill the form as a fresh draft carrying the unspent remainder of an
      * existing project into the latest budget plan. Titel are remapped across
-     * plans by titel_nr; fully-spent posts are dropped.
+     * plans by short_name (Titelnummer); fully-spent posts are dropped.
      */
     private function populateFromLeftovers(Project $source): void
     {
@@ -187,8 +199,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $this->sourceId = $source->id;
         $this->sourceKind = 'leftovers';
 
-        $targetPlanId = LegacyBudgetPlan::latest()->id;
-        $this->hhp_id = $targetPlanId;
+        $targetPlanId = BudgetPlan::assignableToProjects()->orderByDesc('id')->first()->id;
+        $this->budget_plan_id = $targetPlanId;
 
         $this->posts = $source->posts
             ->map(function (ProjectPost $post) use ($targetPlanId): ?array {
@@ -218,8 +230,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     }
 
     /**
-     * Map a titel_id from its current plan onto the matching titel in the target
-     * plan via the stable titel_nr. Returns null when there is no match.
+     * Map a titel_id from its current plan onto the matching bookable item in the target
+     * plan via the stable short_name (Titelnummer). Returns null when there is no match.
      */
     public function remapTitelId(?int $oldTitelId, int $targetPlanId): ?int
     {
@@ -227,14 +239,16 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             return null;
         }
 
-        $titelNr = LegacyBudgetItem::find($oldTitelId)?->titel_nr;
-        if ($titelNr === null) {
+        $shortName = BudgetItem::find($oldTitelId)?->short_name;
+        if ($shortName === null) {
             return null;
         }
 
-        return LegacyBudgetPlan::find($targetPlanId)
-            ?->budgetItems
-            ->firstWhere('titel_nr', $titelNr)?->id;
+        return BudgetPlan::find($targetPlanId)
+            ?->budgetItems()
+            ->bookable()
+            ->where('short_name', $shortName)
+            ->first()?->id;
     }
 
     /**
@@ -277,12 +291,12 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      * When the budget plan changes, remap every post's titel into the newly
      * selected plan (e.g. a finance officer moving the project to another plan).
      */
-    public function updatedHhpId(): void
+    public function updatedBudgetPlanId(): void
     {
         $this->posts = collect($this->posts)->map(function (array $post): array {
             $post['titel_id'] = $this->remapTitelId(
                 $post['titel_id'] !== null ? (int) $post['titel_id'] : null,
-                $this->hhp_id,
+                $this->budget_plan_id,
             );
 
             return $post;
@@ -304,12 +318,14 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'end' => $project->date_end ?? null,
         ];
         $this->version = $project->version ?? 1;
-        $this->hhp_id = LegacyBudgetPlan::findByDate($project->createdat)?->id;
+        // A saved project has its plan persisted; a new draft (unsaved Project) defaults to the
+        // latest plan, which the user can still change in the form.
+        $this->budget_plan_id = $project->budget_plan_id ?? BudgetPlan::assignableToProjects()->orderByDesc('id')->first()?->id;
         $this->state_name = $project->state->getValue();
 
         $bookedExpenses = $project->expenses()->where('state', 'like', 'booked%')->get();
         $readOnlyPosts = $bookedExpenses->flatMap->posts->pluck('projekt_posten_id')->unique();
-        $this->posts = $project->posts->map(fn (ProjectPost $post) => [
+        $this->posts = $project->posts->map(fn (ProjectPost $post): array => [
             'id' => $post->id,
             'name' => $post->name,
             'bemerkung' => $post->bemerkung ?? '',
@@ -336,14 +352,15 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             'org' => $this->org,
             'org_mail' => $this->org_mail,
             'protokoll' => $this->protokoll,
-            'beschreibung' => $this->beschreibung,
+            // rich text from flux:editor, cleaned before validation and saving (OP#668)
+            'beschreibung' => (new EditorHtml)->clean($this->beschreibung),
             'recht' => $this->recht,
             'recht_additional' => $this->recht_additional,
             // make compatible with legacy database
             'date_start' => $this->dateRange['start'] ?? null,
             'date_end' => $this->dateRange['end'] ?? null,
             'version' => $this->version,
-            'createdat' => Date::parse(LegacyBudgetPlan::find($this->hhp_id)->von)->addDays(7),
+            'budget_plan_id' => $this->budget_plan_id,
             'posts' => $this->posts,
         ];
     }
@@ -365,22 +382,22 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 
     public function addTaxPosts(): void
     {
-        TaxBudget::where('hhp_id', $this->hhp_id)->get()->each(function (TaxBudget $taxBudget): void {
-            $budgetTitle = $taxBudget->legacyBudgetTitle;
+        TaxBudget::forPlan($this->budget_plan_id)->get()->each(function (TaxBudget $taxBudget): void {
+            $budgetItem = $taxBudget->budgetItem;
             $this->posts[] = ([
-                'name' => $budgetTitle->titel_name.' - Einnahmen',
+                'name' => $budgetItem->name.' - Einnahmen',
                 'bemerkung' => 'Steuer',
                 'einnahmen' => Money::EUR($taxBudget->tax_percent),
                 'ausgaben' => Money::EUR(0),
-                'titel_id' => $budgetTitle->id,
+                'titel_id' => $budgetItem->id,
                 'readonly' => false,
             ]);
             $this->posts[] = ([
-                'name' => $budgetTitle->titel_name.' - Ausgaben',
+                'name' => $budgetItem->name.' - Ausgaben',
                 'bemerkung' => 'Steuer',
                 'einnahmen' => Money::EUR(0),
                 'ausgaben' => Money::EUR($taxBudget->tax_percent),
-                'titel_id' => $budgetTitle->id,
+                'titel_id' => $budgetItem->id,
                 'readonly' => false,
             ]);
         });
@@ -432,7 +449,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Save the project
      */
-    public function saveAs($stateName)
+    public function saveAs(string $stateName)
     {
         // Guards the save against money leaves that never went through updated() (see there).
         $this->normalizePostMoney();
@@ -510,6 +527,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
                     'creator_alias' => \Auth::user()->name,
                     'timestamp' => now(),
                 ]);
+                // saving with a new state is a state change: it needs the same permission as
+                // show-project's changeState, not just `update` on the current state
+                $this->authorize('transition-to', [$project, $state]);
                 $project->state->transitionTo($state);
             }
 
@@ -559,7 +579,10 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // project's storage, leaving the source files untouched.
             foreach ($this->carryAttachmentIds as $sourceId) {
                 $source = ProjectAttachment::find($sourceId);
-                if ($source === null || ! Storage::exists($source->path)) {
+                if ($source === null) {
+                    continue;
+                }
+                if (! Storage::exists($source->path)) {
                     continue;
                 }
                 $extension = pathinfo((string) $source->path, PATHINFO_EXTENSION);
@@ -607,6 +630,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      * come back under the data key, so they need translating back or they land on a name no
      * input is bound to and stay invisible. Everything absent from this map already matches
      * on both sides — including every `posts.*` key, which is where most errors occur.
+     *
+     * The list only shrinks from here: a property renamed to its data key (as `hhp_id`
+     * was to `budget_plan_id`) drops out, because then there is nothing left to translate.
      */
     private const array ERROR_FIELDS = [
         'date_start' => 'dateRange',
@@ -674,14 +700,14 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             // never schedule the source's own attachment row for deletion.
             $this->carryAttachmentIds = array_values(array_filter(
                 $this->carryAttachmentIds,
-                fn (int $carryId) => $carryId !== $id
+                fn (int $carryId): bool => $carryId !== $id
             ));
         } else {
             $this->deletedAttachmentIds[] = $id;
         }
         $this->existingAttachments = array_filter(
             $this->existingAttachments,
-            fn ($a) => $a['id'] !== $id
+            fn (array $a): bool => $a['id'] !== $id
         );
     }
 
@@ -695,11 +721,11 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /**
      * Get budget title options based on the project creation date
      */
-    protected function getBudgetTitleOptions(): Illuminate\Database\Eloquent\Collection
+    protected function getBudgetOptions(): Illuminate\Database\Eloquent\Collection
     {
-        $plan = LegacyBudgetPlan::findOrFail($this->hhp_id);
+        $plan = BudgetPlan::findOrFail($this->budget_plan_id);
 
-        return $plan->budgetItems;
+        return $plan->budgetItems()->bookable()->get();
     }
 
     /**
@@ -720,21 +746,24 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         }
         $rechtsgrundlagen = $this->getRechtsgrundlagenOptions();
         $state = $this->getState();
-        $budgetTitles = $this->getBudgetTitleOptions();
+        $budgetItems = $this->getBudgetOptions();
         // Newest plan first: the plan a user is picking is almost always the current
         // or an upcoming one, so it belongs at the top of the listbox rather than
-        // behind years of finished plans.
-        $budgetPlans = LegacyBudgetPlan::orderByDesc('von')->get();
+        // behind years of finished plans. Amendments and Declined plans are not offered
+        // (OP#589), except the plan this project is already assigned to.
+        $budgetPlans = BudgetPlan::assignableToProjects($this->getProject()->budget_plan_id)->orderByDesc(
+            FiscalYear::select('start_date')->whereColumn('fiscal_year.id', 'budget_plan.fiscal_year_id')
+        )->orderByDesc('id')->get();
         // settings
         $protocolLinkSetting = Setting::get('project.protocol_url');
         // permissions
         $canUpdateBudget = Auth::user()->can('update-budget', $this->getProject());
         $canUpdateBudgetPlan = $canUpdateBudget
-            && collect($this->posts)->filter(fn ($post) => $post['readonly'])->isEmpty();
+            && collect($this->posts)->filter(fn (array $post): bool => $post['readonly'])->isEmpty();
         $canUpdateApproval = Auth::user()->can('update-approval', $this->getProject());
 
-        $hasTaxTitels = TaxBudget::where('hhp_id', $this->hhp_id)->exists();
-        $canAddTaxTitles = collect($this->posts)->filter(fn ($post) => $post['bemerkung'] === 'Steuer')->isEmpty();
+        $hasTaxBudgets = TaxBudget::forPlan($this->budget_plan_id)->exists();
+        $canAddTaxBudgets = collect($this->posts)->filter(fn ($post): bool => $post['bemerkung'] === 'Steuer')->isEmpty();
 
         // Backlink to the origin project: for a new copy/leftovers draft it comes
         // from the entry params; for an existing project it comes from the record.
@@ -742,9 +771,9 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         $backlinkSourceKind = $this->isNew ? $this->sourceKind : $this->getProject()->source_kind;
 
         return compact(
-            'gremien', 'budgetTitles', 'rechtsgrundlagen', 'state',
+            'gremien', 'budgetItems', 'rechtsgrundlagen', 'state',
             'budgetPlans', 'canUpdateBudget', 'canUpdateApproval', 'canUpdateBudgetPlan', 'protocolLinkSetting',
-            'hasTaxTitels', 'canAddTaxTitles', 'backlinkSourceId', 'backlinkSourceKind',
+            'hasTaxBudgets', 'canAddTaxBudgets', 'backlinkSourceId', 'backlinkSourceKind',
         );
     }
 
@@ -753,7 +782,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     public function attachmentAccept(): string
     {
         return collect(ProjectAttachment::allowedExtensions())
-            ->map(fn (string $ext) => '.'.$ext)
+            ->map(fn (string $ext): string => '.'.$ext)
             ->implode(',');
     }
 

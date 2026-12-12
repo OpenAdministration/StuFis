@@ -3,6 +3,9 @@
 namespace App\Models\Legacy;
 
 use Database\Factories\Legacy\BankTransactionFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,23 +57,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['date', 'valuta', 'type', 'empf_iban', 'empf_bic', 'empf_name', 'primanota', 'value', 'saldo', 'zweck', 'comment', 'customer_ref'])]
+#[Table(name: 'konto')]
+#[WithoutTimestamps]
 class BankTransaction extends Model
 {
     use HasFactory;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'konto';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['date', 'valuta', 'type', 'empf_iban', 'empf_bic', 'empf_name', 'primanota', 'value', 'saldo', 'zweck', 'comment', 'customer_ref'];
 
     #[\Override]
     protected function casts(): array
@@ -81,6 +73,9 @@ class BankTransaction extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<BankAccount, $this>
+     */
     public function account(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class, 'konto_id');
@@ -94,6 +89,8 @@ class BankTransaction extends Model
      * Eloquent builds eager-load constraints, so BankTransaction::with('bookings') silently
      * returns empty results. Use lazy access ($transaction->bookings) until composite-key
      * relation support (e.g. awobaz/compoships) is added in the overhaul.
+     *
+     * @return HasMany<Booking, $this>
      */
     public function bookings(): HasMany
     {
@@ -105,7 +102,7 @@ class BankTransaction extends Model
         $account_name = $this->account->short;
         $id = $this->id;
 
-        return new Attribute(get: fn () => "$account_name$id");
+        return new Attribute(get: fn (): string => "$account_name$id");
     }
 
     public function getLabels(): array

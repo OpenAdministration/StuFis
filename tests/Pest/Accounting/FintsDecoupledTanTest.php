@@ -8,6 +8,7 @@ use Fhp\CurlException;
 use Fhp\FinTs;
 use Fhp\Model\TanMode;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
 use LogicException;
 use Mockery;
 use Monolog\Logger;
@@ -101,7 +102,7 @@ it('completes the action once the bank confirms the approval', function (): void
     $handler = handlerForDecoupledTest($finTs, $credentialId);
     request()->session()->put("fints.$credentialId.action", $action);
     request()->session()->put("fints.$credentialId.decoupled-checks", 0);
-    request()->session()->put("fints.$credentialId.decoupled-next-check", time() - 1);
+    request()->session()->put("fints.$credentialId.decoupled-next-check", Date::now()->subSeconds(1)->getTimestamp());
 
     expect($handler->confirmDecoupledTan())->toBeTrue();
     // saveAction() re-persisted the now-completed FinTs state and dropped the finished action -
@@ -126,7 +127,7 @@ it('reports that the bank has not seen the approval yet', function (): void {
     $handler = handlerForDecoupledTest($finTs, $credentialId);
     request()->session()->put("fints.$credentialId.action", $action);
     request()->session()->put("fints.$credentialId.decoupled-checks", 0);
-    request()->session()->put("fints.$credentialId.decoupled-next-check", time() - 1);
+    request()->session()->put("fints.$credentialId.decoupled-next-check", Date::now()->subSeconds(1)->getTimestamp());
 
     expect($handler->confirmDecoupledTan())->toBeFalse();
     expect(lastDecoupledFlashText())->toContain('noch nicht gesehen');
@@ -154,7 +155,7 @@ it('refuses to ask the bank again before the earliest allowed check', function (
     $handler = handlerForDecoupledTest($finTs, $credentialId);
     request()->session()->put("fints.$credentialId.action", $action);
     request()->session()->put("fints.$credentialId.decoupled-checks", 0);
-    request()->session()->put("fints.$credentialId.decoupled-next-check", time() + 120);
+    request()->session()->put("fints.$credentialId.decoupled-next-check", Date::now()->getTimestamp() + 120);
 
     expect($handler->confirmDecoupledTan())->toBeFalse();
     expect(lastDecoupledFlashText())->toContain('Sekunden');
@@ -180,7 +181,7 @@ it('drops the pending action once the allowed number of checks is used up', func
     $handler = handlerForDecoupledTest($finTs, $credentialId);
     request()->session()->put("fints.$credentialId.action", $action);
     request()->session()->put("fints.$credentialId.decoupled-checks", 3);
-    request()->session()->put("fints.$credentialId.decoupled-next-check", time() - 1);
+    request()->session()->put("fints.$credentialId.decoupled-next-check", Date::now()->subSeconds(1)->getTimestamp());
 
     expect($handler->confirmDecoupledTan())->toBeFalse();
     expect(lastDecoupledFlashText())->toContain('nicht rechtzeitig bestätigt');
@@ -203,7 +204,7 @@ it('reports a connection failure instead of letting the exception escape', funct
 
     $handler = handlerForDecoupledTest($finTs, $credentialId);
     request()->session()->put("fints.$credentialId.action", $action);
-    request()->session()->put("fints.$credentialId.decoupled-next-check", time() - 1);
+    request()->session()->put("fints.$credentialId.decoupled-next-check", Date::now()->subSeconds(1)->getTimestamp());
 
     expect($handler->confirmDecoupledTan())->toBeFalse();
     expect(lastDecoupledFlashText())->toContain('Konnte keine Verbindung zum Server aufbauen');

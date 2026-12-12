@@ -2,6 +2,7 @@
 
 return [
     'new-project-button' => 'Neues Projekt',
+    'new-project-button-short' => 'Projekt',
     'breadcrumb' => [
         'todo' => 'TODO',
         'booking' => [
@@ -20,6 +21,7 @@ return [
             'credentials-delete' => 'Zugang löschen',
             'login' => 'Login',
             'tan-mode' => 'Tan-Modus',
+            'tan-medium' => 'TAN-Medium',
             'sepa' => 'Konten',
             'import-konto' => 'Neu',
             'import-transactions' => 'Aktualisieren',
@@ -27,12 +29,13 @@ return [
         'sitzung' => 'Sitzung',
         'budget-plan' => 'Haushaltsplan',
         'budget-plan-edit' => 'Bearbeiten',
-        'budget-plan-import' => 'Importieren',
+        'budget-plan-amendment-edit' => 'Nachtrag bearbeiten',
         'hhp-title-details' => 'Haushaltstitel Details',
         'project' => 'Projekt',
         'project-new' => 'Neu',
         'project-edit' => 'Ändern',
         'abrechnung' => 'Abrechnung',
+        'expense-edit' => 'Bearbeiten',
         'belege-pdf' => 'Belege-PDF',
         'belege-file' => 'Beleg-Datei',
         'zahlungsanweisung-pdf' => 'Zahlungsanweisung-PDF',

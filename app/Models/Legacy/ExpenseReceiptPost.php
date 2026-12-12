@@ -2,6 +2,9 @@
 
 namespace App\Models\Legacy;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -31,29 +34,24 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['id', 'projekt_posten_id', 'ausgaben', 'einnahmen'])]
+#[Table(name: 'beleg_posten')]
+#[WithoutTimestamps]
 class ExpenseReceiptPost extends Model
 {
     use HasFactory;
 
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return BelongsTo<ExpenseReceipt, $this>
      */
-    protected $table = 'beleg_posten';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['id', 'projekt_posten_id', 'ausgaben', 'einnahmen'];
-
     public function expensesReceipt(): BelongsTo
     {
         return $this->belongsTo(ExpenseReceipt::class, 'beleg_id', 'id');
     }
 
+    /**
+     * @return HasMany<Booking, $this>
+     */
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class, 'beleg_id')->where('beleg_type', 'belegposten');

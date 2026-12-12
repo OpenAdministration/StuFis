@@ -371,11 +371,18 @@ abstract class Renderer extends EscFunc
             throw new LegacyDieException(500, 'Konnte keine Haushaltspläne finden');
         }
         if (! isset($routeInfo['hhp-id'])) {
-            foreach (array_reverse($hhps, true) as $id => $hhp) {
-                if ($hhp['state'] === 'final') {
-                    $routeInfo['hhp-id'] = $id;
+            // default to the newest Active plan — the one being booked against (OP#589 F1); if
+            // none is live, the newest Completed one, so the history pages still have a target
+            foreach (['completed', 'active'] as $preferredState) {
+                foreach (array_reverse($hhps, true) as $id => $hhp) {
+                    if ($hhp['state'] === $preferredState) {
+                        $routeInfo['hhp-id'] = $id;
+                    }
                 }
             }
+            // no live or finished plan yet (e.g. a new instance whose first plan is still a
+            // draft): fall back to the newest plan instead of leaving the selection empty
+            $routeInfo['hhp-id'] ??= array_key_first($hhps);
         } ?>
         <form action="<?php echo $urlPrefix.$routeInfo['hhp-id'].$urlSuffix; ?>"
               data-action='<?php echo $urlPrefix.'%%'.$urlSuffix; ?>'>
@@ -386,7 +393,7 @@ abstract class Renderer extends EscFunc
                         $bis = ! empty($hhp['bis']) ? date_create($hhp['bis'])->format('M Y') : false;
                         $name = $bis ? $von.' bis '.$bis : 'ab '.$von; ?>
                         <option value="<?php echo $id; ?>" <?php echo $id == $routeInfo['hhp-id'] ? 'selected' : ''; ?>
-                                data-subtext="<?php echo $hhp['state']; ?>"><?php echo $name; ?>
+                                data-subtext="<?php echo htmlspecialchars(__('budget-plan.stateNames.'.$hhp['state'])); ?>"><?php echo $name; ?>
                         </option>
                         <?php
                     } ?>

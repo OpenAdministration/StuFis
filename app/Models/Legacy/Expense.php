@@ -2,8 +2,12 @@
 
 namespace App\Models\Legacy;
 
+use App\Models\Project;
 use App\States\Expense\ExpenseState;
 use Cknow\Money\Money;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
@@ -67,29 +71,24 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['projekt_id', 'name_suffix', 'state', 'ok_belege', 'ok_hv', 'ok_kv', 'payed', 'rejected', 'zahlung_iban', 'zahlung_name', 'zahlung_vwzk', 'address', 'last_change', 'last_change_by', 'etag', 'version', 'created'])]
+#[Table(name: 'auslagen')]
+#[WithoutTimestamps]
 class Expense extends Model
 {
     use HasFactory;
 
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return BelongsTo<Project, $this>
      */
-    protected $table = 'auslagen';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['projekt_id', 'name_suffix', 'state', 'ok_belege', 'ok_hv', 'ok_kv', 'payed', 'rejected', 'zahlung_iban', 'zahlung_name', 'zahlung_vwzk', 'address', 'last_change', 'last_change_by', 'etag', 'version', 'created'];
-
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class, 'projekt_id');
     }
 
+    /**
+     * @return HasMany<ExpenseReceipt, $this>
+     */
     public function receipts(): HasMany
     {
         return $this->hasMany(ExpenseReceipt::class, 'auslagen_id');
@@ -113,42 +112,42 @@ class Expense extends Model
     protected function okKv(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function okHv(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function okBelege(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function payed(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function rejected(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 
     protected function state(): Attribute
     {
         return Attribute::make(
-            get: fn (string $value) => explode(';', $value)[0],
+            get: fn (string $value): string => explode(';', $value)[0],
         );
     }
 

@@ -1587,6 +1587,16 @@ function defaultPostModalHandler(values) {
 }
 
 function xpAjaxErrorHandler(jqXHR, textStatus, errorThrown) {
+    // request body over post_max_size: the server answers with a readable message (OP#602)
+    if (jqXHR.status == 413) {
+        var tooLarge = parseData(jqXHR.responseText || '');
+        $("#please-wait-dlg").modal("hide");
+        $("#server-message-label").text(tooLarge.title || 'Dateien zu groß');
+        $("#server-message-content").empty().append($('<p>').text(tooLarge.msg || 'Die gesendeten Dateien sind zu groß. Bitte lade die Dateien einzeln hoch und speichere zwischendurch.'));
+        $("#server-message-dlg").modal("show");
+        $("#server-message-dlg").css({opacity: 1});
+        return;
+    }
     if ((jqXHR.status == 403 || jqXHR.status == 404) &&
         typeof(jqXHR.responseText) != 'undefined' &&
         typeof(parseData(jqXHR.responseText).success) == 'boolean') {
@@ -2039,3 +2049,35 @@ function selectText(element) {
         selection.addRange(range);
     }
 }
+
+/**
+ * File inputs carrying data-upload-* constraints (see FormTemplater::getFileForm) are checked as
+ * soon as a file is picked, so a file the server would reject is never sent (OP#602).
+ */
+$(document).on("change", "input[type=file][data-upload-max-size]", function () {
+    var input = this;
+    var file = input.files && input.files[0];
+    if (!file) {
+        return;
+    }
+    var $group = $(input).closest(".form-group");
+    var allowed = String($(input).attr("data-upload-extensions") || "").split(",");
+    var extension = file.name.split(".").pop().toLowerCase();
+    var message = "";
+    if (allowed[0] !== "" && allowed.indexOf(extension) === -1) {
+        message = $(input).attr("data-upload-wrong-type");
+    } else if (file.size > parseInt($(input).attr("data-upload-max-size"), 10)) {
+        message = $(input).attr("data-upload-too-large");
+    }
+    $group.find(".upload-error").remove();
+    $group.toggleClass("has-error", message !== "");
+    if (message === "") {
+        return;
+    }
+    $('<p class="help-block upload-error">').text(message.replace(":name", function () { return file.name; })).appendTo($group);
+    if ($(input).data("fileinput")) {
+        $(input).fileinput("clear");
+    } else {
+        input.value = "";
+    }
+});

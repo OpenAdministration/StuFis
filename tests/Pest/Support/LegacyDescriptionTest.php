@@ -1,6 +1,6 @@
 <?php
 
-use App\Rules\FluxEditorRule;
+use App\Support\Editor\EditorHtml;
 use App\Support\LegacyDescription;
 
 // Contract tests for LegacyDescription, which converts old plain-text project
@@ -66,15 +66,12 @@ it('treats empty or whitespace-only values as not plain text', function (): void
     expect(LegacyDescription::isPlainText("  \n  "))->toBeFalse();
 });
 
-// --- integration with the write-time validation rule ---
+// --- integration with the editor HTML cleaner ---
 
-it('produces html that passes FluxEditorRule', function (): void {
+it('produces html that EditorHtml keeps intact', function (): void {
     $html = LegacyDescription::toHtml("Angebot < 100€\n\nsiehe \"Anhang\" & Notizen\nmit Umbruch");
 
-    $failed = false;
-    (new FluxEditorRule)->validate('beschreibung', $html, function () use (&$failed): void {
-        $failed = true;
-    });
-
-    expect($failed)->toBeFalse();
+    // the sanitizer re-serialises (&quot; → &#34;, <br> → <br />), so compare what a browser renders
+    $rendered = fn (string $markup): string => html_entity_decode(str_replace('<br />', '<br>', $markup), ENT_QUOTES | ENT_HTML5);
+    expect($rendered((new EditorHtml)->clean($html)))->toBe($rendered($html));
 });

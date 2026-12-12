@@ -2,14 +2,15 @@
 
 namespace App\Models\Legacy;
 
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
-use Illuminate\Support\Facades\Date;
 
 /**
  * App\Models\Legacy\LegacyBudgetPlan
@@ -34,22 +35,14 @@ use Illuminate\Support\Facades\Date;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['von', 'bis', 'state'])]
+#[Table(name: 'haushaltsplan')]
+#[WithoutTimestamps]
 class LegacyBudgetPlan extends Model
 {
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return HasMany<LegacyBudgetGroup, $this>
      */
-    protected $table = 'haushaltsplan';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['von', 'bis', 'state'];
-
     public function budgetGroups(): HasMany
     {
         return $this->hasMany(LegacyBudgetGroup::class, 'hhp_id');
@@ -60,22 +53,9 @@ class LegacyBudgetPlan extends Model
         return $this->throughBudgetGroups()->hasBudgetItems();
     }
 
-    public static function latest(): \Eloquent|static
+    public static function latest(): \Eloquent|static|null
     {
         return self::orderBy('id', 'desc')->first();
-    }
-
-    public static function findByDate(?Carbon $date = null): ?static
-    {
-        $date ??= Date::now();
-
-        // `bis` is the last day inside the plan and is stored at midnight, so
-        // compare against the start of $date's day to include the whole `bis`
-        // day (a date created at 14:00 on the bis date still belongs to the plan).
-        return self::query()->where('von', '<=', $date)
-            ->where(fn ($query) => $query->where('bis', '>=', $date->copy()->startOfDay())
-                ->orWhereNull('bis'))
-            ->first();
     }
 
     public function label(): string

@@ -21,11 +21,7 @@ namespace forms;
 
 use App\Exceptions\LegacyDieException;
 use App\Models\Legacy\BankTransaction;
-use App\Models\Legacy\LegacyBudgetPlan;
-use App\Models\Setting;
-use App\Models\TaxBudget;
 use booking\BookingTableManager;
-use booking\HHPHandler;
 use Exception;
 use forms\chat\ChatHandler;
 use forms\projekte\auslagen\AuslagenHandler2;
@@ -73,12 +69,6 @@ class RestHandler extends EscFunc
                 break;
             case 'save-new-kasse-entry':
                 $this->saveNewKasseEntry();
-                break;
-            case 'save-hhp-import':
-                $this->saveHhpImport($routeInfo);
-                break;
-            case 'add-tax-budgets':
-                $this->saveTaxBudgets($routeInfo);
                 break;
             case 'mirror':
                 $this->mirrorInput();
@@ -527,7 +517,7 @@ class RestHandler extends EscFunc
                     if (! $r || count($r) === 0) {
                         break;
                     }
-                    $pdate = date_create(substr($r[0]['createdat'], 0, 4).'-01-01 00:00:00');
+                    $pdate = date_create(substr($r[0]['created_at'], 0, 4).'-01-01 00:00:00');
                     $pdate->modify('+1 year');
                     $now = date_create();
                     // info mail
@@ -1168,106 +1158,6 @@ class RestHandler extends EscFunc
                 }
             }
         }
-    }
-
-    private function saveHhpImport($routeInfo): void
-    {
-        $hhpHandler = new HHPHandler($routeInfo);
-        $db = DBConnector::getInstance();
-        $db->dbBegin();
-        $res = $hhpHandler->saveNewHHP();
-        if ($res === true) {
-            $res = $db->dbCommit();
-        }
-        if ($res === true) {
-            JsonController::print_json(
-                [
-                    'success' => true,
-                    'status' => '200',
-                    'msg' => 'Erfolgreich gespeichert',
-                    'type' => 'modal',
-                    'subtype' => 'server-success',
-                    'reload' => 1000,
-                    'headline' => 'Daten gespeichert',
-                    'redirect' => URIBASE.'hhp',
-                ]
-            );
-        } else {
-            JsonController::print_json(
-                [
-                    'success' => false,
-                    'status' => '500',
-                    'msg' => 'Ein Fehler ist aufgetreten',
-                    'type' => 'modal',
-                    'subtype' => 'server-error',
-                    'headline' => 'Daten nicht gespeichert',
-                ]
-            );
-        }
-    }
-
-    private function saveTaxBudgets($routeInfo): void
-    {
-        if (! Setting::get('tax.active', false)) {
-            JsonController::print_json(
-                [
-                    'success' => false,
-                    'status' => '403',
-                    'msg' => 'Die Umsatzsteuer-Funktion ist nicht aktiviert',
-                    'type' => 'modal',
-                    'subtype' => 'server-error',
-                    'headline' => 'Nicht aktiviert',
-                ]
-            );
-
-            return;
-        }
-
-        $hhpId = (int) $routeInfo['hhp-id'];
-        if (LegacyBudgetPlan::find($hhpId) === null) {
-            JsonController::print_json(
-                [
-                    'success' => false,
-                    'status' => '404',
-                    'msg' => 'Der Haushaltsplan existiert nicht',
-                    'type' => 'modal',
-                    'subtype' => 'server-error',
-                    'headline' => 'Nicht gefunden',
-                ]
-            );
-
-            return;
-        }
-
-        try {
-            TaxBudget::addToPlan($hhpId);
-        } catch (Exception $e) {
-            JsonController::print_json(
-                [
-                    'success' => false,
-                    'status' => '500',
-                    'msg' => 'Ein Fehler ist aufgetreten',
-                    'type' => 'modal',
-                    'subtype' => 'server-error',
-                    'headline' => 'Daten nicht gespeichert',
-                ]
-            );
-
-            return;
-        }
-
-        JsonController::print_json(
-            [
-                'success' => true,
-                'status' => '200',
-                'msg' => 'Umsatzsteuer-Titel wurden hinzugefügt',
-                'type' => 'modal',
-                'subtype' => 'server-success',
-                'reload' => 1000,
-                'headline' => 'Daten gespeichert',
-                'redirect' => URIBASE.'hhp/'.$hhpId,
-            ]
-        );
     }
 
     private function clearFintsSession(): void

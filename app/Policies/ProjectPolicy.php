@@ -2,7 +2,7 @@
 
 namespace App\Policies;
 
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 use App\States\Project\Applied;
 use App\States\Project\ApprovedByFinance;
@@ -76,7 +76,7 @@ class ProjectPolicy
             return false;
         }
 
-        $isOwner = $user->id === $project->creator->id;
+        $isOwner = $user->id === $project->creator_id;
         $isOrg = $user->getCommittees()->contains($project->org);
 
         $financeAll = $user->can('check-receipts', User::class);

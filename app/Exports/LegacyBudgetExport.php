@@ -40,10 +40,17 @@ class LegacyBudgetExport implements FromView, WithColumnFormatting, WithColumnWi
         ];
     }
 
-    public function sum(string $column, array|Collection $rows)
+    /**
+     * Section total over the group rows. A section without groups gets a plain 0: an empty
+     * =SUM() is a formula error that the pre-calculation throws on, failing the whole download.
+     */
+    public function sum(string $column, array|Collection $rows): string
     {
         $rows = collect($rows);
-        $fields = $rows->map(fn ($row) => "$column$row")->join(',');
+        if ($rows->isEmpty()) {
+            return '0';
+        }
+        $fields = $rows->map(fn ($row): string => "$column$row")->join(',');
 
         return '=SUM('.$fields.')';
     }

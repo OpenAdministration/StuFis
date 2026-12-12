@@ -2,16 +2,18 @@
 
 namespace App\Support;
 
+use App\Support\Editor\EditorHtml;
+
 /**
  * Converts legacy plain-text project descriptions into the HTML that the
  * flux:editor and the raw-HTML show view now expect.
  *
  * Old projects stored `projekte.beschreibung` as plain text with real "\n"
  * line breaks. Since the 4.4 rewrite the field is edited with flux:editor and
- * rendered as raw HTML ({!! $project->beschreibung !!}), where bare newlines
+ * rendered as HTML (<x-editor-html>), where bare newlines
  * collapse to spaces — so the line breaks are lost in both the editor and the
  * view. This turns such plain text into whitelist-safe HTML (only <p>/<br>,
- * all content entity-escaped) so it survives {@see FluxEditorRule}.
+ * all content entity-escaped) so it passes {@see EditorHtml} unchanged.
  */
 class LegacyDescription
 {

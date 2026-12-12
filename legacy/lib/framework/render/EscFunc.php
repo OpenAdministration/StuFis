@@ -10,7 +10,7 @@ abstract class EscFunc
     {
         $year = date('y', strtotime($createdate));
 
-        return $this->internalHyperLinkEscapeFunction("IP-$year-$id $name", "projekt/$id");
+        return $this->internalHyperLinkEscapeFunction(htmlspecialchars("IP-$year-$id $name"), "projekt/$id");
     }
 
     protected function auslagenLinkEscapeFunction($projektId, $auslagenId, $name): string

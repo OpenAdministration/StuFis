@@ -41,6 +41,9 @@ class ApplicationAttachment extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<Application, $this>
+     */
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);
