@@ -48,6 +48,21 @@ it('maps the standard claims to the user', function (): void {
         ->and(session('oidc.committees'))->toBe(['Students Council']);
 });
 
+it('takes over the iban only if the provider sends one', function (array $claims, ?string $expected): void {
+    $socialiteUser = (new SocialiteUser)->setRaw(['sub' => 'uuid-1', ...$claims])->map(['id' => 'uuid-1']);
+    $driver = Mockery::mock(OpenIdConnectProvider::class);
+    $driver->shouldReceive('user')->andReturn($socialiteUser);
+
+    [, $attributes] = oidcService($driver)->userFromCallback(request());
+
+    expect(array_key_exists('iban', $attributes))->toBe($expected !== null)
+        ->and($attributes['iban'] ?? null)->toBe($expected);
+})->with([
+    'sent' => [['iban' => 'DE02500105170137075030'], 'DE02500105170137075030'],
+    'empty' => [['iban' => ''], null],
+    'missing' => [[], null],
+]);
+
 it('verifies the logout token of the request with the socialite driver', function (): void {
     $driver = Mockery::mock(OpenIdConnectProvider::class);
     $driver->shouldReceive('verifyLogoutToken')->once()->with('the-token')->andReturn(['sub' => 'uuid-1', 'sid' => 'session-1']);

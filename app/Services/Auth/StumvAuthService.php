@@ -3,30 +3,46 @@
 namespace App\Services\Auth;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * StuMV as identity provider.
  *
- * Login, groups and logout are plain OIDC against StuMV's realm-bound endpoints
- * ({host}/{realm}/.well-known/openid-configuration). Committees are not part of the claims,
- * they are read from StuMV's Directory API ({host}/api/{realm}/...), which only accepts
- * client-credentials tokens of an API client registered for the same realm - a separate
- * client from the OIDC login client.
+ * Login and logout are plain OIDC against StuMV's realm-bound endpoints
+ * ({host}/{realm}/.well-known/openid-configuration). Groups come from the claims at login;
+ * their later refreshes and the committees, which are not part of the claims, are read from
+ * StuMV's Directory API ({host}/api/{realm}/...). It only accepts client-credentials tokens of
+ * an API client registered for the same realm - a separate client from the OIDC login client.
  */
 class StumvAuthService extends OidcAuthService
 {
+    use CachesStumvData;
+
     public const DRIVER = 'stumv';
 
     private function realm(): string
     {
         return (string) config('stufis.realm');
+    }
+
+    #[\Override]
+    public function userFromCallback(Request $request): array
+    {
+        // a new login always starts with current data
+        Session::forget('stumv.committees');
+
+        $user = parent::userFromCallback($request);
+        $this->putStumvData('stumv.groups', parent::userGroupsRaw());
+        $this->putStumvData('stumv.profile', collect());
+
+        return $user;
     }
 
     /**
@@ -36,26 +52,58 @@ class StumvAuthService extends OidcAuthService
     #[\Override]
     public function userCommittees(): Collection
     {
-        if (Session::has('stumv.committees')) {
-            return collect(Session::get('stumv.committees'));
-        }
-
-        try {
-            // the LDAP uid (preferred_username), the sub is the LDAP entryUUID
-            $username = rawurlencode((string) Auth::user()->username);
-            $ous = $this->api()->get("{$this->realm()}/users/$username/committees")->throw()->collect();
+        return $this->rememberStumvData('stumv.committees', function (): Collection {
+            $ous = $this->fetchOfUser('committees');
             $all = $this->committeeNames();
-            $committees = $ous->mapWithKeys(fn (string $ou): array => [$ou => $all->get($ou, $ou)]);
-        } catch (Throwable $e) {
-            // do not break every page if StuMV is unreachable, but do not cache the failure
-            report($e);
+
+            return $ous->mapWithKeys(fn (string $ou): array => [$ou => $all->get($ou, $ou)]);
+        });
+    }
+
+    /**
+     * Group cns of the logged-in user, the same values as the groups claim. Asked on every
+     * page, so the profile picture is kept current here as well.
+     */
+    #[\Override]
+    public function userGroupsRaw(): Collection
+    {
+        $this->refreshProfile();
+
+        return $this->rememberStumvData('stumv.groups', fn (): Collection => $this->fetchOfUser('groups'));
+    }
+
+    /**
+     * Updates the stored picture on the same schedule, it stays as it is during an outage.
+     * The API has no address (OP#678), that one only comes with the login.
+     */
+    private function refreshProfile(): void
+    {
+        $this->rememberStumvData('stumv.profile', function (): Collection {
+            Auth::user()->update([
+                'picture_url' => $this->normalizeUrl((string) $this->requestOfUser()->throw()->json('picture')),
+            ]);
 
             return collect();
-        }
+        });
+    }
 
-        Session::put('stumv.committees', $committees->all());
+    /**
+     * StuMV answers 404 for a person who is no longer a member of the realm: unlike an outage
+     * this means they have no memberships anymore.
+     */
+    private function fetchOfUser(string $resource): Collection
+    {
+        $response = $this->requestOfUser("/$resource");
 
-        return $committees;
+        return $response->notFound() ? collect() : $response->throw()->collect();
+    }
+
+    private function requestOfUser(string $path = ''): Response
+    {
+        // the LDAP uid (preferred_username), the sub is the LDAP entryUUID
+        $username = rawurlencode((string) Auth::user()->username);
+
+        return $this->api()->get("{$this->realm()}/users/$username$path");
     }
 
     /**
@@ -91,6 +139,8 @@ class StumvAuthService extends OidcAuthService
     {
         return Http::baseUrl(rtrim((string) $this->config('host'), '/').'/api/')
             ->withToken($this->apiToken())
+            ->connectTimeout(3)
+            ->timeout(5)
             ->acceptJson();
     }
 
@@ -108,6 +158,8 @@ class StumvAuthService extends OidcAuthService
         $tokenUrl = rtrim((string) $this->config('base_url'), '/').'/oauth/token';
         $response = Http::asForm()
             ->acceptJson()
+            ->connectTimeout(3)
+            ->timeout(5)
             ->post($tokenUrl, [
                 'grant_type' => 'client_credentials',
                 'client_id' => $this->config('api.client_id'),

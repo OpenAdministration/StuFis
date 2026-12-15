@@ -84,9 +84,13 @@ class OidcAuthService extends AuthService
             'username' => $this->claim($claims, 'username', $user->getNickname()),
             'email' => $this->claim($claims, 'email', $user->getEmail()),
             'picture_url' => $this->normalizeUrl((string) $this->claim($claims, 'picture_url', '')),
-            'iban' => (string) $this->claim($claims, 'iban', ''),
             'address' => $this->formatAddress($this->claim($claims, 'address', '')),
         ];
+
+        // a stored iban stays untouched if the IdP provides none (StuMV never does)
+        if (filled($iban = $this->claim($claims, 'iban'))) {
+            $userAttributes['iban'] = (string) $iban;
+        }
 
         return [$identifiers, $userAttributes];
     }

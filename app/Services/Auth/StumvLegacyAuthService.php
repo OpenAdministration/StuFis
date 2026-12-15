@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
-use Throwable;
 
 /**
  * StuMV 1 as identity provider, for the transition to StuMV 2 (StumvAuthService).
@@ -22,6 +21,8 @@ use Throwable;
  */
 class StumvLegacyAuthService extends AuthService
 {
+    use CachesStumvData;
+
     public const DRIVER = 'stumv-legacy';
 
     protected function driver(): StumvLegacyProvider
@@ -43,6 +44,8 @@ class StumvLegacyAuthService extends AuthService
     {
         return Http::baseUrl(rtrim((string) $this->config('host'), '/').'/api/')
             ->withToken((string) session('stumv-legacy.access_token'))
+            ->connectTimeout(3)
+            ->timeout(5)
             ->acceptJson();
     }
 
@@ -58,6 +61,8 @@ class StumvLegacyAuthService extends AuthService
         $user = $this->driver()->user();
         $attributes = $user->getRaw();
 
+        // a new login always starts with current data
+        Session::forget(['stumv-legacy.committees', 'stumv-legacy.groups']);
         session(['stumv-legacy.access_token' => $user->token]);
 
         $identifiers = [
@@ -69,9 +74,13 @@ class StumvLegacyAuthService extends AuthService
             'username' => $user->getNickname(),
             'email' => $user->getEmail(),
             'picture_url' => $this->normalizeUrl((string) ($attributes['picture'] ?? '')),
-            'iban' => (string) ($attributes['iban'] ?? ''),
             'address' => $this->formatAddress($attributes['address'] ?? ''),
         ];
+
+        // a stored iban stays untouched if StuMV provides none
+        if (filled($attributes['iban'] ?? null)) {
+            $userAttributes['iban'] = (string) $attributes['iban'];
+        }
 
         return [$identifiers, $userAttributes];
     }
@@ -123,25 +132,8 @@ class StumvLegacyAuthService extends AuthService
         return redirect()->away(rtrim((string) $this->config('host'), '/').'/'.ltrim((string) $this->config('logout_path'), '/'));
     }
 
-    /**
-     * Cached per session; a failing StuMV does not break every page and is not cached.
-     */
     private function rememberFromApi(string $sessionKey, string $path): Collection
     {
-        if (Session::has($sessionKey)) {
-            return collect(Session::get($sessionKey));
-        }
-
-        try {
-            $data = $this->api()->get($path)->throw()->collect();
-        } catch (Throwable $e) {
-            report($e);
-
-            return collect();
-        }
-
-        Session::put($sessionKey, $data->all());
-
-        return $data;
+        return $this->rememberStumvData($sessionKey, fn (): Collection => $this->api()->get($path)->throw()->collect());
     }
 }

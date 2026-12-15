@@ -3,6 +3,7 @@
 use App\Services\Auth\AuthService;
 use App\Services\Auth\StumvLegacyAuthService;
 use App\Services\Auth\StumvLegacyProvider;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Facades\Socialite;
@@ -21,6 +22,8 @@ beforeEach(function (): void {
 
 /**
  * StumvLegacyAuthService whose socialite driver returns the given StuMV 1 /api/user response
+ *
+ * @param  array<string, mixed>  $apiUser
  */
 function legacyServiceWithUser(array $apiUser): StumvLegacyAuthService
 {
@@ -66,12 +69,13 @@ it('maps the StuMV 1 user to a stumv account', function (): void {
             'email' => 'jane@example.org',
             'address' => "Mainstreet 1\n12345 Town",
         ])
+        ->and($attributes)->not->toHaveKey('iban')
         ->and(session('stumv-legacy.access_token'))->toBe('new-user-token');
 });
 
 it('redirects to the StuMV 1 passport authorization with the needed scopes', function (): void {
     // socialite keeps the OAuth state in the session of the request
-    request()->setLaravelSession(app('session.store'));
+    request()->setLaravelSession(resolve('session.store'));
     $url = Socialite::driver(StumvLegacyAuthService::DRIVER)->scopes(['profile', 'committees', 'groups'])->redirect()->getTargetUrl();
 
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
@@ -91,11 +95,36 @@ it('reads the committees of the realm with the user token and caches them in the
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer user-token'));
 });
 
-it('returns no committees and caches nothing if StuMV 1 fails', function (): void {
-    Http::fake(['*' => Http::response(status: 500)]);
+it('keeps the last known groups during a StuMV 1 outage and recovers afterwards', function (): void {
+    config(['services.stumv-legacy.group-mapping' => ['login' => true, 'ref-finanzen' => 'ref-finanzen']]);
+    $members = 'cn=members,ou=demo,ou=Communities,dc=example,dc=de';
+    $finance = 'cn=ref-finanzen,ou=Groups,ou=demo,ou=Communities,dc=example,dc=de';
+    $response = Http::response([$members, $finance]);
+    Http::fake(function () use (&$response): PromiseInterface {
+        return $response;
+    });
+    $service = new StumvLegacyAuthService;
+    $service->userGroups();
 
-    expect((new StumvLegacyAuthService)->userCommittees())->toBeEmpty()
-        ->and(session()->has('stumv-legacy.committees'))->toBeFalse();
+    $response = Http::response(status: 500);
+    $this->travel(16)->minutes();
+    expect($service->userGroups()->all())->toBe(['login', 'ref-finanzen'])
+        ->and($service->userGroups()->all())->toBe(['login', 'ref-finanzen']);
+    Http::assertSentCount(2);
+
+    $response = Http::response([$members]);
+    $this->travel(61)->seconds();
+    expect($service->userGroups()->all())->toBe(['login']);
+});
+
+it('discards cached data on a new login', function (): void {
+    fakeLegacyGroups([]);
+    $service = legacyServiceWithUser(['id' => 'entry-uuid-1', 'nickname' => 'jdoe', 'name' => 'Jane Doe', 'email' => 'jane@example.org']);
+    $service->userGroupsRaw();
+
+    $service->userFromCallback(request());
+
+    expect(session()->has('stumv-legacy.groups'))->toBeFalse();
 });
 
 it('maps realm groups by cn or full dn and ignores groups of other realms', function (): void {

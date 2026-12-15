@@ -1,12 +1,15 @@
 <?php
 
 use App\Models\User;
+use App\Services\Auth\OpenIdConnectProvider;
 use App\Services\Auth\StumvAuthService;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use SocialiteProviders\Manager\OAuth2\User as SocialiteUser;
 
 uses(DatabaseTransactions::class);
 
@@ -73,12 +76,39 @@ it('destroys all sessions of a StuMV user on back-channel logout without sid', f
         ->and(DB::table('sessions')->where('id', 'device-a')->exists())->toBeFalse();
 });
 
-it('returns no committees and caches nothing if StuMV fails', function (): void {
+it('returns no committees and pauses before asking again if StuMV fails', function (): void {
     Http::fake(['*' => Http::response(status: 500)]);
     $this->actingAs(user());
+    $service = new StumvAuthService;
 
-    expect((new StumvAuthService)->userCommittees())->toBeEmpty()
-        ->and(session()->has('stumv.committees'))->toBeFalse();
+    expect($service->userCommittees())->toBeEmpty()
+        ->and($service->userCommittees())->toBeEmpty();
+    Http::assertSentCount(1);
+
+    $this->travel(61)->seconds();
+    $service->userCommittees();
+    Http::assertSentCount(2);
+});
+
+it('refreshes the committees after 15 minutes', function (): void {
+    $committees = ['stura'];
+    Http::fake([
+        'stumv.test/demo/oauth/token' => Http::response(['access_token' => 'api-token', 'expires_in' => 3600]),
+        'stumv.test/api/demo/committees' => Http::response([]),
+        'stumv.test/api/demo/users/*/committees' => function () use (&$committees) {
+            return Http::response($committees);
+        },
+    ]);
+    $this->actingAs(user());
+    $service = new StumvAuthService;
+    $service->userCommittees();
+    $committees = ['fsr-inf'];
+
+    $this->travel(14)->minutes();
+    expect($service->userCommittees()->keys()->all())->toBe(['stura']);
+
+    $this->travel(2)->minutes();
+    expect($service->userCommittees()->keys()->all())->toBe(['fsr-inf']);
 });
 
 it('maps group dns of the legacy configuration to their cn', function (): void {
@@ -88,7 +118,73 @@ it('maps group dns of the legacy configuration to their cn', function (): void {
         'ref-finanzen-hv' => 'ref-finanzen-hhv',
         'admin' => null,
     ]]);
-    session(['oidc.groups-raw' => ['ref-finanzen', 'something-else']]);
+    Http::fake([
+        'stumv.test/demo/oauth/token' => Http::response(['access_token' => 'api-token', 'expires_in' => 3600]),
+        'stumv.test/api/demo/users/'.user()->username => Http::response(['picture' => null]),
+        'stumv.test/api/demo/users/*/groups' => Http::response(['ref-finanzen', 'something-else']),
+    ]);
+    $this->actingAs(user());
 
     expect((new StumvAuthService)->userGroups()->all())->toBe(['login', 'ref-finanzen']);
+});
+
+it('starts with the groups of the login and refreshes them from the api', function (): void {
+    $socialiteUser = (new SocialiteUser)->setRaw(['sub' => 'uuid-1', 'groups' => ['ref-finanzen']])
+        ->map(['id' => 'uuid-1', 'name' => 'Jane Doe', 'email' => 'jane@example.org']);
+    $driver = Mockery::mock(OpenIdConnectProvider::class);
+    $driver->shouldReceive('user')->andReturn($socialiteUser);
+    $service = Mockery::mock(StumvAuthService::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $service->shouldReceive('driver')->andReturn($driver);
+
+    $response = Http::response(['ref-finanzen-kv']);
+    Http::fake([
+        'stumv.test/demo/oauth/token' => Http::response(['access_token' => 'api-token', 'expires_in' => 3600]),
+        'stumv.test/api/demo/users/'.user()->username => Http::response(['picture' => null]),
+        'stumv.test/api/demo/users/*/groups' => function () use (&$response): PromiseInterface {
+            return $response;
+        },
+    ]);
+    $this->actingAs(user());
+
+    [, $attributes] = $service->userFromCallback(request());
+    // StuMV provides no iban, a stored one must not be overwritten
+    expect($attributes)->not->toHaveKey('iban');
+    expect($service->userGroupsRaw()->all())->toBe(['ref-finanzen']);
+    Http::assertNothingSent();
+
+    $this->travel(16)->minutes();
+    expect($service->userGroupsRaw()->all())->toBe(['ref-finanzen-kv']);
+
+    // outage: keep the last known groups
+    $response = Http::response(status: 500);
+    $this->travel(16)->minutes();
+    expect($service->userGroupsRaw()->all())->toBe(['ref-finanzen-kv']);
+
+    // no longer a member of the realm
+    $response = Http::response(status: 404);
+    $this->travel(61)->seconds();
+    expect($service->userGroupsRaw())->toBeEmpty();
+});
+
+it('refreshes the profile picture and keeps it during an outage', function (): void {
+    $user = user();
+    $user->update(['picture_url' => 'https://stumv.test/old.webp', 'address' => 'Mainstreet 1']);
+    $this->actingAs($user);
+    $status = 200;
+    Http::fake([
+        'stumv.test/demo/oauth/token' => Http::response(['access_token' => 'api-token', 'expires_in' => 3600]),
+        'stumv.test/api/demo/users/*/groups' => Http::response([]),
+        'stumv.test/api/demo/users/*' => function () use (&$status) {
+            return Http::response(['picture' => 'https://stumv.test/new.webp'], $status);
+        },
+    ]);
+    $service = new StumvAuthService;
+
+    $service->userGroupsRaw();
+    expect($user->fresh())->picture_url->toBe('https://stumv.test/new.webp')->address->toBe('Mainstreet 1');
+
+    $status = 500;
+    $this->travel(16)->minutes();
+    $service->userGroupsRaw();
+    expect($user->fresh()->picture_url)->toBe('https://stumv.test/new.webp');
 });
