@@ -3,6 +3,7 @@
 namespace Tests\Pest\Auth;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 
 /**
@@ -25,3 +26,12 @@ it('does not report an OAuth InvalidStateException', function (): void {
 
     expect($handler->shouldReport(new InvalidStateException))->toBeFalse();
 });
+
+it('throws InvalidStateException for a stale callback with every provider', function (string $driver): void {
+    config(["services.$driver.client_id" => 'id', "services.$driver.client_secret" => 'secret']);
+    request()->setLaravelSession(resolve('session.store'));
+    session(['state' => 'current-state']);
+    request()->merge(['state' => 'stale-state', 'code' => 'some-code']);
+
+    expect(fn () => Socialite::driver($driver)->user())->toThrow(InvalidStateException::class);
+})->with(['stumv', 'oidc', 'stumv-legacy']);

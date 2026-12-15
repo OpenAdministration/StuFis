@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use Laravel\Socialite\Two\InvalidStateException;
 use SocialiteProviders\OpenIDConnect\Provider;
 
 /**
@@ -25,5 +26,18 @@ class OpenIdConnectProvider extends Provider
         }
 
         return $user;
+    }
+
+    /**
+     * The base provider reports a stale or lost state (expired login, back button, reused
+     * callback url) as a generic InvalidArgumentException. Socialite's own exception is the one
+     * bootstrap/app.php answers with a fresh login instead of a 500.
+     */
+    #[\Override]
+    protected function hasInvalidState()
+    {
+        throw_if(parent::hasInvalidState(), InvalidStateException::class);
+
+        return false;
     }
 }
