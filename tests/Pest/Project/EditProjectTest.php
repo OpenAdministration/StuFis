@@ -273,6 +273,14 @@ it('reorders posts by drag and persists the order', function (): void {
         ->toBe(['Third', 'First', 'Second']);
 });
 
+// Older projects have the same position on all posts, the id has to decide then (OP#679). The
+// clause itself is checked, as the database may return ties in id order by chance.
+it('orders posts with the same position by id', function (): void {
+    $orders = Project::factory()->by(user())->create()->posts()->getQuery()->getQuery()->orders;
+
+    expect(array_column($orders, 'column'))->toBe(['position', 'id']);
+});
+
 it('ignores a sort for a row that is no longer there', function (): void {
     Livewire::test('pages::project.edit-project')
         ->assertCount('posts', 1)

@@ -171,7 +171,7 @@ class Project extends Model
      */
     public function posts(): HasMany
     {
-        return $this->hasMany(ProjectPost::class, 'projekt_id')->orderBy('position');
+        return $this->hasMany(ProjectPost::class, 'projekt_id')->orderBy('position')->orderBy('id');
     }
 
     public function expensePosts(): HasManyThrough
