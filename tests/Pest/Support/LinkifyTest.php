@@ -36,7 +36,7 @@ it('links text both before and after a project reference', function (): void {
 });
 
 it('links multiple project references', function (): void {
-    $links = array_filter(segmentsFor('IP-24-26-A79 und IP-25-3-A1'), fn ($s) => $s['type'] === 'link');
+    $links = array_filter(segmentsFor('IP-24-26-A79 und IP-25-3-A1'), fn (array $s): bool => $s['type'] === 'link');
 
     expect($links)->toHaveCount(2);
 });

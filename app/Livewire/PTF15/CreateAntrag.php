@@ -24,7 +24,7 @@ class CreateAntrag extends Component
 
     public FundingRequestForm $fundingRequestForm;
 
-    public function store()
+    public function store(): void
     {
         // TODO: call all form store methods
     }

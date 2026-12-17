@@ -3,9 +3,9 @@
 namespace App\Services\Auth;
 
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Request;
 
 class LocalAuthService extends AuthService
 {
@@ -34,15 +34,6 @@ class LocalAuthService extends AuthService
             'external' => collect(),
             default => collect(),
         };
-    }
-
-    #[\Override]
-    public function allCommittees(): Collection
-    {
-        return collect([
-            'Students',
-            'Financial Department']
-        );
     }
 
     #[\Override]

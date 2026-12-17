@@ -4,6 +4,7 @@ namespace App\Models\PtfProject;
 
 use Database\Factories\ActorMailFactory;
 use Eloquent;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,12 +34,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin Eloquent
  */
+#[WithoutTimestamps]
 class ActorMail extends Model
 {
     use HasFactory;
 
-    public $timestamps = false;
-
+    /**
+     * @return BelongsTo<Actor, $this>
+     */
     public function actor(): BelongsTo
     {
         return $this->belongsTo(Actor::class);

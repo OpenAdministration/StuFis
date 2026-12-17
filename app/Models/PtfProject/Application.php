@@ -67,21 +67,33 @@ class Application extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<Project, $this>
+     */
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
     }
 
+    /**
+     * @return HasMany<FinancePlanTopic, $this>
+     */
     public function financePlanTopics(): HasMany
     {
         return $this->hasMany(FinancePlanTopic::class);
     }
 
+    /**
+     * @return HasMany<FinancePlanItem, $this>
+     */
     public function financePlanItems(): HasMany
     {
         return $this->hasMany(FinancePlanItem::class);
     }
 
+    /**
+     * @return HasMany<ApplicationAttachment, $this>
+     */
     public function attachments(): HasMany
     {
         return $this->hasMany(ApplicationAttachment::class);

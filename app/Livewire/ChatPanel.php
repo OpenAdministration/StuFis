@@ -4,16 +4,21 @@ namespace App\Livewire;
 
 use App\Models\Enums\ChatMessageType;
 use App\Models\Legacy\ChatMessage;
-use App\Rules\FluxEditorRule;
+use App\Support\Editor\EditorHtml;
+use Illuminate\Contracts\View\Factory;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class ChatPanel extends Component
 {
     public $content = '';
 
+    #[Locked]
     public $targetType;
 
+    #[Locked]
     public $targetId;
 
     public function mount($targetType, $targetId): void
@@ -22,7 +27,7 @@ class ChatPanel extends Component
         $this->targetId = $targetId;
     }
 
-    public function render()
+    public function render(): Factory|View
     {
         /** @var Collection<ChatMessage> $messages */
         $messages = ChatMessage::where('target', $this->targetType)
@@ -36,10 +41,10 @@ class ChatPanel extends Component
     public function save(): void
     {
 
-        $cleanContent = $this->validate(['content' => ['required', 'min:1', new FluxEditorRule]])['content'];
+        $content = $this->validate(['content' => ['required', 'string', 'min:1']])['content'];
 
         ChatMessage::create([
-            'text' => $cleanContent,
+            'text' => (new EditorHtml)->clean($content),
             'type' => ChatMessageType::PUBLIC,
             'target' => $this->targetType,
             'target_id' => $this->targetId,

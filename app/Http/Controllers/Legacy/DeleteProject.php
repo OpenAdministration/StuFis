@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Legacy;
 
 use App\Http\Controllers\Controller;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 
 class DeleteProject extends Controller
@@ -17,9 +17,7 @@ class DeleteProject extends Controller
             || $project->creator->id === \Auth::user()->id;
         $dataPerm = $project->expenses()->count() === 0;
 
-        if ($userPerm === false || $dataPerm === false) {
-            abort(403);
-        }
+        abort_if($userPerm === false || $dataPerm === false, 403);
 
         // delete
         $project->posts()->delete();

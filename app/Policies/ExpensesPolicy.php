@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Legacy\Expense;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 

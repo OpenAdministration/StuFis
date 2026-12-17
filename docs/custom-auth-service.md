@@ -5,10 +5,12 @@
 To pick your user provider change the following line in your `.env` file
 
 ```dotenv
-AUTH_METHOD='local'
+AUTH_PROVIDER='local'
 ```
 Supported values (since v4.0.1): 
 * `stumv` for [StuMV](#stumv---studentische-mitgliederverwaltung)
+* `stumv-legacy` for [StuMV 1](#stumv-1---transition-to-stumv-2), only during the transition to StuMV 2
+* `oidc` for any OpenID Connect provider (see the `OIDC_*` variables in `.env.example`)
 * `local` for [local](#local---for-developing-purpose-only) development only 
 
 Implementing your own provider is pretty easy (Pull Requests are welcome!), read the [documentation](#implementing-custom-auth-provider). You can also contact us by [auth@stufis.de](mailto:auth@stufis.de) to get some help to do it yourself or a quote if you want us to do it for you.
@@ -19,39 +21,67 @@ Let's assume the following domains we will use in this example:
 * Stumv: stumv.de
 * StuFis: demo.stufis.de
 
-First register a new client in StuMV via: 
+StuFis logs in via OpenID Connect (`socialiteproviders/openidconnect`) against the realm of your StuMV, e.g. `https://stumv.de/demo` (`AUTH_REALM=demo`). The committees of a person are fetched from the StuMV Directory API (`/api/{realm}/users/{username}/committees`).
 
-```bash
-~/StuMV$ php artisan passport:client
-```
+In StuMV, as realm admin, create two clients:
+
+* an **OIDC client** (Settings > OIDC clients) with the redirect uri `https://demo.stufis.de/auth/callback` and, optionally, the back-channel logout uri `https://demo.stufis.de/auth/backchannel-logout` (needs the `database` session driver, the default)
+* an **API client** (Settings > API clients) with the scopes `committees` and `users`
 
 Then you need to provide the following variables in your StuFis `.env` file: 
 
 ```dotenv
-# the oauth2 client id and secret from stumv, generated like above
+AUTH_PROVIDER=stumv
+AUTH_REALM=demo
+# the OIDC client id and secret, created in StuMV under {realm} > Settings > OIDC clients
+# redirect uri to register there: https://demo.stufis.de/auth/callback
 STUMV_CLIENT_ID=<your-client-id-goes-here>
 STUMV_CLIENT_SECRET=<your-secret-goes-here>
-# the uri of your stufis installtaion you want to connect
-STUMV_REDIRECT_URI=https://demo.stufis.de/auth/callback
-# stumv host url including http(s) and a trailing / 
+# the API client id and secret, created in StuMV under {realm} > Settings > API clients
+# needs the scopes "committees" and "users", used to fetch the committees of a person
+STUMV_API_CLIENT_ID=<your-api-client-id-goes-here>
+STUMV_API_CLIENT_SECRET=<your-api-secret-goes-here>
+# stumv host url including http(s), the realm is taken from AUTH_REALM
 STUMV_HOST=https://stumv.de/
-STUMV_LOGOUT_PATH=logout
-# note the demo realm, make sure to fix it to your realm, all empty groups will not be re-mapped
-# equivalent to login stufis group
-STUMV_GROUP_LOGIN=cn=members,ou=demo,ou=Communities,dc=open-administration,dc=de
+# optional, where the browser lands after logout, defaults to the login route
+# has to be registered as post logout redirect uri at the StuMV OIDC client
+STUMV_POST_LOGOUT_REDIRECT=
+# whether StuMV asks "really log out?" (id_token_hint is withheld), default true
+STUMV_LOGOUT_CONFIRM=true
+# names (cn) of the StuMV groups of your realm, all empty groups will not be re-mapped
+# equivalent to login stufis group, true: every member of the realm may log in
+STUMV_GROUP_LOGIN=true
 # equivalent to ref-finanzen stufis group
-STUMV_GROUP_REVISION=cn=ref-finanzen,ou=Groups,ou=demo,ou=Communities,dc=open-administration,dc=de
+STUMV_GROUP_REVISION=ref-finanzen
 # equivalent to ref-finanzen-hv stufis group
-STUMV_GROUP_HV=cn=ref-finanzen-hhv,ou=Groups,ou=demo,ou=Communities,dc=open-administration,dc=de
+STUMV_GROUP_HV=ref-finanzen-hhv
 # equivalent to ref-finanzen-kv stufis group
-STUMV_GROUP_KV=cn=ref-finanzen-kv,ou=Groups,ou=demo,ou=Communities,dc=open-administration,dc=de
+STUMV_GROUP_KV=ref-finanzen-kv
 # equivalent to ref-finanzen-belege stufis group
-STUMV_GROUP_INVOICE=cn=ref-finanzen-belege,ou=Groups,ou=demo,ou=Communities,dc=open-administration,dc=de
+STUMV_GROUP_INVOICE=ref-finanzen-belege
 # leave empty for production, equivalent to admin stufis group
 STUMV_GROUP_ADMIN=
 ```
 
 For the meaning of the group permissions see [Group Memberships](#group-memberships) below
+
+### StuMV 1 - transition to StuMV 2
+
+As long as your StuMV still runs version 1 (OAuth2 only, no OpenID Connect), use `AUTH_PROVIDER=stumv-legacy`. StuFis logs in with an OAuth client of StuMV 1 (redirect uri `https://demo.stufis.de/auth/callback`) and reads profile, committees and groups from its API (`/api/user`, `/api/my/committees/{realm}`, `/api/my/groups`).
+
+```dotenv
+AUTH_PROVIDER=stumv-legacy
+AUTH_REALM=demo
+STUMV_CLIENT_ID=<your-stumv-1-client-id>
+STUMV_CLIENT_SECRET=<your-stumv-1-secret>
+STUMV_HOST=https://stumv.de/
+# optional, default: logout
+STUMV_LOGOUT_PATH=logout
+```
+
+The `STUMV_GROUP_*` variables are the same as for StuMV 2: a group cn of your realm (`ref-finanzen`) or its full LDAP DN. Groups of other realms never grant a permission. As StuMV 1 accounts are not bound to a realm, `STUMV_GROUP_LOGIN=true` lets every member of the realm's `members` group log in, not every StuMV account.
+
+Accounts are stored like with StuMV 2, so switching to `AUTH_PROVIDER=stumv` later keeps them: register the new clients in StuMV 2, set the variables above and change `AUTH_PROVIDER`. Single logout (back-channel logout) is only available with StuMV 2.
 
 
 ### Local - for developing purpose only
@@ -67,9 +97,11 @@ LOCAL_USERNAME=user
 The 3 predefined users `user`, `hhv` and `kv` have also some sensible default groups and committees. All other users have none.
 
 ## Implementing Custom Auth Provider
-So far (since v4.0.1) there are 2 AuthServices pre-implemented providers which have First-Party Support:
+So far (since v4.0.1) there are 3 AuthServices pre-implemented providers which have First-Party Support:
 * LocalAuthService (for local development only)
-* StumvAuthService (based on oauth2 and API calls)
+* OidcAuthService (any OpenID Connect provider, groups and committees from claims)
+* StumvAuthService (extends OidcAuthService, committees via the StuMV API)
+* StumvLegacyAuthService (StuMV 1, OAuth2 and its API, for the transition to StuMV 2)
 
 To implement and use your own provider you need the following:
 * included php library for your tech stack (ldap,saml,...) in composer.json
@@ -85,10 +117,8 @@ Your Auth Provider has to provide the following infos:
 * User specific info:
   * name, username, email, committee-memberships, group-memberships
   * so far optional: picture, iban, address
-* General info: 
-  * all available committees
 
-Best: Copy `StumvAuthService` and start from there. StuMV gets most of its information from oauth2 userinfo, but some additional infos via oauth2-guarded API calls. If you have all infos provided as claims inside the userinfo that should work out as well. 
+If your identity provider speaks OpenID Connect, `AUTH_PROVIDER=oidc` should be enough. If some information is not part of the claims, extend `OidcAuthService` like `StumvAuthService` does: it gets user, groups and logout via OIDC and only overrides how the committees are fetched (client-credentials guarded API calls). 
 
 Important: Do not change the Namespace of the new AuthService, otherwise the autodiscovery in `AuthServiceProvider` will fail. 
 ### Group Memberships

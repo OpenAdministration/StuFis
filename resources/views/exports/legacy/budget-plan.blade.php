@@ -30,7 +30,8 @@
         @foreach($groups as $group)
             <tr>
                 <td><b>{{ $group->type ? 'A' : 'E' }} {{ $loop->iteration }}</b></td>
-                <td><b>{{ $group->gruppen_name }}</b></td>
+                {{-- data-type="s": user-written names are text, never formulas, even if they start with "=" (OP#665) --}}
+                <td data-type="s"><b>{{ $group->gruppen_name }}</b></td>
                 <td><b>=SUM(C{{ $rowNumber + 2 }}:C{{ $rowNumber + 1 + $group->budgetItems->count() }})</b></td>
                 <td><b>=SUM(D{{ $rowNumber + 2 }}:D{{ $rowNumber + 1 + $group->budgetItems->count() }})</b></td>
                 <td><b>=SUM(E{{ $rowNumber + 2 }}:E{{ $rowNumber + 1 + $group->budgetItems->count() }})</b></td>
@@ -39,8 +40,8 @@
             @php($groupRows[] = $rowNumber)
             @foreach($group->budgetItems as $item)
                 <tr>
-                    <td>{{ $item->titel_nr }}</td>
-                    <td>{{ $item->titel_name }}</td>
+                    <td data-type="s">{{ $item->titel_nr }}</td>
+                    <td data-type="s">{{ $item->titel_name }}</td>
                     <td>{{ $item->value }}</td>
                     <td>{{ $item->bookingSum() }}</td>
                     <td>{{ $item->bookingDiff() }}</td>

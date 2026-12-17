@@ -57,9 +57,14 @@ class InstituteListParser
 
         foreach (preg_split('/\R/', $contents) ?: [] as $line) {
             $line = trim($line);
-
             // Properties comments. Blank lines fall out here too.
-            if ($line === '' || str_starts_with($line, '#') || str_starts_with($line, '!')) {
+            if ($line === '') {
+                continue;
+            }
+            if (str_starts_with($line, '#')) {
+                continue;
+            }
+            if (str_starts_with($line, '!')) {
                 continue;
             }
 

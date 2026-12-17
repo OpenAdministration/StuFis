@@ -41,7 +41,11 @@ class UserPolicy
 
     public function isOfficer(User $user): bool
     {
-        return $this->cashOfficer($user) || $this->budgetOfficer($user);
+        if ($this->cashOfficer($user)) {
+            return true;
+        }
+
+        return $this->budgetOfficer($user);
     }
 
     public function admin(User $user): bool

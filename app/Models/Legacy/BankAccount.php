@@ -3,6 +3,9 @@
 namespace App\Models\Legacy;
 
 use Database\Factories\Legacy\BankAccountFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,23 +49,12 @@ use Illuminate\Support\Collection;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['name', 'short', 'sync_from', 'sync_until', 'iban', 'last_sync', 'csv_import_settings', 'manually_enterable'])]
+#[Table(name: 'konto_type')]
+#[WithoutTimestamps]
 class BankAccount extends Model
 {
     use HasFactory;
-
-    public $timestamps = false;
-
-    /**
-     * The table associated with the model.
-     *
-     * @var string
-     */
-    protected $table = 'konto_type';
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['name', 'short', 'sync_from', 'sync_until', 'iban', 'last_sync', 'csv_import_settings', 'manually_enterable'];
 
     #[\Override]
     public function casts(): array
@@ -82,10 +74,23 @@ class BankAccount extends Model
 
                 return json_decode($value, true);
             },
-            set: static fn (array|Collection $value) => json_encode($value),
+            set: static fn (array|Collection $value): string|false => json_encode($value),
         );
     }
 
+    /** The IBAN in groups of four ("DE89 3704 0044 …"), as printed on bank statements; null without one. */
+    public function formattedIban(): ?string
+    {
+        if (blank($this->iban)) {
+            return null;
+        }
+
+        return trim(chunk_split(str_replace(' ', '', $this->iban), 4, ' '));
+    }
+
+    /**
+     * @return HasMany<BankTransaction, $this>
+     */
     public function bankTransactions(): HasMany
     {
         return $this->hasMany(BankTransaction::class, 'konto_id');

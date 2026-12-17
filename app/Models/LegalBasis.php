@@ -2,21 +2,22 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
+#[Fillable([
+    'slug',
+    'label',
+    'label_additional',
+    'hint_text',
+    'placeholder',
+    'sort_order',
+    'is_active',
+])]
 class LegalBasis extends Model
 {
-    protected $fillable = [
-        'slug',
-        'label',
-        'label_additional',
-        'hint_text',
-        'placeholder',
-        'sort_order',
-        'is_active',
-    ];
-
     #[\Override]
     protected function casts(): array
     {
@@ -26,12 +27,18 @@ class LegalBasis extends Model
         ];
     }
 
+    /**
+     * @param  Builder<static>  $query
+     */
     #[Scope]
     protected function ordered($query)
     {
         return $query->orderBy('sort_order');
     }
 
+    /**
+     * @param  Builder<static>  $query
+     */
     #[Scope]
     protected function active($query)
     {

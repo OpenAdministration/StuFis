@@ -2,23 +2,35 @@
 
 namespace App\Models;
 
-use App\Models\Legacy\LegacyBudgetGroup;
-use App\Models\Legacy\LegacyBudgetItem;
-use App\Models\Legacy\LegacyBudgetPlan;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 
+/**
+ * Marks a budget as a tax budget (Umsatzsteuer-Titel) with its tax rate. The plan is the budget's
+ * plan, never stored here, so the link follows the budget through an amendment's apply/revert
+ * (OP#673). Tax budgets are added by App\Support\Budget\TaxBudgetAdder.
+ *
+ * @property int $id
+ * @property int $budget_id
+ * @property string $tax_percent
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read BudgetItem $budgetItem
+ *
+ * @method static Builder<static>|TaxBudget forPlan(int|array $planIds)
+ */
+#[Fillable([
+    'budget_id',
+    'tax_percent',
+])]
+#[Table(name: 'tax_budget')]
 class TaxBudget extends Model
 {
-    protected $table = 'tax_budget';
-
-    protected $fillable = [
-        'hhp_id',
-        'titel_id',
-        'tax_percent',
-    ];
-
     #[\Override]
     protected function casts(): array
     {
@@ -28,61 +40,22 @@ class TaxBudget extends Model
     }
 
     /**
-     * Idempotently add the Umsatzsteuer group and its tax titles to a legacy
-     * budget plan. Existing entries are left untouched, so it is safe to call
-     * this repeatedly for the same plan.
+     * Tax budgets whose budget item lives on one of the given plans.
      *
-     * @param  array<int, array{titel_nr: string, titel_name: string}>  $taxTitles  Tax titles to ensure, keyed by tax percentage.
-     * @param  int  $groupType  1 = Ausgabe (expenses), 0 = Einnahme (income).
+     * @param  int|list<int>  $planIds
+     * @param  Builder<static>  $query
      */
-    public static function addToPlan(
-        int $planId,
-        string $groupName = 'Umsatzsteuer',
-        int $groupType = 1,
-        array $taxTitles = [
-            7 => ['titel_nr' => 'A.99.1', 'titel_name' => '7% Umsatzsteuer'],
-            19 => ['titel_nr' => 'A.99.2', 'titel_name' => '19% Umsatzsteuer'],
-        ],
-    ): void {
-        DB::transaction(static function () use ($planId, $groupName, $groupType, $taxTitles): void {
-            $group = LegacyBudgetGroup::firstOrCreate([
-                'hhp_id' => $planId,
-                'gruppen_name' => $groupName,
-                'type' => $groupType,
-            ]);
-
-            foreach ($taxTitles as $percent => $title) {
-                $item = LegacyBudgetItem::firstOrCreate(
-                    [
-                        'hhpgruppen_id' => $group->id,
-                        'titel_nr' => $title['titel_nr'],
-                    ],
-                    [
-                        'titel_name' => $title['titel_name'],
-                        'value' => 0,
-                    ],
-                );
-
-                self::firstOrCreate(
-                    [
-                        'hhp_id' => $planId,
-                        'titel_id' => $item->id,
-                    ],
-                    [
-                        'tax_percent' => $percent,
-                    ],
-                );
-            }
-        });
+    #[Scope]
+    protected function forPlan(Builder $query, int|array $planIds): void
+    {
+        $query->whereHas('budgetItem', fn (Builder $budget) => $budget->whereIn('budget_plan_id', (array) $planIds));
     }
 
-    public function legacyBudgetPlan(): BelongsTo
+    /**
+     * @return BelongsTo<BudgetItem, $this>
+     */
+    public function budgetItem(): BelongsTo
     {
-        return $this->belongsTo(LegacyBudgetPlan::class, 'hhp_id');
-    }
-
-    public function legacyBudgetTitle(): BelongsTo
-    {
-        return $this->belongsTo(LegacyBudgetItem::class, 'titel_id');
+        return $this->belongsTo(BudgetItem::class, 'budget_id');
     }
 }

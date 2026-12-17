@@ -5,6 +5,7 @@ namespace booking\konto;
 use App\Exceptions\LegacyRedirectException;
 use App\Models\FintsInstitute;
 use App\Models\Legacy\BankAccount;
+use App\Support\Fints\ChallengeText;
 use booking\konto\tan\FlickerGenerator;
 use Fhp\Model\StatementOfAccount\Statement;
 use Fhp\Model\StatementOfAccount\StatementOfAccount;
@@ -174,7 +175,8 @@ class FintsController extends Renderer
         $this->renderRequestedAccount();
 
         echo Html::headline(3)->body($mediumName);
-        echo Html::p()->body($challengeText, false);
+        // the bank may format the challenge (FinTS allows a few tags), so clean instead of escaping
+        echo Html::p()->body((new ChallengeText)->clean($challengeText), false);
         $challengeBinary = $tanRequest->getChallengeHhdUc();
         if (! is_null($challengeBinary)) {
             try {
@@ -215,7 +217,8 @@ class FintsController extends Renderer
         $this->renderRequestedAccount();
 
         echo Html::headline(3)->body($mediumName);
-        echo Html::p()->body($challengeText, false);
+        // the bank may format the challenge (FinTS allows a few tags), so clean instead of escaping
+        echo Html::p()->body((new ChallengeText)->clean($challengeText), false);
         echo Html::p()->body(
             'Die Freigabe erfolgt in der Banking-App auf deinem Gerät. Wenn du sie dort erteilt hast, '.
             'fragt der folgende Knopf einmalig bei der Bank nach, ob die Freigabe angekommen ist.'

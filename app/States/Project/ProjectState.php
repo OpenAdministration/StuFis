@@ -2,16 +2,17 @@
 
 namespace App\States\Project;
 
-use App\Models\Legacy\LegacyBudgetItem;
-use App\Models\Legacy\Project;
+use App\Models\BudgetItem;
+use App\Models\BudgetPlan;
 use App\Models\LegalBasis;
+use App\Models\Project;
 use App\Models\User;
 use App\Rules\DescriptionLengthRule;
 use App\Rules\ExactlyOneZeroMoneyRule;
-use App\Rules\FluxEditorRule;
 use App\Rules\NonNegativeMoneyRule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Livewire\Wireable;
 use Spatie\ModelStates\Exceptions\InvalidConfig;
 use Spatie\ModelStates\State;
@@ -114,6 +115,9 @@ abstract class ProjectState extends State implements Wireable
         return $config;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function basicRules(): array
     {
         return [
@@ -121,9 +125,11 @@ abstract class ProjectState extends State implements Wireable
             'responsible' => 'required|string|max:128|email',
             'org' => 'required|string|max:64',
             'protokoll' => 'sometimes|nullable|string|url',
+            // OP#589: only a plan the picker offers — never an amendment or a newly picked Declined plan
+            'budget_plan_id' => ['required', 'integer', Rule::in(BudgetPlan::assignableToProjects($this->getModel()->budget_plan_id)->pluck('id'))],
             'date_start' => 'required|date',
             'date_end' => 'required|date|after_or_equal:date_start',
-            'beschreibung' => ['required', 'string', new FluxEditorRule, new DescriptionLengthRule],
+            'beschreibung' => ['required', 'string', new DescriptionLengthRule],
             'posts' => 'required|array|min:1',
             'posts.*.id' => 'sometimes|integer',
             'posts.*.name' => 'required|string|max:128|min:1',
@@ -137,10 +143,28 @@ abstract class ProjectState extends State implements Wireable
     public function budgetRules(): array
     {
         return [
-            'posts.*.titel_id' => ['sometimes', 'integer', Rule::exists(LegacyBudgetItem::class, 'id')],
+            // Required, not `sometimes`: an unassigned title arrives as null, which `sometimes`
+            // still hands to `integer` and reports as "muss eine ganze Zahl sein". Only Draft
+            // tolerates a missing title (see Draft::budgetRules()).
+            'posts.*.titel_id' => ['required', 'integer', $this->budgetItemExistsRule()],
         ];
     }
 
+    /**
+     * Existence rule for a post's titel_id: it must point at a bookable budget leaf (not a group
+     * or mount). Mirrors BudgetItem::scopeBookable() — the validator query is a base query builder,
+     * so the Eloquent scope can't be applied here and the predicate is repeated inline.
+     */
+    protected function budgetItemExistsRule(): Exists
+    {
+        return Rule::exists(BudgetItem::class, 'id')
+            ->where('is_group', false)
+            ->whereNull('referenced_plan_id');
+    }
+
+    /**
+     * @return array<string, Exists[]|string[]|string>
+     */
     public function approvalRules(): array
     {
         return [
@@ -181,7 +205,7 @@ abstract class ProjectState extends State implements Wireable
      * If the provided data is empty, it retrieves the model's attributes and populates additional
      * data such as related posts and attachments.
      *
-     * @param  array  $data  An optional array of data to validate. If empty, the model's attributes will be used.
+     * @param  array<string, mixed>  $data  An optional array of data to validate. If empty, the model's attributes will be used.
      * @return \Illuminate\Contracts\Validation\Validator The validator instance for the given data.
      */
     public function getValidator(array $data = [], ?User $user = null): \Illuminate\Contracts\Validation\Validator

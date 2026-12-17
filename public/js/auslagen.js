@@ -43,7 +43,17 @@
 			//beleg-date
 			$_bt.find('.beleg-date input')[0].name = "belege[new_"+add_beleg_counter+"][datum]";
 			// beleg-file
+			// keep accept, data-upload-* constraints and the hint of the server-rendered template (OP#602)
+			var $tplInput = $_bt.find('.beleg-file input.single-file').first();
+			var $tplHint = $_bt.find('.beleg-file .upload-hint').first().clone();
 			$_bt.find('.beleg-file').html('<div class="col-xs-0 form-group"><div class="single-file-container"><input class="form-control single-file" type="file" name="belege[42][file]"></div></div>');
+			var $newInput = $_bt.find('.beleg-file input');
+			$.each($tplInput.length ? $tplInput[0].attributes : [], function(i, attr){
+				if (attr.name === 'accept' || attr.name.indexOf('data-upload-') === 0) {
+					$newInput.attr(attr.name, attr.value);
+				}
+			});
+			$newInput.closest('.form-group').append($tplHint);
 			$_bt.find('.beleg-file input')[0].name = "beleg_new_"+add_beleg_counter+'[0]';
 			//beschreibung
 			$_bt.find('.beleg-desc textarea')[0].name = "belege[new_"+add_beleg_counter+"][beschreibung]";

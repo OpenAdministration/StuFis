@@ -4,11 +4,18 @@ use App\Http\Controllers\Legacy\DeleteExpenses;
 use App\Http\Controllers\Legacy\DeleteProject;
 use App\Http\Controllers\Legacy\ExportController;
 use App\Http\Controllers\Legacy\LegacyController;
+use App\Http\Middleware\VerifyLegacyNonce;
 use App\Models\Legacy\Expense;
 use App\Models\Legacy\LegacyBudgetItem;
+use App\Models\User;
+use App\Support\Csp\LegacyCspPreset;
 use Illuminate\Support\Facades\Route;
+use Spatie\Csp\AddCspHeaders;
 
-Route::middleware(['auth'])->name('legacy.')->group(function (): void {
+// Legacy pages embed the old system via <iframe srcdoc> (inherits this page's CSP),
+// so they run under a permissive policy (LegacyCspPreset) instead of the strict
+// app-wide one. Route-level spatie middleware wins over the global web-group one.
+Route::middleware(['auth', VerifyLegacyNonce::class, AddCspHeaders::class.':'.LegacyCspPreset::class])->name('legacy.')->group(function (): void {
 
     Route::get('menu/hv', [LegacyController::class, 'render'])->name('todo.hv');
     Route::get('menu/kv', [LegacyController::class, 'render'])->name('todo.kv');
@@ -29,6 +36,7 @@ Route::middleware(['auth'])->name('legacy.')->group(function (): void {
     Route::match(['GET', 'POST'], 'konto/credentials/new', [LegacyController::class, 'render'])->name('konto.credentials.new');
     Route::any('konto/credentials/{credential_id}/login', [LegacyController::class, 'render'])->name('konto.credentials.login');
     Route::match(['GET', 'POST'], 'konto/credentials/{credential_id}/tan-mode', [LegacyController::class, 'render'])->name('konto.credentials.tan-mode');
+    Route::match(['GET', 'POST'], 'konto/credentials/{credential_id}/tan-mode/{tan_mode_id}/medium', [LegacyController::class, 'render'])->name('konto.credentials.tan-medium');
     Route::match(['GET', 'POST'], 'konto/credentials/{credential_id}/sepa', [LegacyController::class, 'render'])->name('konto.credentials.sepa');
     // Ahead of the catch-all below, which would otherwise swallow "delete" as a short IBAN
     // and hand the request a route name meant for the statement import.
@@ -39,16 +47,24 @@ Route::middleware(['auth'])->name('legacy.')->group(function (): void {
     Route::get('booking/{hhp_id}/instruct', [LegacyController::class, 'render'])->name('booking.instruct');
     Route::get('booking/{hhp_id}/text', [LegacyController::class, 'render'])->name('booking.text');
     Route::get('booking/{hhp_id}/history', [LegacyController::class, 'render'])->name('booking.history');
-    Route::get('hhp', [LegacyController::class, 'render'])->name('hhp');
-    Route::get('hhp/import', [LegacyController::class, 'render'])->name('hhp.import');
-    Route::get('hhp/{hhp_id}', [LegacyController::class, 'render'])->name('hhp.view');
-    Route::get('hhp/{hhp_id}/titel/{titel_id}', [LegacyController::class, 'render'])->name('hhp.titel.view');
+    // the legacy HHP pages are superseded by the budget plan module: admins only (the legacy
+    // router enforces the same through 'groups' => 'admin' for every hhp path)
+    Route::middleware('can:admin,'.User::class)->group(function (): void {
+        Route::get('hhp', [LegacyController::class, 'render'])->name('hhp');
+        Route::get('hhp/{hhp_id}', [LegacyController::class, 'render'])->name('hhp.view');
+        Route::get('hhp/{hhp_id}/titel/{titel_id}', [LegacyController::class, 'render'])->name('hhp.titel.view');
+        Route::get('download/hhp/{hhp_id}/{filetype}', [ExportController::class, 'budgetPlan']);
+    });
 
     Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}', [LegacyController::class, 'render'])->name('expense-long');
+    Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}/edit', [LegacyController::class, 'render'])->name('expense.edit');
     Route::get('projekt/{projekt_id}/auslagen', [LegacyController::class, 'render'])->name('expense.create');
 
-    Route::get('files/get/{auslagen_id}/{beleg_id}/{hash}', [LegacyController::class, 'renderFile'])->name('get-file');
-    Route::get('auslagen/{auslagen_id}/{fileHash}/{filename}', [LegacyController::class, 'deliverFile']);
+    // hashes are random alphanumeric storage names; constraining them keeps `..` and `/` out of the storage path
+    Route::get('files/get/{auslagen_id}/{beleg_id}/{hash}', [LegacyController::class, 'renderFile'])
+        ->whereNumber('beleg_id')->whereAlphaNumeric('hash')->name('get-file');
+    Route::get('auslagen/{auslagen_id}/{fileHash}/{filename}', [LegacyController::class, 'deliverFile'])
+        ->whereAlphaNumeric('fileHash');
 
     Route::get('projekt/{projekt_id}/auslagen/{auslagen_id}/version/{version}/belege-pdf/{file_name?}',
         [LegacyController::class, 'belegePdf'])->name('belege-pdf');
@@ -67,11 +83,11 @@ Route::middleware(['auth'])->name('legacy.')->group(function (): void {
         $item = LegacyBudgetItem::findOrFail($titel_id);
         $group = $item->budgetGroup;
 
-        return redirect()->to("hhp/$group->hhp_id/titel/$item->id");
+        // ids are shared with budget_plan/budget_item, so the short link opens the modern Titel view
+        return to_route('budget-plan.item.view', ['plan_id' => $group->hhp_id, 'item_id' => $item->id]);
     })->name('budget-item');
 
     // "new" adapted stuff
-    Route::get('download/hhp/{hhp_id}/{filetype}', [ExportController::class, 'budgetPlan']);
     Route::post('projekt/{projekt_id}/delete', DeleteProject::class)->name('projekt.delete');
     Route::post('expenses/{expenses_id}/delete', DeleteExpenses::class)->name('expenses.delete');
 

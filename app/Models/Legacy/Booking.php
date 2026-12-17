@@ -2,7 +2,11 @@
 
 namespace App\Models\Legacy;
 
+use App\Models\BudgetItem;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,9 +27,8 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
  * @property string $comment
  * @property float $value
  * @property int $canceled
- * @property LegacyBudgetItem $haushaltstitel
  * @property User $user
- * @property-read LegacyBudgetItem $budgetItem
+ * @property-read BudgetItem $budgetItem
  *
  * @method static Builder|Booking newModelQuery()
  * @method static Builder|Booking newQuery()
@@ -45,37 +48,38 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
  *
  * @mixin \Eloquent
  */
+#[Fillable(['titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled'])]
+#[Table(name: 'booking')]
+#[WithoutTimestamps]
 class Booking extends Model
 {
     /**
-     * The table associated with the model.
-     *
-     * @var string
+     * @return BelongsTo<BudgetItem, $this>
      */
-    protected $table = 'booking';
-
-    public $timestamps = false;
-
-    /**
-     * @var array
-     */
-    protected $fillable = ['titel_id', 'user_id', 'kostenstelle', 'zahlung_id', 'zahlung_type', 'beleg_id', 'beleg_type', 'timestamp', 'comment', 'value', 'canceled'];
-
     public function budgetItem(): BelongsTo
     {
-        return $this->belongsTo(LegacyBudgetItem::class, 'titel_id');
+        return $this->belongsTo(BudgetItem::class, 'titel_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<ExpenseReceiptPost, $this>
+     */
     public function expensesReceiptPost(): BelongsTo
     {
         return $this->belongsTo(ExpenseReceiptPost::class, 'beleg_id');
     }
 
+    /**
+     * @return HasOneThrough<ExpenseReceipt, ExpenseReceiptPost, $this>
+     */
     public function expenseReceipt(): HasOneThrough
     {
         return $this->hasOneThrough(ExpenseReceipt::class, ExpenseReceiptPost::class, 'beleg_id', 'id');
@@ -95,6 +99,8 @@ class Booking extends Model
      * when Eloquent builds eager-load constraints, so Booking::with('bankTransaction')
      * silently returns empty results. Use lazy access ($booking->bankTransaction) until
      * composite-key relation support (e.g. awobaz/compoships) is added in the overhaul.
+     *
+     * @return BelongsTo<BankTransaction, $this>
      */
     public function bankTransaction(): BelongsTo
     {

@@ -3,11 +3,12 @@
 use App\Exports\Datev\DatevExport;
 use App\Exports\Datev\DatevExportDateField;
 use App\Exports\Datev\DatevExportPreviewRow;
-use App\Models\Legacy\LegacyBudgetPlan;
+use App\Models\BudgetPlan;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -16,7 +17,7 @@ use Livewire\Component;
 new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
 {
     #[Url]
-    public ?int $hhpId = null;
+    public ?int $planId = null;
 
     public array $dateRange = [];
 
@@ -30,17 +31,21 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /** A filter changed since the preview was last pulled — the shown list is out of date. */
     public bool $previewStale = false;
 
+    /**
+     * A deep link (?planId=…, from the plan view or the booking history) preselects its plan;
+     * without one the newest plan is preselected (OP#673).
+     */
     public function mount(): void
     {
         $this->authorize('download', DatevExport::class);
 
-        $this->hhpId = LegacyBudgetPlan::latest()?->id;
+        $this->planId ??= BudgetPlan::newest()?->id;
     }
 
     #[Computed]
     public function budgetPlans(): Collection
     {
-        return LegacyBudgetPlan::orderBy('id', 'desc')->get();
+        return BudgetPlan::with('fiscalYear')->orderByDesc('id')->get();
     }
 
     /**
@@ -59,7 +64,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         ];
 
         return collect($fields)
-            ->mapWithKeys(fn (DatevExportDateField $field) => [
+            ->mapWithKeys(fn (DatevExportDateField $field): array => [
                 $field->value => __("datev-export.date-field.options.{$field->value}"),
             ])
             ->all();
@@ -102,7 +107,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /** When a filter affecting the result set changes, flag the loaded preview as stale. */
     public function updated(string $name): void
     {
-        if ($this->previewLoaded && in_array($name, ['hhpId', 'dateField', 'dateRange', 'dateRange.start', 'dateRange.end'], true)) {
+        if ($this->previewLoaded && in_array($name, ['planId', 'dateField', 'dateRange', 'dateRange.start', 'dateRange.end'], true)) {
             $this->previewStale = true;
         }
     }
@@ -110,7 +115,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     /** Whether the current selection is complete enough to run an export. */
     public function isExportable(): bool
     {
-        return $this->hhpId
+        return $this->planId
             && ! empty($this->dateRange['start'] ?? null)
             && ! empty($this->dateRange['end'] ?? null);
     }
@@ -118,7 +123,7 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     private function makeExport(bool $withPdfs = false): DatevExport
     {
         return new DatevExport(
-            hhpId: $this->hhpId,
+            planId: $this->planId,
             dateRangeStart: Date::parse($this->dateRange['start']),
             dateRangeEnd: Date::parse($this->dateRange['end']),
             exportPdfs: $withPdfs,
@@ -126,10 +131,13 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         );
     }
 
+    /**
+     * @return array<string, Exists[]|string[]|In[]|string>
+     */
     protected function rules(): array
     {
         return [
-            'hhpId' => ['required', 'int', new Exists(LegacyBudgetPlan::class, 'id')],
+            'planId' => ['required', 'int', new Exists(BudgetPlan::class, 'id')],
             'dateRange.start' => 'required|date',
             'dateRange.end' => 'required|date|after:dateRange.start',
             'exportPdfs' => 'required|bool',

@@ -64,6 +64,8 @@ This installs and builds everything:
 - builds the frontend assets (`npm run build`),
 - writes a managed block to `~/.bash_profile`: nvm autoload, `bin/` on `PATH`,
   and the `php` → `php8.4`, `composer` and `artisan` aliases.
+- installs and enables the systemd user timer that runs the Laravel scheduler
+  (see [Scheduler](#scheduler)).
 
 Pick up the new aliases and `PATH` in your current shell:
 
@@ -101,29 +103,46 @@ In hs-admin set the default PHP to `/usr/lib/cgi-bin/php8.4`, options
 
 ## 6. PHP configuration
 
-Hostsharing's system defaults are too tight for StuFiS — uploads cap out at 2 MB
-and there is no opcache. The per-domain override is the only php.ini an instance
-can write, and `bin/templates/php.ini` is the version StuFiS expects:
+Hostsharing's system defaults are too tight for StuFiS: uploads cap out at 2 MB and there is no
+opcache. The per-domain `php.ini` in the domain's fastcgi directory is the only one an instance
+can write. StuFiS keeps the version it expects in the repository as `bin/php.ini.example`
+(upload limits, `memory_limit`, execution time, `max_input_vars`, opcache and hardening, every
+value commented with why it is set).
 
-```bash
-artisan stufis:php-ini --restart
-```
+`bin/stufis-php-ini` installs it as `~/doms/<domain>/fastcgi-ssl/php.ini` (and
+`fastcgi/php.ini`, if present) for every domain whose `htdocs-ssl` points at this checkout's
+`public/`, keeps an overwritten file as `php.ini.bak-<timestamp>`, and restarts the PHP
+processes when something changed (a FastCGI process keeps the configuration it started with for
+its whole lifetime). `stufis-setup` and `stufis-update` run it too, so the file follows the
+code. Change settings in `bin/php.ini.example`, not in the installed copy.
 
-This copies the template into `fastcgi/` and `fastcgi-ssl/` of every domain whose
-document root points at this checkout, backing up anything that was there before.
-Run it again after any update that changed the template — `--dry-run` shows what
-would change, `--domain=<domain>` targets one domain on a multi-domain webspace,
-and `--all` covers every domain regardless of what it serves.
+This configures the **web** requests only. `artisan`, `composer` and `stufis-update` run
+through the CLI binary, which reads `/etc/php/8.4/cli/php.ini`; `php8.4 -i` on the shell
+therefore does not show these values.
 
-`--restart` is what makes the settings live: a FastCGI process keeps the
-configuration it started with for its whole lifetime, so without it nothing
-changes until the running processes are replaced (`pkill -u "$USER" '^php'`).
-In-flight requests are dropped, so do it at a quiet moment. The same is worth
-doing after a deployment, since long-lived processes also carry an opcache and a
-realpath cache filled from the previous release.
+### Upload limits
 
-Read `bin/templates/php.ini` before editing it — every value is commented with
-why it is set the way it is.
+Receipts (Belege) are archived unchanged, so they should not have to be compressed before
+upload. The limit that binds is the smallest of:
+
+| Limit | Where | Recommended |
+|---|---|---|
+| `upload_max_filesize` | PHP, one file (`bin/php.ini.example`) | `40M` |
+| `post_max_size` | PHP, one whole submit (all receipts saved at once); **must be larger than `upload_max_filesize`**, or it becomes the per-file limit (`bin/php.ini.example`) | `100M` |
+| Web server request body (`LimitRequestBody` on Apache, `client_max_body_size` on nginx) | web server | at least `post_max_size` |
+| `expense.receipt.max_size_mb` | admin settings („Maximale Größe eines Belegs“) | 12 MB (default), at most 40 |
+
+PHP is opened up to the application's hard cap, so the per-instance limit for receipts is the
+admin setting alone; the hint at the receipt upload field shows the limit the web PHP actually
+applies. If the web server limit is lower than `post_max_size`, uploads fail before PHP sees
+them and users get the server's plain error page instead of StuFiS' message.
+
+Before raising the receipt setting above 12 MB, open the Belege-PDF of an Abrechnung with a few
+large receipts: it is built on demand by pdflatex with a 60 s timeout per run, and PHP holds all
+receipts of the Abrechnung in memory while building it (`memory_limit`).
+
+Budget for disk and backup space accordingly: receipts are stored on the filesystem
+(`storage/`), one per Beleg.
 
 ## 7. Finish
 
@@ -179,6 +198,35 @@ Rotation caps the log directory, it does not make the entries smaller. If the
 files are still large, the cause is `LOG_LEVEL=debug` or a recurring exception —
 check the newest file before raising `LOG_DAILY_DAYS`.
 
+## Scheduler
+
+Recurring jobs (e.g. activating a Nachtragshaushaltsplan on its activation date) are
+defined in `routes/console.php` and started by Laravel's scheduler. On Hostsharing
+it runs from a **systemd user timer** (there is user-level systemd, no system-wide
+units): every minute it runs `bin/artisan schedule:run` in the checkout.
+`bin/stufis-setup` and `bin/stufis-update` install and enable it, so there is
+nothing to do by hand; instances set up before v4.5.0 get it with their next update.
+
+The units are `stufis-scheduler.service` and `stufis-scheduler.timer` in
+`~/.config/systemd/user/`, with the checkout path written into them. User units only keep running after logout with *lingering* enabled; the scripts
+enable it and warn if they cannot.
+
+Check that it runs:
+
+```bash
+systemctl --user list-timers stufis-scheduler.timer   # next/last trigger
+journalctl --user -u stufis-scheduler -n 20          # one status line per minute
+artisan schedule:list                                # what is scheduled when
+loginctl show-user "$USER" -p Linger                 # must say Linger=yes
+```
+
+The journal holds one line per run - "No scheduled commands are ready to run", or
+`Running [...] DONE`/`FAIL` for each due job - and journald rotates it by itself.
+The jobs' own output is discarded; they log failures to `storage/logs` (see
+[Logging](#logging)). If the setup warns that the timer could not be enabled, check
+`systemctl --user status`: user systemd needs a login session (`XDG_RUNTIME_DIR`),
+so run the scripts from a regular SSH login.
+
 ## Updating later
 
 From the project directory (`bin/` is on your `PATH` after step 3):
@@ -199,7 +247,13 @@ network problem only prints a warning and keeps the previously synced list
 instead of aborting the deployment. If you see that warning, re-run
 `php artisan stufis:fints-institutes-update` once the cause is fixed. Banks move
 their FinTS endpoints every few weeks, so on an instance that is deployed rarely
-it is worth running that command from cron monthly as well.
+it is worth re-running that command by hand now and then.
 
 Use `stufis-rebuild` to re-warm the production caches and rebuild assets without
 pulling or reinstalling dependencies (e.g. after a local config change).
+
+Use `stufis-php-ini` to (re)install `bin/php.ini.example` as the domain's FastCGI `php.ini`
+on its own; `stufis-setup` and `stufis-update` already do this.
+
+To deploy across several instances at once instead of one at a time, see
+[fleet-deployment.md](fleet-deployment.md).

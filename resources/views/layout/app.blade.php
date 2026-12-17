@@ -30,8 +30,9 @@
 </head>
 <body class="h-full overflow-hidden">
 <div x-data="{ mobileMenu : false }" class="h-full flex">
-    <!-- Narrow sidebar -->
-    <div class="hidden w-28 bg-indigo-700 overflow-y-auto md:block">
+    {{-- Narrow sidebar: only where there is room for it. "compact"/"roomy" (resources/css/app.css)
+         switch on height as well as width, so a phone in landscape gets the mobile menu (OP#642). --}}
+    <div class="hidden w-28 bg-indigo-700 overflow-y-auto roomy:block">
         <div class="w-full h-full py-6 flex flex-col items-center justify-between">
             <div class="">
                 <x-logo class="h-16 w-auto mx-auto"/>
@@ -69,11 +70,19 @@
                     >
                         Sitzung
                     </x-nav-item>
-                    <x-nav-item :href="route('legacy.hhp')"
-                                :active="Route::is('legacy.hhp')"
-                                icon="heroicon-o-table-cells"
+                    @can('admin', \App\Models\User::class)
+                        <x-nav-item :href="route('legacy.hhp')"
+                                    :active="Route::is('legacy.hhp')"
+                                    icon="heroicon-o-table-cells"
+                        >
+                            {{ __('budget-plan.menu.legacy') }}
+                        </x-nav-item>
+                    @endcan
+                    <x-nav-item :href="route('budget-plan.index')"
+                                             :active="Route::is('budget-plan.*')"
+                                             icon="heroicon-o-table-cells"
                     >
-                        Haushalt
+                        {{ __('budget-plan.menu.current') }}
                     </x-nav-item>
                 </div>
             </div>
@@ -90,7 +99,7 @@
 
       Off-canvas menu for mobile, show/hide based on off-canvas menu state.
     -->
-    <div x-show="mobileMenu" class="relative z-20 md:hidden" role="dialog" aria-modal="true">
+    <div x-show="mobileMenu" class="relative z-20 roomy:hidden" role="dialog" aria-modal="true">
         <div x-show="mobileMenu"
              x-transition:enter="transition-opacity ease-linear duration-300"
              x-transition:enter-start="opacity-0"
@@ -164,11 +173,19 @@
                             >
                                 Sitzung
                             </x-nav-item>
-                            <x-nav-item mobile :href="route('legacy.hhp')"
-                                        :active="Route::is('legacy.hhp')"
+                            @can('admin', \App\Models\User::class)
+                                <x-nav-item mobile :href="route('legacy.hhp')"
+                                            :active="Route::is('legacy.hhp')"
+                                            icon="heroicon-o-table-cells"
+                                >
+                                    {{ __('budget-plan.menu.legacy') }}
+                                </x-nav-item>
+                            @endcan
+                            <x-nav-item mobile :href="route('budget-plan.index')"
+                                        :active="Route::is('budget-plan.*')"
                                         icon="heroicon-o-table-cells"
                             >
-                                Haushalt
+                                {{ __('budget-plan.menu.current') }}
                             </x-nav-item>
                             <div class="h-4"></div>
                             <x-nav-item mobile :href="route('terms')">TOS</x-nav-item>
@@ -189,16 +206,16 @@
     <!-- Content area -->
     <div class="flex-1 flex flex-col overflow-hidden">
         <header class="w-full">
-            <div class="relative z-10 shrink-0 h-16 bg-white border-b border-gray-200 shadow-xs flex">
-                <button @click="mobileMenu = true" type="button" class="border-r border-gray-200 px-4 text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-indigo-500 md:hidden" x-transition>
+            <div class="relative z-10 shrink-0 h-16 compact:h-12 bg-white border-b border-gray-200 shadow-xs flex">
+                <button @click="mobileMenu = true" type="button" class="border-r border-gray-200 px-4 text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-indigo-500 roomy:hidden" x-transition>
                     <span class="sr-only">Open sidebar</span>
                     <!-- Heroicon name: outline/menu-alt-2 -->
                     <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
                     </svg>
                 </button>
-                <div class="flex-1 flex justify-between px-4 sm:px-6 ">
-                    <div class="sm:flex items-center hidden">
+                <div class="flex-1 flex justify-between min-w-0 px-4 sm:px-6">
+                    <div class="sm:flex items-center hidden min-w-0">
                         {{ Breadcrumbs::render() }}
                     </div>
                     <div class="flex-1 flex">
@@ -214,18 +231,27 @@
                             </div>
                         </form>-->
                     </div>
-                    <div class="ml-2 flex items-center">
-                        <flux:button :href="route('project.create')" icon="plus" variant="primary">
-                            {{ __('general.new-project-button') }}
-                        </flux:button>
+                    <div class="ml-2 flex shrink-0 items-center">
+                        {{-- OP#642: a short "+ Projekt" on compact screens, so the breadcrumb trail keeps the width --}}
+                        <span class="compact:hidden">
+                            <flux:button :href="route('project.create')" icon="plus" variant="primary">
+                                {{ __('general.new-project-button') }}
+                            </flux:button>
+                        </span>
+                        <span class="hidden compact:inline-flex">
+                            <flux:button :href="route('project.create')" icon="plus" variant="primary"
+                                         :aria-label="__('general.new-project-button')">
+                                {{ __('general.new-project-button-short') }}
+                            </flux:button>
+                        </span>
                     </div>
-                    <div class="flex items-center sm:space-x-6">
-                        <a href="{{ config('stufis.docs_url') }}" class="mx-3 sm:mx-5 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                    <div class="flex shrink-0 items-center sm:space-x-6 compact:space-x-0">
+                        <a href="{{ config('stufis.docs_url') }}" class="mx-3 sm:mx-5 compact:mx-2 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                            aria-label="{{ __('general.docs-button') }}">
                             <x-fas-book-open-reader class="size-5 text-indigo-500 overflow-visible"/>
                         </a>
                         @can('view-app-configuration', Auth::user())
-                            <a href="{{ route('config') }}" class="mx-3 sm:mx-5 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                            <a href="{{ route('config') }}" class="mx-3 sm:mx-5 compact:mx-2 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                                 aria-label="{{ __('general.app-config-button') }}">
                                 <x-fas-cog class="size-5 text-indigo-500"/>
                             </a>
@@ -270,14 +296,16 @@
         @endisset
 
         <div class="relative z-0 flex flex-1 overflow-hidden">
-            <main {{ $attributes->merge(['class' => "relative z-0 flex-1 overflow-y-auto focus:outline-hidden"]) }}>
+            {{-- flush pages are a full-height iframe: as a flex column the iframe (flex-1) takes only
+                 the room the message banner leaves, so main never overflows into a second scrollbar --}}
+            <main {{ $attributes->merge(['class' => 'relative z-0 flex-1 overflow-y-auto focus:outline-hidden'.($flush ? ' flex flex-col' : '')]) }}>
                 <livewire:message/>
                 <!-- Start main area-->
                 @if ($flush)
                     {{ $slot }}
                 @else
                     <div @class([
-                        'mx-auto w-full px-4 sm:px-6 lg:px-8 py-8',
+                        'mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 compact:px-3 compact:py-4',
                         match ($size) {
                             'xs' => 'max-w-3xl',                     // 48rem — focused forms
                             'sm' => 'max-w-4xl',                     // 56rem

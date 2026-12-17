@@ -1,0 +1,69 @@
+; StuFiS PHP settings for web requests on Hostsharing.net (PHP via FastCGI).
+;
+; bin/stufis-php-ini installs this file as ~/doms/<domain>/fastcgi-ssl/php.ini (and
+; fastcgi/php.ini, if present); bin/stufis-setup and bin/stufis-update run it too. Change it
+; here in the repository: the installed copy is overwritten (with a backup) on the next run.
+;
+; Only differences from the distribution defaults (/etc/php/8.4/cgi/php.ini) belong here.
+; Comments must start with ';' (Hostsharing: '#' can break the file). The CLI (artisan,
+; cron, composer) does not read this file; pass `php8.4 -d memory_limit=...` if a CLI job
+; needs more. Extensions cannot be loaded from a user php.ini; StuFiS needs bcmath,
+; fileinfo, iconv, pdo and zip (check with `php8.4 -m`).
+
+[PHP]
+
+; --- hardening ---------------------------------------------------------------------------
+allow_url_fopen = Off
+; Stops naive webshells only: proc_open stays allowed (the Belege-PDF runs pdflatex and qpdf
+; through it), so this is no containment. Every entry has no web call site or one guarded by
+; function_exists. Never add proc_open, getenv, ini_set, chmod, ignore_user_abort or curl_*:
+; each of them is called in web requests (Blade/Livewire compile, DATEV/Excel downloads, FinTS).
+disable_functions = show_source, highlight_file, system, passthru, shell_exec, exec, popen, phpinfo, dl, proc_nice, putenv, mail, symlink, link, opcache_get_status
+expose_php = Off
+
+; --- errors ------------------------------------------------------------------------------
+; Laravel renders its own error pages and logs to storage/logs/. These are the backstop for
+; failures before it boots: a fatal at that point must not print a stack trace to a browser.
+display_errors = Off
+display_startup_errors = Off
+log_errors = On
+zend.assertions = -1
+
+; --- uploads (OP#602) ----------------------------------------------------------------------
+; PHP is opened up to the application's hard cap (UPLOAD_MAX_SIZE, 40 MB); the actual
+; per-instance limits are the admin settings expense.receipt.max_size_mb (default 12) and
+; project.attachment.max_size_mb. PHP discards a larger upload before the application can
+; validate it, so this must stay above both.
+upload_max_filesize = 40M
+; one whole save with several receipts; must stay above upload_max_filesize
+post_max_size = 100M
+
+; --- limits --------------------------------------------------------------------------------
+; Livewire, PDF rendering and the bank-statement imports; the Belege-PDF also holds all
+; receipts of an Abrechnung in memory while it is built.
+memory_limit = 256M
+; FinTS dialogs block on the bank's answer and the CSV/XML import parses in the request, so
+; the 30 s default is too tight. The web server's own FastCGI timeout still applies on top.
+max_execution_time = 120
+max_input_time = 120
+; The legacy budget and booking screens post one field per table row, which passes the 1000
+; default on a realistic Haushaltsplan (Livewire posts a single JSON payload and is unaffected).
+max_input_vars = 5000
+
+; --- locale --------------------------------------------------------------------------------
+; Matches config/app.php; only matters for code running before or outside the framework.
+date.timezone = Europe/Berlin
+
+; --- performance ---------------------------------------------------------------------------
+; FastCGI processes are long-lived, so opcache pays off; 20000 files covers Laravel plus the
+; legacy tree.
+opcache.enable = 1
+opcache.memory_consumption = 128
+opcache.interned_strings_buffer = 16
+opcache.max_accelerated_files = 20000
+; Deployments are an in-place `git pull` (bin/stufis-update), so PHP must keep checking file
+; timestamps; validate_timestamps = 0 would keep serving the previous release.
+opcache.validate_timestamps = 1
+opcache.revalidate_freq = 2
+realpath_cache_size = 4096K
+realpath_cache_ttl = 600

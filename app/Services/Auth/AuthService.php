@@ -3,9 +3,9 @@
 namespace App\Services\Auth;
 
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Str;
 
 abstract class AuthService
@@ -15,8 +15,6 @@ abstract class AuthService
     abstract public function userFromCallback(Request $request): array;
 
     abstract public function userCommittees(): Collection;
-
-    abstract public function allCommittees(): Collection;
 
     abstract public function userGroupsRaw(): Collection;
 
@@ -74,5 +72,41 @@ abstract class AuthService
 
     }
 
+    /**
+     * Address as multi-line text. Accepts the standard OIDC address claim (an object), its JSON
+     * encoded form (StuMV 1) or an already formatted string.
+     */
+    protected function formatAddress(mixed $address): string
+    {
+        if (is_string($address) && str_starts_with(ltrim($address), '{')) {
+            $address = json_decode($address, true) ?? $address;
+        }
+
+        if (! is_array($address)) {
+            return (string) $address;
+        }
+
+        if (! empty($address['formatted'])) {
+            return (string) $address['formatted'];
+        }
+
+        return collect([
+            $address['street_address'] ?? null,
+            trim(($address['postal_code'] ?? '').' '.($address['locality'] ?? '')),
+            $address['country'] ?? null,
+        ])->filter()->implode("\n");
+    }
+
     abstract public function afterLogout();
+
+    /**
+     * Handle an out-of-band logout notification POSTed by the identity provider
+     * (e.g. OIDC Back-Channel Logout). Providers that support it override this;
+     * by default the endpoint behaves as if it does not exist.
+     */
+    public function backChannelLogout(): Response
+    {
+        return response('Not found', Response::HTTP_NOT_FOUND)
+            ->header('Cache-Control', 'no-store');
+    }
 }

@@ -16,7 +16,12 @@ const SETTINGS_KEYS = [
     'user.committees.mode',
     'user.committees.data',
     'tax.active',
+    'tax.rates',
     'datev',
+    'budget.utilization.warning_percent',
+    'budget.utilization.critical_percent',
+    'budget.utilization.expense',
+    'budget.utilization.income',
 ];
 
 beforeEach(function (): void {
@@ -107,4 +112,117 @@ it('rejects an empty mail domain', function (): void {
         ->set('mailDomain', '')
         ->call('save')
         ->assertHasErrors('mailDomain');
+});
+
+it('persists the budget utilization thresholds', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSet('utilizationWarning', (int) Setting::get('budget.utilization.warning_percent'))
+        ->set('utilizationWarning', 110)
+        ->set('utilizationCritical', 120)
+        ->set('utilizationExpense', false)
+        ->set('utilizationIncome', true)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Setting::get('budget.utilization.warning_percent'))->toBe(110)
+        ->and(Setting::get('budget.utilization.critical_percent'))->toBe(120)
+        ->and(Setting::get('budget.utilization.expense'))->toBeFalse()
+        ->and(Setting::get('budget.utilization.income'))->toBeTrue();
+});
+
+it('rejects a critical threshold that does not lie above the warning threshold', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 150)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationCritical' => 'gt']);
+});
+
+it('rejects a warning threshold below 100 %', function (): void {
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('utilizationWarning', 90)
+        ->set('utilizationCritical', 150)
+        ->call('save')
+        ->assertHasErrors(['utilizationWarning' => 'min']);
+});
+
+it('persists the receipt size limit within 1 to 40 MB', function (int $megabytes, bool $valid): void {
+    $this->actingAs(adminUser());
+    $before = (int) Setting::get('expense.receipt.max_size_mb');
+
+    $page = Livewire::test('pages::settings')
+        ->assertSet('receiptMaxSizeMb', $before)
+        ->set('receiptMaxSizeMb', $megabytes)
+        ->call('save');
+
+    $valid
+        ? $page->assertHasNoErrors()
+        : $page->assertHasErrors(['receiptMaxSizeMb']);
+    expect(Setting::get('expense.receipt.max_size_mb'))->toBe($valid ? $megabytes : $before);
+})->with([
+    'raised' => [25, true],
+    'zero' => [0, false],
+    'above the legacy cap' => [41, false],
+]);
+
+it('adds and removes tax rates and saves them sorted (OP#673)', function (): void {
+    Setting::set('tax.rates', [7, 19]);
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSet('taxRates', [7, 19])
+        ->set('newTaxRate', '5.5')
+        ->call('addTaxRate')
+        ->assertHasNoErrors()
+        ->assertSet('newTaxRate', '')
+        ->call('removeTaxRate', 2)
+        ->set('newTaxRate', '16')
+        ->call('addTaxRate')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Setting::get('tax.rates'))->toBe([5.5, 7, 16]);
+});
+
+it('rejects a tax rate that is a duplicate or out of range (OP#673)', function (string $rate): void {
+    Setting::set('tax.rates', [7, 19]);
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->set('newTaxRate', $rate)
+        ->call('addTaxRate')
+        ->assertHasErrors('newTaxRate')
+        ->assertSet('taxRates', [7, 19]);
+})->with(['duplicate' => '7', 'zero' => '0', 'hundred' => '100', 'three decimals' => '7.125', 'empty' => '']);
+
+it('shows the tax rate list only while the tax feature is on (OP#673)', function (): void {
+    Setting::set('tax.active', false);
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertDontSee(__('settings.tax-rates.label'))
+        ->set('taxActive', true)
+        ->assertSee(__('settings.tax-rates.label'));
+});
+
+it('keeps at least one tax rate while the tax feature is on (OP#673)', function (): void {
+    Setting::set('tax.active', true);
+    Setting::set('tax.rates', [19]);
+    $this->actingAs(adminUser());
+
+    Livewire::test('pages::settings')
+        ->assertSee(__('settings.tax-rates.last'))
+        ->call('removeTaxRate', 0)
+        ->assertSet('taxRates', [19])
+        ->set('taxRates', [])
+        ->call('save')
+        ->assertHasErrors(['taxRates' => 'required']);
+
+    expect(Setting::get('tax.rates'))->toBe([19]);
 });

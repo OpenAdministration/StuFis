@@ -94,12 +94,12 @@ class BookingHandler extends Renderer
                 'id' => $row['id'],
                 'value' => $row['value'],
                 'titel_nr' => $row['titel_nr'],
-                'beleg_name' => $belegStr,
+                'beleg_name' => CSVBuilder::neutralizeFormula($belegStr),
                 'datum' => $row['timestamp'],
-                'user' => $userStr,
+                'user' => CSVBuilder::neutralizeFormula($userStr),
                 'zahlung_name' => $kontoTypes[$row['zahlung_type']]['short'].$row['zahlung_id'],
                 'zahlung-datum' => $row['zahlung_date'],
-                'comment' => $row['comment'],
+                'comment' => CSVBuilder::neutralizeFormula($row['comment']),
             ];
         }
         $csvBuilder = new CSVBuilder($csvData, $header);
@@ -152,6 +152,7 @@ class BookingHandler extends Renderer
         foreach ($dataByTitel as $titel_nr => $items) {
             foreach ($items as $key => $row) {
                 $items[$key]['zahlung'] = $kontoTypes[$row['zahlung_type']]['short'].$row['zahlung_id'];
+                $items[$key]['comment'] = CSVBuilder::neutralizeFormula($row['comment']);
                 $items[$key]['einnahmen'] = ($row['zahlung_value'] > 0) ? (float) $row['zahlung_value'] : '0.00';
                 $items[$key]['ausgaben'] = ($row['zahlung_value'] < 0) ? -(float) $row['zahlung_value'] : '0.00';
                 switch ($row['beleg_type']) {
@@ -211,6 +212,12 @@ class BookingHandler extends Renderer
             [
                 'booking.id',
                 'titel_nr',
+                // the two halves of the modern Titel route: booking.titel_id IS budget_item.id
+                // (the legacy haushaltstitel/haushaltsgruppen tables are views over budget_item
+                // now), and the group carries the plan id. Only the history table renders them —
+                // both CSV exports below drive off an explicit $header map and ignore extra columns.
+                'titel_id' => 'booking.titel_id',
+                'hhp_id' => 'haushaltsgruppen.hhp_id',
                 'zahlung_id',
                 'zahlung_type',
                 'zahlung_date' => 'konto.date',
@@ -299,7 +306,11 @@ class BookingHandler extends Renderer
 							<?php echo DBConnector::getInstance()->convertDBValueToUserValue($row['value'], 'money'); ?>
                         </td>
                         <td class="<?php echo TextStyle::PRIMARY.' '.TextStyle::BOLD; ?> no-wrap">
-							<?php echo trim(htmlspecialchars($row['titel_nr'])); ?>
+							<?php echo generateLinkFromRoute(
+							    trim(htmlspecialchars($row['titel_nr'])),
+							    route('budget-plan.item.view', ['plan_id' => $row['hhp_id'], 'item_id' => $row['titel_id']]),
+							    TextStyle::PRIMARY
+							); ?>
                         </td>
 						<?php
                         switch ($row['beleg_type']) {
@@ -376,7 +387,7 @@ class BookingHandler extends Renderer
                   // same group, so every reader of this page may use it.
                   if (Setting::get('datev', false)) { ?>
                 <a class="btn btn-primary"
-                   href="<?php echo route('datev.export', ['hhpId' => $hhp_id]); ?>"
+                   href="<?php echo route('datev.export', ['planId' => $hhp_id]); ?>"
                    title="Buchungen dieses Haushaltsjahres als DATEV-Export">
                     <i class="fa fa-fw fa-download"></i> DATEV Export
                 </a>
@@ -486,7 +497,7 @@ class BookingHandler extends Renderer
                     echo '<tr>';
                     echo "<td><a href='$url'>{$prefix}{$row['id']}</a></td>";
                     echo '<td>'.date_create($row['date'])->format('d.m.Y').'</td>';
-                    echo "<td>{$row['type']} - {$row['zweck']}</td>";
+                    echo '<td>'.htmlspecialchars("{$row['type']} - {$row['zweck']}").'</td>';
                     echo "<td class='money'>".DBConnector::getInstance()->convertDBValueToUserValue(
                         $row['value'], 'money').'</td>';
                     echo "<td class='money'>".DBConnector::getInstance()->convertDBValueToUserValue(
@@ -572,6 +583,12 @@ class BookingHandler extends Renderer
         $btm->render();
     }
 
+    /**
+     * There is deliberately no explicit BudgetPlanState check here ("only Active plans are
+     * bookable", OP#589 F1). The legacy budget tables are views over budget_plan/budget_item that
+     * expose each plan's real state, and the HHP selector defaults to the newest Active plan; an
+     * explicit guard belongs on the modern side once booking moves out of legacy.
+     */
     private function renderBooking(string $active): void
     {
         [$hhps, $hhp_id] = $this->renderHHPSelector($this->routeInfo, URIBASE.'booking/', '/instruct');
@@ -645,15 +662,11 @@ class BookingHandler extends Renderer
             $instructedAuslagen = [0];
         }
 
-        // A Beleg belongs to the selected budget plan when its owning project was
-        // created within the plan's date range. createdat is a DATETIME but bis is a
-        // DATE (midnight), so extend the upper bound to the end of that day to keep it
-        // inclusive. An empty bis marks the still-open latest plan (lower bound only).
-        if (! isset($endDate) || empty($endDate)) {
-            $auslagenWhere = ['projekte.createdat' => ['>=', $startDate]];
-        } else {
-            $auslagenWhere = ['projekte.createdat' => ['BETWEEN', [$startDate, $endDate.' 23:59:59']]];
-        }
+        // A Beleg belongs to the selected budget plan when its owning project is linked to that
+        // plan via projekte.budget_plan_id (haushaltsplan id == budget_plan id) — the robust
+        // replacement for the former createdat date-range match, which could not distinguish
+        // multiple plans sharing one fiscal year.
+        $auslagenWhere = ['projekte.budget_plan_id' => $hhp_id];
 
         $auslagen = DBConnector::getInstance()->dbFetchAll(
             'auslagen',
@@ -770,7 +783,7 @@ class BookingHandler extends Renderer
                 switch ($alGrund[$idxGrund]['type']) {
                     case 'auslage':
                         echo "<input type='checkbox' class='form-check-input booking__form-beleg' data-value='{$value}' data-type='auslage' data-id='{$alGrund[$idxGrund]['id']}'>";
-                        $caption = 'A'.$alGrund[$idxGrund]['id'].' - '.$alGrund[$idxGrund]['name'].' - '.$alGrund[$idxGrund]['name_suffix'];
+                        $caption = htmlspecialchars('A'.$alGrund[$idxGrund]['id'].' - '.$alGrund[$idxGrund]['name'].' - '.$alGrund[$idxGrund]['name_suffix']);
                         $url = str_replace(
                             '//',
                             '/',

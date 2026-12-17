@@ -33,26 +33,12 @@ DB_TABLE_PREFIX=live__ #new name!
 # auth realm, relevant for config.org.php file (legacy)
 AUTH_REALM='demo' # yours goes here 
 
-# can be local or stumv
-AUTH_METHOD='stumv'
+# can be local, stumv or oidc
+AUTH_PROVIDER='stumv'
 
 ```
 
-The following vars have to be filled with your oauth client by StuMV
-
-```bash
-stumv@host:~/StuMV$ php artisan passport:client
-```
-```
- Which user ID should the client be assigned to? (Optional):
- > 
-
- What should we name the client?:
- > demo.open-administration.de
-
- Where should we redirect the request after authorization? [https://stumv.open-administration.de/auth/callback]:
- > https://demo.open-administration.de/auth/callback
-```
+For the StuMV variables (OIDC client, API client and groups) see [StuMV in custom-auth-service.md](custom-auth-service.md#stumv---studentische-mitgliederverwaltung).
 
 ### Init laravel 
 

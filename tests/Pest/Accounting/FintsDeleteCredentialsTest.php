@@ -64,8 +64,9 @@ it('deletes the bank access when the confirmation is posted', function (): void 
 it('refuses a delete that carries no valid nonce', function (): void {
     $access = bankAccess(cashOfficer()->id);
 
+    // 4.5: VerifyLegacyNonce rejects it before the legacy controller runs
     legacyPost($this, "/konto/credentials/$access->id/delete", ['nonce' => 'not-the-token'])
-        ->assertRedirect(route('legacy.konto.credentials'));
+        ->assertStatus(419);
 
     expect(BankAccountCredential::find($access->id))->not->toBeNull();
 });

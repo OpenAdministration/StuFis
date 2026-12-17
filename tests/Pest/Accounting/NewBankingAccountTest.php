@@ -3,6 +3,7 @@
 namespace Tests\Pest\Accounting;
 
 use App\Models\Legacy\BankAccount;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
 
 // The testing DB is shared and persisted, so anything created here is removed again.
@@ -11,6 +12,25 @@ const TEST_SHORT = 'QX';
 
 afterEach(function (): void {
     BankAccount::whereIn('iban', [TEST_IBAN])->orWhere('short', TEST_SHORT)->delete();
+});
+
+uses(DatabaseTransactions::class);
+
+// creating an account needs create-bank-account (cash officer); the forbidden test overrides this
+beforeEach(function (): void {
+    $this->actingAs(cashOfficer());
+});
+
+it('lets a cash officer open the new bank account page', function (): void {
+    Livewire::actingAs(cashOfficer())->test('pages::new-banking-account')->assertSuccessful();
+});
+
+it('forbids users without the cash officer role to create a bank account', function (): void {
+    $countBefore = BankAccount::count();
+
+    Livewire::actingAs(user())->test('pages::new-banking-account')->assertForbidden();
+
+    expect(BankAccount::count())->toBe($countBefore);
 });
 
 it('prefills the iban handed over by a FinTS bank access', function (): void {

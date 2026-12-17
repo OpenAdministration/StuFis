@@ -3,11 +3,11 @@
 namespace Tests\Pest\Accounting;
 
 use booking\konto\FintsConnectionHandler;
-use DateTime;
 use Fhp\Action\GetStatementOfAccount;
 use Fhp\FinTs;
 use Fhp\Model\StatementOfAccount\StatementOfAccount;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
 use LogicException;
 use Mockery;
 use Monolog\Logger;
@@ -72,8 +72,8 @@ it('resumes a statement request that just got its TAN, instead of starting a new
     // that requires one, a statement import could never complete.
     $credentialId = 501;
     $iban = 'DE02100100109307118603';
-    $start = new DateTime('2026-01-01');
-    $end = new DateTime('2026-01-31');
+    $start = Date::parse('2026-01-01');
+    $end = Date::parse('2026-01-31');
 
     $isDone = false;
     $action = Mockery::mock(GetStatementOfAccount::class);

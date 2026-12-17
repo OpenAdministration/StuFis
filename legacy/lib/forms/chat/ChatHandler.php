@@ -3,6 +3,7 @@
 namespace forms\chat;
 
 use App\Exceptions\LegacyDieException;
+use App\Support\Editor\EditorHtml;
 use Exception;
 use framework\auth\AuthHandler;
 use framework\DBConnector;
@@ -339,7 +340,9 @@ class ChatHandler
                 $count++;
                 unset($this->comments[$k]);
             } else {
-                $this->comments[$k]['text'] = $this->decryptMessage($this->comments[$k]['text']);
+                // chat.js inserts the text as HTML, and the table also holds rich text from the
+                // modern chat panel, so it is cleaned like every other editor output (OP#668)
+                $this->comments[$k]['text'] = (new EditorHtml)->clean($this->decryptMessage($this->comments[$k]['text']));
                 $count++;
                 $this->max_comment_id = max($this->max_comment_id, $c['id'], $this->post_last_id);
                 unset($this->comments[$k]['id']);

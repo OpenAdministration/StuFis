@@ -296,14 +296,27 @@ class FormTemplater
         return $this->getOutputWrapped($out, $width, $editable, $name, $unique_id, $label_text, $validator);
     }
 
-    public function getFileForm($name, $value = '', $width = 12, $placeholder = '', $label_text = '', $validator = []): string
+    /**
+     * @param  array<string, string|int>  $attributes  extra input attributes, e.g. `accept` and the
+     *                                                 `data-upload-*` constraints main.js checks
+     *                                                 before submitting (OP#602)
+     * @param  string  $hint  plain text shown below the field
+     */
+    public function getFileForm($name, $value = '', $width = 12, $placeholder = '', $label_text = '', $validator = [], array $attributes = [], string $hint = ''): string
     {
         $unique_id = htmlspecialchars($this->getUniqueIdFromName($name));
 
         $editable = ! $name || $this->checkWritePermission($name);
+        $extra = '';
+        foreach ($attributes as $attribute => $attributeValue) {
+            $extra .= ' '.htmlspecialchars($attribute)."='".htmlspecialchars((string) $attributeValue, ENT_QUOTES)."'";
+        }
         $out = "<div class='single-file-container'>";
-        $out .= "<input class='form-control single-file' type='file' name='$name' id='$unique_id'>";
+        $out .= "<input class='form-control single-file' type='file' name='$name' id='$unique_id'$extra>";
         $out .= '</div>';
+        if ($hint !== '') {
+            $out .= "<p class='help-block upload-hint'>".htmlspecialchars($hint).'</p>';
+        }
 
         /*
         $myOut = "<div class=\"single-file-container\">";

@@ -116,11 +116,6 @@ $pathConfig = [
                                     // GET renders the confirmation, POST performs the deletion.
                                     'method' => ['GET', 'POST'],
                                 ],
-                                [
-                                    'path' => 'change-password',
-                                    'type' => 'path',
-                                    'action' => 'change-password',
-                                ],
                             ],
                         ],
                     ],
@@ -247,24 +242,11 @@ $pathConfig = [
             'controller' => 'hhp',
             'action' => 'pick-hhp',
             'navigation' => 'hhp',
+            // the legacy HHP pages are superseded by the budget plan module: admins only (inherited
+            // by every child route)
+            'groups' => 'admin',
             'load' => [],
             'children' => [
-                [
-                    'path' => 'import',
-                    'type' => 'path',
-                    'action' => 'import',
-                    'groups' => 'ref-finanzen-hv',
-                    'load' => [LoadGroups::DATEPICKER],
-                    'children' => [
-                        [
-                            'path' => 'preview',
-                            'type' => 'path',
-                            'action' => 'preview',
-                            'method' => 'POST',
-                            'load' => [LoadGroups::MODALS],
-                        ],
-                    ],
-                ],
                 [
                     'path' => '\d+',
                     'type' => 'pattern',
@@ -433,32 +415,6 @@ $pathConfig = [
                                 ],
                             ],
                         ],
-                        [
-                            'path' => 'hhp',
-                            'type' => 'path',
-                            'controller' => 'rest',
-                            'children' => [
-                                [
-                                    'path' => 'save-import',
-                                    'type' => 'path',
-                                    'action' => 'save-hhp-import',
-                                    'groups' => 'ref-finanzen-hv',
-                                ],
-                                [
-                                    'path' => 'add-tax-budgets',
-                                    'type' => 'path',
-                                    'action' => 'add-tax-budgets',
-                                    'groups' => 'ref-finanzen-hv',
-                                    'children' => [
-                                        [
-                                            'path' => '\d+',
-                                            'type' => 'pattern',
-                                            'param' => 'hhp-id',
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
                     ],
                 ],
                 [
@@ -583,6 +539,8 @@ $pathConfig = [
                     'path' => 'hhp',
                     'type' => 'path',
                     'controller' => 'hhp',
+                    // export of the legacy HHP pages: admins only, like the pages themselves
+                    'groups' => 'admin',
                     'children' => [
                         [
                             'path' => '([0-9]*)',
@@ -602,6 +560,8 @@ $pathConfig = [
                     'path' => 'booking',
                     'type' => 'path',
                     'controller' => 'booking',
+                    // the full booking journal (usernames, booking texts): finance only, like the booking pages
+                    'groups' => 'ref-finanzen',
                     'children' => [
                         [
                             'path' => '([0-9]*)',

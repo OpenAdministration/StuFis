@@ -23,7 +23,7 @@ class Linkify extends Component
         $matches = $this->collectMatches($html);
         // Earliest match first; on a tie the longer match wins so an outer token isn't
         // pre-empted by one nested inside it.
-        usort($matches, static fn ($a, $b) => [$a['start'], $b['length']] <=> [$b['start'], $a['length']]);
+        usort($matches, static fn (array $a, array $b): int => [$a['start'], $b['length']] <=> [$b['start'], $a['length']]);
 
         $segments = [];
         $offset = 0;

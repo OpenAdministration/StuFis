@@ -1,0 +1,11 @@
+#!/bin/bash
+### Install bin/php.ini.example as the FastCGI php.ini of this instance's domain(s).
+# Also run by stufis-setup and stufis-update; use it alone after editing the example.
+# Re-exec under bash if started via `sh stufis-php-ini`.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
+set -e
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/stufis-common"
+
+step "Installing PHP configuration"
+install_php_ini

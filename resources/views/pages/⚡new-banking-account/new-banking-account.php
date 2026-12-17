@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Legacy\BankAccount;
+use App\Models\Legacy\BankTransaction;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Attributes\Validate;
@@ -54,10 +55,18 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         return __('konto.new.'.$key.($this->bankSynced ? '-bank' : ''));
     }
 
+    public function mount(): void
+    {
+        $this->authorize('create-bank-account', BankTransaction::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function rules(): array
     {
         return [
-            'short' => 'required|max:2|alpha|uppercase|unique:App\Models\Legacy\BankAccount,short',
+            'short' => 'required|max:2|alpha|uppercase|not_in:B,P,A|unique:App\Models\Legacy\BankAccount,short',
             'name' => 'required|string|min:3|max:32',
             'sync_from' => 'required|date',
             'sync_until' => 'nullable|date|after:sync_from',
@@ -66,8 +75,19 @@ new #[Layout('layout.app', ['size' => 'md'])] class extends Component
         ];
     }
 
+    /**
+     * @return array<string, string|mixed[]>
+     */
+    public function messages(): array
+    {
+        return [
+            'short.not_in' => __('konto.new.prefix-reserved'),
+        ];
+    }
+
     public function store(): void
     {
+        $this->authorize('create-bank-account', BankTransaction::class);
         $data = $this->validate();
 
         if ($this->bankSynced) {

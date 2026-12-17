@@ -48,11 +48,17 @@ class FormField extends Model
 {
     use HasFactory;
 
+    /**
+     * @return BelongsTo<FormDefinition, $this>
+     */
     public function formDefinition(): BelongsTo
     {
         return $this->belongsTo(FormDefinition::class);
     }
 
+    /**
+     * @return HasMany<FormFieldOption, $this>
+     */
     public function options(): HasMany
     {
         return $this->hasMany(FormFieldOption::class);
@@ -63,6 +69,9 @@ class FormField extends Model
         return $this->options();
     }
 
+    /**
+     * @return HasMany<FormFieldValidation, $this>
+     */
     public function validations(): HasMany
     {
         return $this->hasMany(FormFieldValidation::class);

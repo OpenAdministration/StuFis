@@ -2,7 +2,7 @@
 
 use App\Events\UpdatingModel;
 use App\Models\Changelog;
-use App\Models\Legacy\Project;
+use App\Models\Project;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -29,7 +29,7 @@ test('Event dispatching from legacy project model update', function (): void {
     $project->name = fake()->sentence();
     $project->save();
 
-    Event::assertDispatched(UpdatingModel::class, fn ($event) => $event->model->id === $project->id && $event->model instanceof Project);
+    Event::assertDispatched(UpdatingModel::class, fn ($event): bool => $event->model->id === $project->id && $event->model instanceof Project);
 });
 
 test('dispatched event gets logged at legacy project model update', function (): void {
