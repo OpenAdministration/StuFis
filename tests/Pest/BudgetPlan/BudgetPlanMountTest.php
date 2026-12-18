@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\BudgetPlan\MountPlanModal;
+use App\Livewire\BudgetPlan\RowMenu;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetItemKind;
 use App\Models\Enums\BudgetType;
@@ -245,7 +246,8 @@ it('arms the mount picker from the row menu event and tells the editor to reload
         'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0, 'short_name' => 'E1',
     ]);
 
-    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $parent->id])
+    Livewire::test(RowMenu::class, ['planId' => $parent->id])
+        ->dispatch('row-menu', itemId: $root->id)
         ->assertSeeHtml("\$dispatch('mount-plan', { itemId: {$root->id} })")
         ->assertDontSeeHtml('openMountPicker');
 

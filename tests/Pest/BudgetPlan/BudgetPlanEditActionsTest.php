@@ -2,6 +2,7 @@
 
 use App\Livewire\BudgetPlan\DeleteSubtreeModal;
 use App\Livewire\BudgetPlan\MoveItemModal;
+use App\Livewire\BudgetPlan\RowMenu;
 use App\Models\BudgetItem;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
@@ -24,9 +25,16 @@ function draftPlan(): BudgetPlan
     return BudgetPlan::create(['state' => Draft::class]);
 }
 
+/** Opens the editor on the expense tab: only the open tab's rows render, and the fixtures here are expenses. */
 function editComponent(BudgetPlan $plan)
 {
-    return Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id]);
+    return Livewire::withQueryParams(['tab' => 'out'])->test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id]);
+}
+
+/** The shared "…" menu, opened for $item the way a row's button does it: by dispatching row-menu. */
+function rowMenu(BudgetPlan $plan, BudgetItem $item)
+{
+    return Livewire::test(RowMenu::class, ['planId' => $plan->id])->dispatch('row-menu', itemId: $item->id);
 }
 
 /**
@@ -510,19 +518,27 @@ it('refuses to sort an item of another plan (OP#644)', function (): void {
 it('disables the up/down menu entries at the ends of a sibling list, with a tooltip (OP#644)', function (): void {
     $this->actingAs(budgetManager());
     [$plan, $items] = draftPlanWithBranch();
+    $sort = fn (string $short, int $index): string => "\$parent.sort({$items[$short]->id}, {$index})";
 
-    editComponent($plan)
+    rowMenu($plan, $items['A1.1'])
         ->assertSee(__('budget-plan.edit.move-up-not-possible_tooltip'))
+        ->assertDontSeeHtml($sort('A1.1', -1))
+        ->assertSeeHtml($sort('A1.1', 1));
+    rowMenu($plan, $items['A1.2'])
+        ->assertDontSee(__('budget-plan.edit.move-up-not-possible_tooltip'))
+        ->assertDontSee(__('budget-plan.edit.move-down-not-possible_tooltip'))
+        ->assertSeeHtml($sort('A1.2', 0))
+        ->assertSeeHtml($sort('A1.2', 2));
+    rowMenu($plan, $items['A1.3'])
         ->assertSee(__('budget-plan.edit.move-down-not-possible_tooltip'))
-        ->assertDontSeeHtml("sort({$items['A1.1']->id}, -1)")
-        ->assertSeeHtml("sort({$items['A1.1']->id}, 1)")
-        ->assertSeeHtml("sort({$items['A1.2']->id}, 0)")
-        ->assertSeeHtml("sort({$items['A1.2']->id}, 2)")
-        ->assertSeeHtml("sort({$items['A1.3']->id}, 1)")
-        ->assertDontSeeHtml("sort({$items['A1.3']->id}, 3)")
-        ->assertDontSeeHtml("sort({$items['A1.2.1']->id}, ")
-        ->assertSeeHtml("sort({$items['A1']->id}, 1)")
-        ->assertDontSeeHtml("sort({$items['A2']->id}, 2)");
+        ->assertSeeHtml($sort('A1.3', 1))
+        ->assertDontSeeHtml($sort('A1.3', 3));
+    rowMenu($plan, $items['A1.2.1'])
+        ->assertDontSeeHtml("sort({$items['A1.2.1']->id}, ");
+    rowMenu($plan, $items['A1'])
+        ->assertSeeHtml($sort('A1', 1));
+    rowMenu($plan, $items['A2'])
+        ->assertDontSeeHtml($sort('A2', 2));
 });
 
 it('moves by the rendered order when sibling positions are duplicated (OP#644)', function (): void {
@@ -533,8 +549,9 @@ it('moves by the rendered order when sibling positions are duplicated (OP#644)',
     }
 
     // ties render by id, so the list reads A1.1, A1.2, A1.3 and index 2 is A1.3
+    rowMenu($plan, $items['A1.3'])
+        ->assertSeeHtml("\$parent.sort({$items['A1.3']->id}, 1)");
     editComponent($plan)
-        ->assertSeeHtml("sort({$items['A1.3']->id}, 1)")
         ->call('sort', $items['A1.3']->id, 0)
         ->assertHasNoErrors();
 
@@ -697,19 +714,13 @@ it('groups the row menu into Umwandeln, Verschieben, Kopieren and Löschen (OP#6
     $this->actingAs(budgetManager());
     [$plan, $items] = draftPlanWithBranch();
 
-    editComponent($plan)
-        ->assertSeeInOrder([
-            __('budget-plan.edit.transform'),
-            __('budget-plan.edit.move'),
-            __('budget-plan.edit.move-up'),
-            __('budget-plan.edit.move-down'),
-            __('budget-plan.edit.move-to'),
-            __('budget-plan.edit.copy'),
-            __('budget-plan.edit.duplicate'),
-            __('budget-plan.edit.copy-inverse'),
-            __('budget-plan.edit.delete'),
-        ])
+    $menu = rowMenu($plan, $items['A1.1'])
         ->assertSeeHtml("\$dispatch('move-item', { itemId: {$items['A1.1']->id} })");
+
+    // checked on html(): after a dispatch the assertions read the JSON response, where "…" is escaped
+    $labels = array_map(fn (string $key): string => preg_quote(e(__("budget-plan.edit.{$key}")), '/'),
+        ['transform', 'move', 'move-up', 'move-down', 'move-to', 'copy', 'duplicate', 'copy-inverse', 'delete']);
+    expect($menu->html())->toMatch('/'.implode('.*?', $labels).'/s');
 });
 
 it('refuses to arm the move picker for an item of another plan, a non-officer or a plan no longer editable (OP#637)', function (): void {
@@ -800,4 +811,36 @@ it('moves an income title to the top level, numbered among the income roots only
         ->and([$e1->fresh()->position, $e2->fresh()->position])->toBe([0, 1])
         ->and([$items['A1']->fresh()->position, $items['A2']->fresh()->position])->toBe([0, 1])
         ->and($e1->fresh()->value)->toEqual(Money::EUR(0));
+});
+
+it('renders the row menu once instead of per row: a row only dispatches row-menu', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $items] = draftPlanWithBranch();
+
+    $html = editComponent($plan)->html();
+
+    foreach ($items as $item) {
+        expect($html)->toContain("\$dispatch('row-menu', { itemId: {$item->id} })");
+    }
+    // the editor itself carries no menu entries; the shared component starts disarmed
+    expect($html)->not->toContain(__('budget-plan.edit.duplicate'));
+    Livewire::test(RowMenu::class, ['planId' => $plan->id])
+        ->assertSeeHtml('data-row-menu-skeleton')
+        ->assertDontSee(__('budget-plan.edit.duplicate'));
+});
+
+it('refuses to arm the row menu for an item of another plan, a non-officer or a plan no longer editable', function (): void {
+    [$plan, $items] = draftPlanWithBranch();
+    [, $otherItems] = draftPlanWithBranch();
+    $menu = fn () => Livewire::test(RowMenu::class, ['planId' => $plan->id]);
+
+    $this->actingAs(budgetManager());
+    $menu()->dispatch('row-menu', itemId: $otherItems['A1.1']->id)->assertNotFound();
+
+    $this->actingAs(user());
+    $menu()->dispatch('row-menu', itemId: $items['A1.1']->id)->assertForbidden();
+
+    $this->actingAs(budgetManager());
+    $plan->update(['state' => Approved::class]);
+    $menu()->dispatch('row-menu', itemId: $items['A1.1']->id)->assertForbidden();
 });

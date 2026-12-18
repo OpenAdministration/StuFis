@@ -3,6 +3,7 @@
 namespace Tests\Pest\TaxBudget;
 
 use App\Livewire\BudgetPlan\MountPlanModal;
+use App\Livewire\BudgetPlan\RowMenu;
 use App\Models\BudgetItem;
 use App\Models\BudgetItemChange;
 use App\Models\BudgetPlan;
@@ -48,12 +49,20 @@ function taxEditorAmendment(BudgetPlan $parent): BudgetPlan
 }
 
 it('offers the tax button on both sides and marks tax budgets', function (): void {
-    $html = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => taxEditorPlan()->id])
-        ->html();
+    $plan = taxEditorPlan();
+    // only the open tab renders, so each side is checked on its own tab
+    $lw = Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id]);
+    expect(substr_count($lw->html(), __('budget-plan.edit.add-tax-budgets')))->toBe(1);
 
-    expect(substr_count($html, __('budget-plan.edit.add-tax-budgets')))->toBe(2)
-        ->and(substr_count($html, 'title="'.__('budget-plan.edit.tax-budget').'"'))->toBe(2)
-        ->and($html)->toContain(e(__('budget-plan.edit.tax-locked')));
+    $html = $lw->set('tab', 'out')->html();
+    expect(substr_count($html, __('budget-plan.edit.add-tax-budgets')))->toBe(1)
+        ->and(substr_count($html, 'title="'.__('budget-plan.edit.tax-budget').'"'))->toBe(2);
+
+    // the row menu (one shared component) shows the locked entries for a tax budget
+    Livewire::test(RowMenu::class, ['planId' => $plan->id])
+        ->dispatch('row-menu', itemId: taxEditorItem($plan, 'A.99.1')->id)
+        ->assertSeeHtml(e(__('budget-plan.edit.tax-locked')))
+        ->assertDontSeeHtml('$parent.copyItem(');
 });
 
 it('switches to the expense tab when the tax budgets are added from the income tab', function (): void {

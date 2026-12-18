@@ -107,3 +107,89 @@ it('does not count a Titelnummer used in another plan as taken', function (): vo
 
     expect($item->fresh()->short_name)->toBe('A1');
 });
+
+it('renders only the titles of the open tab', function (): void {
+    $this->actingAs(budgetManager());
+    $plan = createEmptyPlan();
+    $income = $plan->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::INCOME, 'position' => 0,
+        'short_name' => 'E1', 'name' => 'Einnahme', 'value' => Money::EUR(0),
+    ]);
+    $expense = $plan->budgetItems()->create([
+        'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A1', 'name' => 'Ausgabe', 'value' => Money::EUR(0),
+    ]);
+
+    Livewire::test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->assertSeeHtml("budget-item-{$income->id}")
+        ->assertDontSeeHtml("budget-item-{$expense->id}")
+        ->set('tab', 'out')
+        ->assertSeeHtml("budget-item-{$expense->id}")
+        ->assertDontSeeHtml("budget-item-{$income->id}");
+});
+
+/** An expense group A1 with the leaves A1.1 (10 €) and A1.2 (20 €). */
+function sumsPlan(): array
+{
+    $plan = createEmptyPlan();
+    $group = $plan->budgetItems()->create([
+        'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 0,
+        'short_name' => 'A1', 'name' => 'Gruppe', 'value' => Money::EUR(3000),
+    ]);
+    $leaves = [];
+    foreach ([1000, 2000] as $position => $cents) {
+        $leaves[] = $plan->budgetItems()->create([
+            'is_group' => false, 'budget_type' => BudgetType::EXPENSE, 'position' => $position, 'parent_id' => $group->id,
+            'short_name' => 'A1.'.($position + 1), 'name' => 'Titel', 'value' => Money::EUR($cents),
+        ]);
+    }
+
+    return [$plan, $group, ...$leaves];
+}
+
+it('updates the bound sums and totals for a typed-in value without re-rendering the tree', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, $group, $first] = sumsPlan();
+
+    $lw = Livewire::withQueryParams(['tab' => 'out'])->test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->assertSet("sums.{$group->id}", Money::EUR(3000)->format())
+        ->assertSeeHtml('wire:model="sums.'.$group->id.'"')
+        ->assertSeeHtml('wire:text="totals.out"');
+
+    $lw->set("items.{$first->id}.value", '15,00');
+
+    // no html effect: the response carries only the new state the fields and badges are bound to
+    expect($lw->effects)->not->toHaveKey('html')
+        ->and($first->fresh()->value->getAmount())->toBe('1500')
+        ->and($group->fresh()->value->getAmount())->toBe('3500');
+    $lw->assertSet("sums.{$group->id}", Money::EUR(3500)->format())
+        ->assertSet('totals.out', Money::EUR(3500)->format())
+        ->assertSet('totals.negative', true);
+});
+
+it('skips the re-render for a renamed title', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, , $first] = sumsPlan();
+
+    $lw = Livewire::withQueryParams(['tab' => 'out'])->test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->set("items.{$first->id}.name", 'Umbenannt');
+
+    expect($lw->effects)->not->toHaveKey('html')
+        ->and($first->fresh()->name)->toBe('Umbenannt');
+});
+
+it('re-renders once a corrected Titelnummer clears its error', function (): void {
+    $this->actingAs(budgetManager());
+    [$plan, , $first, $second] = sumsPlan();
+
+    $lw = Livewire::withQueryParams(['tab' => 'out'])->test('pages::budget-plan.plan-edit', ['plan_id' => $plan->id])
+        ->set("items.{$second->id}.short_name", 'A1.1')
+        ->assertHasErrors("items.{$second->id}.short_name");
+
+    $lw->set("items.{$second->id}.short_name", 'A1.3')
+        ->assertHasNoErrors();
+
+    // the error message only disappears from the page with a render
+    expect($lw->effects)->toHaveKey('html')
+        ->and($second->fresh()->short_name)->toBe('A1.3');
+});

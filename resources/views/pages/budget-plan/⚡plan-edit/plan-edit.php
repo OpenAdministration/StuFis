@@ -61,6 +61,20 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
      */
     public $items;
 
+    /**
+     * @var array<int, string> formatted effective sum per group id. The readonly sum fields are bound
+     *                         to it, so a typed-in value updates them without re-rendering (and re-morphing) the tree.
+     */
+    #[Locked]
+    public array $sums = [];
+
+    /**
+     * @var array{in: string, out: string, result: string, negative: bool} the tab badges' totals, bound
+     *                                                                       the same way as $sums
+     */
+    #[Locked]
+    public array $totals = ['in' => '', 'out' => '', 'result' => '', 'negative' => false];
+
     public function mount(int $plan_id): void
     {
         $plan = BudgetPlan::findOrFail($plan_id);
@@ -124,8 +138,60 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
     {
         $fiscal_years = FiscalYear::all();
 
-        // Load the whole plan in ONE query and assemble the tree in memory, so the recursive
-        // blade walks pre-loaded relations instead of lazy-loading `orderedChildren` per node.
+        $all = $this->loadTree();
+
+        // compute every item's effective value once, bottom-up (memoized), instead of
+        // re-summing each subtree at every level during render
+        $values = $this->computeValues($all);
+        [$tax_budget_ids] = $all->taxIds();
+
+        $roots = $all->whereNull('parent_id');
+        $rootsFor = fn (BudgetType $type) => $roots
+            ->filter(fn (BudgetItem $i): bool => $i->budget_type === $type)
+            ->values();
+
+        $plan = BudgetPlan::with('fiscalYear')->findOrFail($this->plan_id);
+        [$in_total, $out_total, $planned_result] = $this->syncSums($all, $values, $plan);
+
+        // OP#652: one balance per account — at the fiscal year's start once it has arrived, today before
+        $reference_date = OpeningBalance::referenceDate($plan);
+        $bank_accounts = OpeningBalance::withBalances(BankAccount::orderBy('id')->get(), $reference_date);
+        // OP#653: the planned result always starts from the estimate — the actual Anfangsbestand
+        // only enters the view's "Aktuelles Ergebnis"
+        $estimate = $plan->estimated_opening_balance ?? Money::EUR(0);
+
+        return [
+            'fiscal_years' => $fiscal_years,
+            'state_label' => $plan->state->label(),
+            'has_fiscal_year' => $plan->fiscal_year_id !== null,
+            'fiscal_year_start' => $plan->fiscalYear?->start_date,
+            'bank_accounts' => $bank_accounts,
+            'reference_date' => $reference_date,
+            'selected_balance' => $bank_accounts
+                ->filter(fn (array $row): bool => in_array($row['account']->id, array_map(intval(...), $this->bank_account_ids), true))
+                ->reduce(fn (Money $sum, array $row): Money => $sum->add($row['balance'] ?? Money::EUR(0)), Money::EUR(0)),
+            'estimate' => $estimate,
+            'planned_result' => $planned_result,
+            'planned_result_text' => SignedMoney::format($planned_result),
+            'values' => $values,
+            'tax_budget_ids' => $tax_budget_ids,
+            'root_items' => [
+                'in' => $rootsFor(BudgetType::INCOME),
+                'out' => $rootsFor(BudgetType::EXPENSE),
+            ],
+            'in_total' => $in_total,
+            'out_total' => $out_total,
+        ];
+    }
+
+    /**
+     * Load the whole plan in ONE query and assemble the tree in memory, so the recursive blade
+     * walks pre-loaded relations instead of lazy-loading `orderedChildren` per node.
+     *
+     * @return Collection<int, BudgetItem>
+     */
+    private function loadTree(): Collection
+    {
         $all = BudgetItem::where('budget_plan_id', $this->plan_id)
             ->orderBy('position')
             ->orderBy('id')
@@ -148,50 +214,36 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             }
         }
 
-        // compute every item's effective value once, bottom-up (memoized), instead of
-        // re-summing each subtree at every level during render
-        $values = $this->computeValues($all);
-        [$tax_budget_ids, $tax_protected_ids] = $all->taxIds();
+        return $all;
+    }
+
+    /**
+     * Fill $sums and $totals, the state the group sum fields and the tab badges are bound to.
+     *
+     * @param  Collection<int, BudgetItem>  $all  all items, with orderedChildren set
+     * @param  array<int, Money>  $values  effective value per item id
+     * @return array{0: Money, 1: Money, 2: Money} income total, expense total, planned result
+     */
+    private function syncSums(Collection $all, array $values, BudgetPlan $plan): array
+    {
+        $this->sums = $all->where('is_group', true)
+            ->mapWithKeys(fn (BudgetItem $item): array => [$item->id => $values[$item->id]->format()])
+            ->all();
 
         $roots = $all->whereNull('parent_id');
-        $rootsFor = fn (BudgetType $type) => $roots
-            ->filter(fn (BudgetItem $i): bool => $i->budget_type === $type)
-            ->values();
+        $in = $this->sumRoots($roots->where('budget_type', BudgetType::INCOME), $values);
+        $out = $this->sumRoots($roots->where('budget_type', BudgetType::EXPENSE), $values);
+        // OP#653: the planned result always starts from the estimate
+        $result = ($plan->estimated_opening_balance ?? Money::EUR(0))->add($in)->subtract($out);
 
-        $plan = BudgetPlan::with('fiscalYear')->findOrFail($this->plan_id);
-        $in_total = $this->sumRoots($rootsFor(BudgetType::INCOME), $values);
-        $out_total = $this->sumRoots($rootsFor(BudgetType::EXPENSE), $values);
-
-        // OP#652: one balance per account — at the fiscal year's start once it has arrived, today before
-        $reference_date = OpeningBalance::referenceDate($plan);
-        $bank_accounts = OpeningBalance::withBalances(BankAccount::orderBy('id')->get(), $reference_date);
-        // OP#653: the planned result always starts from the estimate — the actual Anfangsbestand
-        // only enters the view's "Aktuelles Ergebnis"
-        $estimate = $plan->estimated_opening_balance ?? Money::EUR(0);
-
-        return [
-            'fiscal_years' => $fiscal_years,
-            'state_label' => $plan->state->label(),
-            'has_fiscal_year' => $plan->fiscal_year_id !== null,
-            'fiscal_year_start' => $plan->fiscalYear?->start_date,
-            'bank_accounts' => $bank_accounts,
-            'reference_date' => $reference_date,
-            'selected_balance' => $bank_accounts
-                ->filter(fn (array $row): bool => in_array($row['account']->id, array_map(intval(...), $this->bank_account_ids), true))
-                ->reduce(fn (Money $sum, array $row): Money => $sum->add($row['balance'] ?? Money::EUR(0)), Money::EUR(0)),
-            'estimate' => $estimate,
-            'planned_result' => $planned_result = $estimate->add($in_total)->subtract($out_total),
-            'planned_result_text' => SignedMoney::format($planned_result),
-            'values' => $values,
-            'tax_budget_ids' => $tax_budget_ids,
-            'tax_protected_ids' => $tax_protected_ids,
-            'root_items' => [
-                'in' => $rootsFor(BudgetType::INCOME),
-                'out' => $rootsFor(BudgetType::EXPENSE),
-            ],
-            'in_total' => $in_total,
-            'out_total' => $out_total,
+        $this->totals = [
+            'in' => $in->format(),
+            'out' => $out->format(),
+            'result' => SignedMoney::format($result),
+            'negative' => $result->isNegative(),
         ];
+
+        return [$in, $out, $result];
     }
 
     /**
@@ -258,6 +310,8 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
         [$item_id, $item_prop] = explode('.', $property, 2);
         if (in_array($item_prop, ['short_name', 'name', 'value'])) {
             $item = $this->editableItem((int) $item_id);
+            // an error shown from an earlier attempt only disappears with a render
+            $clearsError = $this->getErrorBag()->has("items.{$property}");
             if ($item_prop === 'short_name') {
                 $this->resetErrorBag("items.{$property}");
                 // $this->validate() cannot read values out of the ItemForm objects in $items, so pass it explicitly
@@ -266,9 +320,17 @@ new #[Layout('layout.app', ['size' => 'lg'])] class extends Component
             $item->update([$item_prop => $value]);
             if ($item_prop === 'value') {
                 $this->reSumItemValues($item);
+                $all = $this->loadTree();
+                $this->syncSums($all, $this->computeValues($all), BudgetPlan::findOrFail($this->plan_id));
             }
             Flux::toast(__('budget-plan.edit.saved'), variant: 'success');
-            $this->refresh();
+            // nothing in the tree's markup changed: the typed field already shows its value, and the
+            // sums and badges follow $sums/$totals. Skipping the render spares re-rendering and
+            // re-morphing every row of the tab (~0.8s in the browser at 270 rows). A failed
+            // validation above throws before this, so errors still render.
+            if (! $clearsError) {
+                $this->skipRender();
+            }
         }
     }
 

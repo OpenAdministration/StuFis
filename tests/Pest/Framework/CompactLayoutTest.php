@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\BudgetPlan\RowMenu;
 use App\Models\BudgetPlan;
 use App\Models\Enums\BudgetType;
 use App\States\BudgetPlan\Active;
@@ -83,17 +84,18 @@ it('scrolls both budget editors sideways below 48rem instead of squeezing their 
 it('moves a group row\'s two "+" buttons into its "…" menu on compact screens', function (): void {
     $this->actingAs(budgetManager());
     $plan = BudgetPlan::factory()->create(['state' => Draft::class]);
-    $plan->budgetItems()->create([
+    $group = $plan->budgetItems()->create([
         'is_group' => true, 'budget_type' => BudgetType::EXPENSE, 'position' => 0, 'short_name' => 'A1', 'name' => 'Gruppe',
     ]);
 
-    $html = $this->get(route('budget-plan.edit', ['plan_id' => $plan->id]))->assertOk()->getContent();
+    $html = $this->get(route('budget-plan.edit', ['plan_id' => $plan->id, 'tab' => 'out']))->assertOk()->getContent();
+    // the menu is one shared component, armed for a row when its "…" button is clicked
+    $menu = Livewire::test(RowMenu::class, ['planId' => $plan->id])->dispatch('row-menu', itemId: $group->id)->html();
 
-    expect($html)
-        // the buttons beside the menu are hidden on compact screens ...
-        ->toMatch('/<span class="compact:hidden">\s*<button[^>]*wire:click="addBudget\(\d+\)"/')
+    // the buttons beside the menu are hidden on compact screens ...
+    expect($html)->toMatch('/<span class="compact:hidden">\s*<button[^>]*wire:click="addBudget\(\d+\)"/')
         // ... and the same two actions appear in the menu there, with labels
-        ->toMatch('/<div class="hidden compact:block">.*?addBudget\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-budget'), '/').'.*?addSubGroup\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-sub-group'), '/').'/s');
+        ->and($menu)->toMatch('/<div class="hidden compact:block">.*?addBudget\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-budget'), '/').'.*?addSubGroup\(\d+\).*?'.preg_quote(__('budget-plan.edit.add-sub-group'), '/').'/s');
 });
 
 it('lets the Nachtrag editor\'s step buttons shrink and wrap instead of overflowing the card', function (): void {

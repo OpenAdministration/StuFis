@@ -32,22 +32,36 @@
         <flux:tabs wire:model.live="tab">
             <flux:tab name="in" :disabled="! $editable">
                 {{ __('budget-plan.edit.tab-headline.in') }}
-                <flux:badge color="indigo" size="sm">{{ $in_total->format() }}</flux:badge>
+                <flux:badge color="indigo" size="sm"><span wire:text="totals.in">{{ $in_total->format() }}</span></flux:badge>
             </flux:tab>
             <flux:tab name="out" :disabled="! $editable">
                 {{ __('budget-plan.edit.tab-headline.out') }}
-                <flux:badge color="indigo" size="sm">{{ $out_total->format() }}</flux:badge>
+                <flux:badge color="indigo" size="sm"><span wire:text="totals.out">{{ $out_total->format() }}</span></flux:badge>
             </flux:tab>
             <flux:tab name="balance">
                 {{ __('budget-plan.edit.tab-headline.balance') }}
-                <flux:badge :color="$planned_result->isNegative() ? 'red' : 'green'" size="sm" data-planned-result>
-                    {{ $planned_result_text }}
+                {{-- the badges follow $totals, which a typed-in value updates without a re-render; one
+                     per sign, since the colour is a server-side prop --}}
+                <flux:badge color="red" size="sm" data-planned-result wire:show="totals.negative" :style="$planned_result->isNegative() ? null : 'display: none'">
+                    <span wire:text="totals.result">{{ $planned_result_text }}</span>
+                </flux:badge>
+                <flux:badge color="green" size="sm" data-planned-result wire:show="! totals.negative" :style="$planned_result->isNegative() ? 'display: none' : null">
+                    <span wire:text="totals.result">{{ $planned_result_text }}</span>
                 </flux:badge>
             </flux:tab>
         </flux:tabs>
         {{-- a frozen plan's titles aren't rendered at all: their tabs can't be opened --}}
         @foreach($editable ? \App\Models\Enums\BudgetType::cases() : [] as $budgetType)
             <flux:tab.panel :name="$budgetType->slug()">
+                {{-- only the open side is rendered: every structural change re-renders the editor, and the
+                     hidden side doubled that work (typed-in names and values skip the render, see
+                     updatedItems). Switching tabs round-trips anyway (wire:model.live), so the panel
+                     shows a spinner until its titles arrive. --}}
+                @if($tab !== $budgetType->slug())
+                    <div class="flex justify-center py-10" data-tab-loading>
+                        <flux:icon.loading class="text-zinc-400"/>
+                    </div>
+                @else
                 <flux:fieldset class="min-w-0">
                     {{-- first track shrinks to the drag-handle width; tracks 2-8 stay equal so all col-start/col-span/subgrid references below are unchanged --}}
                     {{-- OP#642: below ~48rem the editor scrolls sideways instead of squeezing its inputs (the
@@ -89,8 +103,7 @@
                                  wire:sort="sort">
                                 @foreach($root_items[$budgetType->slug()] as $item)
                                     <x-budgetplan.item-group-edit :item="$item" :values="$values" :category="$budgetType->slug()"
-                                                                  :sibling-index="$loop->index" :sibling-count="$loop->count"
-                                                                  :tax-budget-ids="$tax_budget_ids" :tax-protected-ids="$tax_protected_ids"/>
+                                                                  :tax-budget-ids="$tax_budget_ids"/>
                                 @endforeach
                             </div>
                             <div class="col-start-1 col-span-4 grid grid-cols-subgrid gap-4">
@@ -107,6 +120,7 @@
                         </div>
                     </div>
                 </flux:fieldset>
+                @endif
             </flux:tab.panel>
         @endforeach
         {{-- OP#652: the estimated Anfangsbestand and the accounts whose real balance replaces it once the fiscal year has begun --}}
@@ -217,4 +231,9 @@
 
     {{-- turn an item into a reference to another plan's in/out; armed with mount-plan --}}
     <livewire:budget-plan.mount-plan-modal :plan-id="$plan_id"/>
+
+    {{-- the rows' "…" menu, rendered once for the whole tree; armed with row-menu --}}
+    @if($editable)
+        <livewire:budget-plan.row-menu :plan-id="$plan_id"/>
+    @endif
 </div>
