@@ -70,6 +70,9 @@
 * Der Export ist nun direkt aus der Ansicht eines Haushaltsplans heraus erreichbar; der Plan, aus dem man kommt (Plan-Ansicht oder Buchungshistorie), ist dabei vorausgewählt.
 * Die Auswahlliste der Haushaltspläne zeigt nun HHP-Nummer, Organisation und Haushaltsjahr, sodass Pläne derselben Organisation eindeutig unterscheidbar sind.
 
+**Projekte:**
+* Die Reihenfolge der Posten eines Projekts ist jetzt immer gleich. Bei älteren Projekten, deren Posten noch keine eigene Position hatten, konnte sie bisher wechseln.
+
 **Abrechnungen:**
 * Am Upload-Feld für Belege steht jetzt, welches Format (PDF) und welche Dateigröße erlaubt sind; der Datei-Dialog bietet nur noch PDFs an. Eine zu große oder falsche Datei wird schon beim Auswählen mit einer verständlichen Meldung abgelehnt, statt erst nach dem Hochladen eine technische Fehlerseite anzuzeigen. Sind mehrere Belege zusammen zu groß für ein Speichern, erscheint ebenfalls ein Hinweis, was zu tun ist. Eine zu große Datei an einem neuen Beleg wird nicht mehr stillschweigend weggelassen.
 
