@@ -13,6 +13,9 @@
 **Buchungen:**
 * Bei angewiesenen Vorgängen mit mehreren Zahlungen und mehreren Belegposten wurden Einnahmen falsch aufgeteilt: Der ersten Zahlung wurden die vollen Beträge aller Belegposten zugeordnet, die übrigen Zahlungen fehlten in der Buchungsansicht und wurden nicht mitgebucht. Einnahmen werden nun wie Ausgaben korrekt auf die Zahlungen verteilt.
 
+**Sicherheit:**
+* Die verwendeten Programmbibliotheken wurden aktualisiert und damit bekannte Sicherheitslücken geschlossen, darunter eine kritische Lücke in Livewire. Ein zeitnahes Update wird empfohlen. Bereits geöffnete Seiten sollten nach dem Update einmal neu geladen werden.
+
 ---
 
 # v4.4.7
