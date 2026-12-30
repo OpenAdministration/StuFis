@@ -7,6 +7,7 @@ use App\Support\Fints\InstituteListParser;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 // The bank list is owned entirely by the sync command and the suite runs against a
@@ -274,7 +275,7 @@ it('reads a local file instead of downloading', function (): void {
     $this->artisan('stufis:fints-institutes-update', ['--file' => $path, '--min-entries' => 1])
         ->assertSuccessful();
 
-    unlink($path);
+    File::delete($path);
     Http::assertNothingSent();
     expect(FintsInstitute::count())->toBe(2);
 });
