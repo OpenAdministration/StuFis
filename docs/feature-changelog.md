@@ -1,3 +1,23 @@
+# v4.4.8
+**FinTS Bankimport:**
+* Umsätze werden nun bevorzugt im moderneren Format camt.052 abgerufen. Dadurch kommen der vollständige Verwendungszweck und die SEPA-Referenzen an, die das ältere Format MT940 abschneidet oder gar nicht mitliefert. Kann eine Bank das Format nicht, wird wie bisher MT940 verwendet.
+* Bei Banken, die nur camt.052 anbieten, brach der Import mit der Meldung „Die Kontoauszüge der Bank sind nicht lückenlos“ ab, sobald der Abruf mehr als einen Buchungstag umfasste - es wurde also praktisch nie etwas importiert. Die Kontostände der einzelnen Buchungstage werden nun korrekt fortgeschrieben.
+* Wurde die TAN-Eingabe ein zweites Mal abgeschickt - etwa durch Neuladen der Seite, einen Doppelklick oder einen zweiten Tab - oder war die Sitzung zwischenzeitlich abgelaufen, endete der Vorgang auf einer Fehlerseite. Nun erscheint ein Hinweis, dass keine offene Anfrage vorliegt, und der Abruf kann neu gestartet werden.
+
+**Manueller Kontoimport:**
+* Enthielt eine CAMT-Datei eine Barabhebung, wurde der gesamte Upload mit „Enthält ungültige IBANs“ abgelehnt. Bei Buchungen ohne Gegenkonto - Barabhebung, Kartenzahlung, Kontoführungsentgelt - gibt die Bank statt einer IBAN eine interne Kennung an (oder gar nichts); diese wurde fälschlich als IBAN übernommen. Solche Buchungen werden nun ohne IBAN importiert.
+* Bei einer Buchung ohne Gegenpartei - etwa einem Kontoführungsentgelt - wurde die eigene Studierendenschaft als Empfängerin eingetragen. Das Feld bleibt nun leer.
+* Bei Geldeingängen wurde die BIC der eigenen Bank als BIC der zahlenden Person gespeichert. Nun wird die BIC der Gegenseite übernommen.
+* Nach einem CSV- oder CAMT-Import wird der Stand „zuletzt synchronisiert“ des Kontos mitgeführt. Zuvor blieb er leer, sodass ein anschließender FinTS-Abruf einen falschen Zeitraum anforderte und im Zweifel mit der Meldung abbrach, der letzte bekannte Umsatz sei nicht auffindbar.
+
+**Buchungen:**
+* Bei angewiesenen Vorgängen mit mehreren Zahlungen und mehreren Belegposten wurden Einnahmen falsch aufgeteilt: Der ersten Zahlung wurden die vollen Beträge aller Belegposten zugeordnet, die übrigen Zahlungen fehlten in der Buchungsansicht und wurden nicht mitgebucht. Einnahmen werden nun wie Ausgaben korrekt auf die Zahlungen verteilt.
+
+**Sicherheit:**
+* Die verwendeten Programmbibliotheken wurden aktualisiert und damit bekannte Sicherheitslücken geschlossen, darunter eine kritische Lücke in Livewire. Ein zeitnahes Update wird empfohlen. Bereits geöffnete Seiten sollten nach dem Update einmal neu geladen werden.
+
+---
+
 # v4.4.7
 **FinTS Bankimport:**
 * Die Auswahl des TAN-Mediums ließ sich nicht speichern: Das Absenden landete auf einer leeren Seite, statt die Auswahl zu übernehmen.
